@@ -1,0 +1,288 @@
+# vz-container
+
+A pure Go container runtime using Apple's Virtualization.framework (VZ). Run Linux containers in lightweight VMs on macOS with strong isolation and fast startup times.
+
+## Features
+
+- **Pure Go** - No CGO, uses [purego](https://github.com/ebitengine/purego) for Objective-C runtime calls
+- **Lightweight VMs** - Each container runs in a dedicated Linux VM via Virtualization.framework
+- **Fast startup** - Optimized kernel and minimal init for sub-second container boot
+- **Strong isolation** - Hardware-level VM isolation between containers
+- **Docker-like CLI** - Familiar `run`, `ps`, `stop`, `rm` commands
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                           HOST (macOS)                                  │
+│                                                                         │
+│  ┌──────────────────┐          ┌────────────────────────────────────┐  │
+│  │  vz-container    │          │     Virtualization.framework       │  │
+│  │  (Go CLI)        │─────────▶│     (VZVirtualMachine)             │  │
+│  │                  │          │                                    │  │
+│  │  • VM lifecycle  │          │  ┌──────────────────────────────┐  │  │
+│  │  • GRPC client   │◀─vsock──▶│  │        Linux VM              │  │  │
+│  │  • Image mgmt    │          │  │                              │  │  │
+│  └──────────────────┘          │  │  ┌────────────────────────┐  │  │  │
+│                                │  │  │  vminitd (PID 1)       │  │  │  │
+│                                │  │  │  • GRPC server :1024   │  │  │  │
+│                                │  │  │  • Process supervisor  │  │  │  │
+│                                │  │  │  • Mount/network ops   │  │  │  │
+│                                │  │  └──────────┬─────────────┘  │  │  │
+│                                │  │             │                │  │  │
+│                                │  │  ┌──────────▼─────────────┐  │  │  │
+│                                │  │  │  Container Process     │  │  │  │
+│                                │  │  │  (your workload)       │  │  │  │
+│                                │  │  └────────────────────────┘  │  │  │
+│                                │  └──────────────────────────────┘  │  │
+│                                └────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+### Component Overview
+
+| Component | Location | Description |
+|-----------|----------|-------------|
+| **vz-container** | `*.go` | Host-side CLI and VM management |
+| **vminitd** | `cmd/vminitd/` | Guest init daemon (PID 1) |
+| **proto** | `proto/` | GRPC service definitions |
+
+### VZ Framework Integration
+
+The host uses these Virtualization.framework APIs:
+
+| API | Purpose |
+|-----|---------|
+| `VZVirtualMachineConfiguration` | VM configuration (CPU, memory, devices) |
+| `VZLinuxBootLoader` | Linux kernel + initrd boot |
+| `VZGenericPlatformConfiguration` | Generic ARM64 platform |
+| `VZVirtioBlockDeviceConfiguration` | Container rootfs (EXT4) |
+| `VZVirtioFileSystemDeviceConfiguration` | Host volume mounts (virtiofs) |
+| `VZVirtioSocketDeviceConfiguration` | Host-guest communication (vsock) |
+| `VZNATNetworkDeviceAttachment` | Container networking |
+| `VZVirtioConsoleDeviceSerialPortConfiguration` | Serial console |
+
+### Communication Flow
+
+```
+Host                              Guest (vminitd)
+────                              ───────────────
+
+1. Create VM config
+2. Boot VM ──────────────────────▶ Boot kernel
+                                   Mount /proc, /sys, /run
+                                   Start GRPC server on vsock:1024
+
+3. Connect to vsock:1024 ────────▶ Accept connection
+4. GRPC: CreateProcess ──────────▶ Store process config
+5. GRPC: StartProcess ───────────▶ Fork/exec, return PID
+                                   Relay stdio via vsock
+6. GRPC: WaitProcess ────────────▶ Wait for exit, return code
+7. Stop VM
+```
+
+## Project Structure
+
+```
+vz-container/
+├── main.go              # CLI entry point
+├── commands.go          # Command implementations (run, ps, stop, etc.)
+├── vm.go                # VM configuration and lifecycle
+├── run.go               # Container run logic
+├── blocks.go            # Dispatch queue and runloop helpers
+├── objc_helpers.go      # VZ API helpers (CreateVMWithQueue, etc.)
+├── filesystem.go        # Virtiofs directory sharing
+├── vsock.go             # Vsock communication helpers
+├── doc.go               # Package documentation
+├── entitlements.plist   # Code signing entitlements
+├── Makefile             # Build targets
+│
+├── cmd/vminitd/         # Guest init daemon
+│   ├── main.go          # Init entry point
+│   ├── server.go        # GRPC service implementation
+│   ├── supervisor.go    # Process management
+│   └── doc.go           # Package documentation
+│
+└── proto/               # GRPC definitions
+    ├── sandbox.proto    # Service definition
+    ├── sandbox.pb.go    # Generated message types
+    └── sandbox_grpc.pb.go # Generated GRPC client/server
+```
+
+## Requirements
+
+- macOS 13+ (Ventura or later)
+- Apple Silicon (arm64)
+- Go 1.21+
+- Linux kernel with virtio support (for guest)
+
+## Building
+
+```bash
+# Build vz-container (host binary)
+go build -o vz-container .
+
+# Sign with virtualization entitlement
+codesign --entitlements entitlements.plist -s - ./vz-container
+
+# Build vminitd (guest binary) and create initrd
+make all
+
+# Or step by step:
+make proto      # Generate GRPC code
+make vminitd    # Build Linux/arm64 binary
+make initrd     # Create initrd.img
+```
+
+## Usage
+
+### Boot a VM directly (for testing)
+
+```bash
+# Boot with kernel and initrd
+./vz-container boot -kernel /path/to/vmlinuz -initrd /path/to/initrd.img
+
+# With custom options
+./vz-container boot \
+  -kernel ~/.vz-container/kernel/vmlinuz \
+  -initrd initrd.img \
+  -m 1024 \
+  -c 2 \
+  -cmdline "console=hvc0 rdinit=/init"
+```
+
+### Run a container (planned)
+
+```bash
+# Run alpine with shell
+./vz-container run alpine /bin/sh
+
+# Run with port mapping
+./vz-container run -p 8080:80 nginx
+
+# Run with volume mount
+./vz-container run -v /host/path:/container/path alpine
+
+# Run detached
+./vz-container run -d redis
+```
+
+### Container management (planned)
+
+```bash
+# List running containers
+./vz-container ps
+
+# List all containers
+./vz-container ps -a
+
+# Stop a container
+./vz-container stop <container-id>
+
+# Remove a container
+./vz-container rm <container-id>
+```
+
+## GRPC API
+
+vminitd exposes a GRPC service on vsock port 1024:
+
+### Process Lifecycle
+- `CreateProcess` - Configure a new process
+- `StartProcess` - Start and return PID
+- `WaitProcess` - Wait for exit with optional timeout
+- `KillProcess` - Send signal to process
+- `DeleteProcess` - Clean up process resources
+- `ResizeProcess` - Resize PTY (terminal mode)
+- `CloseProcessStdin` - Signal EOF on stdin
+
+### Filesystem
+- `Mount` - Mount filesystem
+- `Umount` - Unmount filesystem
+- `Mkdir` - Create directory
+
+### Environment
+- `Setenv` / `Getenv` - Environment variables
+- `Sysctl` - Kernel parameters via /proc/sys
+- `SetTime` - Set system time
+
+### Networking
+- `IpLinkSet` - Configure interface (up/down, MTU)
+- `IpAddrAdd` - Add IP address
+- `IpRouteAddDefault` - Set default gateway
+- `ConfigureDns` - Write /etc/resolv.conf
+
+### Utility
+- `Kill` - Send signal by PID
+- `Sync` - Filesystem sync
+
+## Design Decisions
+
+### Why VMs instead of containers?
+
+Traditional Linux containers (namespaces + cgroups) aren't available on macOS. Using Virtualization.framework provides:
+
+1. **Strong isolation** - Hardware-enforced VM boundaries
+2. **Full Linux compatibility** - Real Linux kernel, not emulation
+3. **Apple Silicon optimization** - Native hypervisor performance
+4. **Security** - Each container is a separate VM
+
+### Why pure Go?
+
+- **No CGO complexity** - Simpler builds and cross-compilation
+- **Single binary** - Easy distribution
+- **purego magic** - Direct Objective-C runtime calls without C
+
+### Why vsock?
+
+- **Fast** - Direct VM-to-host communication, no network stack
+- **Secure** - No network exposure, kernel-managed
+- **Simple** - Just port numbers, no IP configuration
+
+## Kernel Setup
+
+vz-container needs a Linux kernel with these options:
+
+```
+CONFIG_VIRTIO=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_MMIO=y
+CONFIG_VIRTIO_BLK=y
+CONFIG_VIRTIO_NET=y
+CONFIG_VIRTIO_CONSOLE=y
+CONFIG_VSOCKETS=y
+CONFIG_VIRTIO_VSOCKETS=y
+CONFIG_9P_FS=y
+CONFIG_NET_9P=y
+CONFIG_NET_9P_VIRTIO=y
+```
+
+Pre-built kernels with these options:
+- [Kata Containers kernel](https://github.com/kata-containers/kata-containers)
+- Alpine Linux virt kernel
+- Custom minimal kernel
+
+## Status
+
+| Feature | Status |
+|---------|--------|
+| VM boot with serial console | ✅ Working |
+| vminitd GRPC server | ✅ Working |
+| Process lifecycle (create/start/wait/kill) | ✅ Working |
+| Filesystem operations | ✅ Working |
+| Vsock communication | 🔄 In progress |
+| OCI image pulling | 📋 Planned |
+| Container rootfs creation | 📋 Planned |
+| Port forwarding | 📋 Planned |
+| Volume mounts | 📋 Planned |
+
+## Related Projects
+
+- [Apple Containerization](https://github.com/apple/containerization) - Apple's Swift-based container runtime
+- [Lima](https://github.com/lima-vm/lima) - Linux VMs on macOS
+- [Colima](https://github.com/abiosoft/colima) - Container runtimes on macOS
+- [Finch](https://github.com/runfinch/finch) - AWS container development tool
+
+## License
+
+See LICENSE file.

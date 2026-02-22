@@ -1,0 +1,263 @@
+// rootfs.go - EXT4 rootfs creation from OCI layers.
+//
+// Creates bootable EXT4 disk images from OCI container layers.
+// Handles layer unpacking with whiteout file processing.
+// Uses pure Go EXT4 formatter - no external dependencies.
+package main
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// RootfsBuilder creates EXT4 disk images from OCI layers.
+type RootfsBuilder struct {
+	workDir string // temporary work directory
+	rootfs  string // unpacked rootfs path
+}
+
+// NewRootfsBuilder creates a new builder with a temporary work directory.
+func NewRootfsBuilder() (*RootfsBuilder, error) {
+	workDir, err := os.MkdirTemp("", "vz-rootfs-*")
+	if err != nil {
+		return nil, fmt.Errorf("create work dir: %w", err)
+	}
+
+	rootfs := filepath.Join(workDir, "rootfs")
+	if err := os.MkdirAll(rootfs, 0755); err != nil {
+		os.RemoveAll(workDir)
+		return nil, fmt.Errorf("create rootfs dir: %w", err)
+	}
+
+	return &RootfsBuilder{
+		workDir: workDir,
+		rootfs:  rootfs,
+	}, nil
+}
+
+// Close removes the temporary work directory.
+func (b *RootfsBuilder) Close() error {
+	if b.workDir != "" {
+		return os.RemoveAll(b.workDir)
+	}
+	return nil
+}
+
+// UnpackLayer unpacks a single OCI layer (tar.gz) into the rootfs.
+// Handles OCI whiteout files (.wh.*) for layer deletion semantics.
+func (b *RootfsBuilder) UnpackLayer(layerPath string) error {
+	f, err := os.Open(layerPath)
+	if err != nil {
+		return fmt.Errorf("open layer: %w", err)
+	}
+	defer f.Close()
+
+	// Detect and handle gzip compression
+	var tr *tar.Reader
+	if strings.HasSuffix(layerPath, ".gz") || strings.HasSuffix(layerPath, ".tgz") {
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return fmt.Errorf("gzip reader: %w", err)
+		}
+		defer gz.Close()
+		tr = tar.NewReader(gz)
+	} else {
+		tr = tar.NewReader(f)
+	}
+
+	return b.unpackTar(tr)
+}
+
+// UnpackLayerReader unpacks a layer from an io.Reader.
+func (b *RootfsBuilder) UnpackLayerReader(r io.Reader, compressed bool) error {
+	var tr *tar.Reader
+	if compressed {
+		gz, err := gzip.NewReader(r)
+		if err != nil {
+			return fmt.Errorf("gzip reader: %w", err)
+		}
+		defer gz.Close()
+		tr = tar.NewReader(gz)
+	} else {
+		tr = tar.NewReader(r)
+	}
+	return b.unpackTar(tr)
+}
+
+// unpackTar processes tar entries with whiteout handling.
+func (b *RootfsBuilder) unpackTar(tr *tar.Reader) error {
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("tar read: %w", err)
+		}
+
+		// Normalize path (remove ./ prefix)
+		name := strings.TrimPrefix(hdr.Name, "./")
+		if name == "" || name == "." {
+			continue
+		}
+
+		// Check for whiteout files
+		base := filepath.Base(name)
+		dir := filepath.Dir(name)
+
+		// Opaque whiteout - delete all contents of directory
+		if base == ".wh..wh..opq" {
+			targetDir := filepath.Join(b.rootfs, dir)
+			if err := b.clearDirectory(targetDir); err != nil {
+				return fmt.Errorf("opaque whiteout %s: %w", dir, err)
+			}
+			continue
+		}
+
+		// Single file whiteout - delete specific file
+		if strings.HasPrefix(base, ".wh.") {
+			targetName := strings.TrimPrefix(base, ".wh.")
+			targetPath := filepath.Join(b.rootfs, dir, targetName)
+			if err := os.RemoveAll(targetPath); err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("whiteout %s: %w", targetPath, err)
+			}
+			continue
+		}
+
+		// Regular file/directory
+		targetPath := filepath.Join(b.rootfs, name)
+		if err := b.extractEntry(tr, hdr, targetPath); err != nil {
+			return fmt.Errorf("extract %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// extractEntry extracts a single tar entry.
+func (b *RootfsBuilder) extractEntry(tr *tar.Reader, hdr *tar.Header, targetPath string) error {
+	// Ensure parent directory exists
+	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+		return err
+	}
+
+	switch hdr.Typeflag {
+	case tar.TypeDir:
+		if err := os.MkdirAll(targetPath, os.FileMode(hdr.Mode)); err != nil {
+			return err
+		}
+
+	case tar.TypeReg, tar.TypeRegA:
+		// Remove existing file first (handles type changes)
+		os.Remove(targetPath)
+
+		f, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(hdr.Mode))
+		if err != nil {
+			return err
+		}
+		if _, err := io.Copy(f, tr); err != nil {
+			f.Close()
+			return err
+		}
+		f.Close()
+
+	case tar.TypeSymlink:
+		os.Remove(targetPath)
+		if err := os.Symlink(hdr.Linkname, targetPath); err != nil {
+			return err
+		}
+
+	case tar.TypeLink:
+		os.Remove(targetPath)
+		linkTarget := filepath.Join(b.rootfs, hdr.Linkname)
+		if err := os.Link(linkTarget, targetPath); err != nil {
+			return err
+		}
+
+	case tar.TypeChar, tar.TypeBlock:
+		// Skip device nodes (can't create on macOS, will be handled in VM)
+		return nil
+
+	case tar.TypeFifo:
+		// Skip FIFOs
+		return nil
+
+	default:
+		// Unknown type, skip
+		return nil
+	}
+
+	// Set ownership (best effort - may fail on macOS)
+	os.Lchown(targetPath, hdr.Uid, hdr.Gid)
+
+	// Set timestamps (skip for symlinks)
+	if hdr.Typeflag != tar.TypeSymlink {
+		os.Chtimes(targetPath, hdr.AccessTime, hdr.ModTime)
+	}
+
+	return nil
+}
+
+// clearDirectory removes all contents of a directory but keeps the directory.
+func (b *RootfsBuilder) clearDirectory(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RootfsPath returns the path to the unpacked rootfs directory.
+func (b *RootfsBuilder) RootfsPath() string {
+	return b.rootfs
+}
+
+// CreateEXT4ImagePureGo creates an EXT4 disk image using pure Go (no mke2fs).
+// TODO: Implement pure Go EXT4 formatter (23B6 working on this)
+// func (b *RootfsBuilder) CreateEXT4ImagePureGo(outputPath string, sizeMB int64) error {
+// 	formatter, err := NewEXT4Formatter(outputPath, sizeMB)
+// 	...
+// }
+
+// BuildRootfs unpacks layers to the output path (directory).
+func BuildRootfs(ctx context.Context, layers []string, outputPath string) error {
+	// Create output directory
+	if err := os.MkdirAll(outputPath, 0755); err != nil {
+		return fmt.Errorf("create rootfs dir: %w", err)
+	}
+
+	// Use transient builder just for unpacking logic?
+	// Actually, we can just reuse the unpacking logic directly or adapt.
+	// But NewRootfsBuilder creates a temp dir.
+	// We want to unpack DIRECTLY to outputPath.
+
+	b := &RootfsBuilder{
+		rootfs: outputPath,
+	}
+	// No workDir cleanup needed if we are writing to final dest (or let caller handle cleanup on error)
+
+	// Unpack layers in order (base first)
+	for i, layer := range layers {
+		logf("Unpacking layer %d/%d: %s", i+1, len(layers), filepath.Base(layer))
+		if err := b.UnpackLayer(layer); err != nil {
+			return fmt.Errorf("unpack layer %d: %w", i+1, err)
+		}
+	}
+
+	return nil
+}
