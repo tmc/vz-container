@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	vz "github.com/tmc/appledocs/generated/virtualization"
+	vz "github.com/tmc/apple/virtualization"
 	"os"
 	"path/filepath"
 	"strings"
@@ -344,11 +344,11 @@ func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMac
 	}
 
 	// Get the socket device
-	socketDevices := getVMSocketDevices(vm)
+	socketDevices := vm.SocketDevices()
 	if len(socketDevices) == 0 {
 		return -1, fmt.Errorf("no socket devices on VM")
 	}
-	device := vz.VZVirtioSocketDeviceFrom(socketDevices[0].ID)
+	device := vz.VZVirtioSocketDeviceFromID(socketDevices[0].GetID())
 
 	// Start process and connect stdio
 	if err := ExecWithStdioTTY(ctx, agent, device, queue, containerID, processID, ports, cfg.TTY); err != nil {

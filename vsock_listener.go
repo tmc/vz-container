@@ -6,8 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/tmc/appledocs/generated/objc"
-	vz "github.com/tmc/appledocs/generated/virtualization"
+	"github.com/tmc/apple/objc"
+	vz "github.com/tmc/apple/virtualization"
 )
 
 // VsockListener wraps VZVirtioSocketListener with Go-friendly connection handling.
@@ -81,7 +81,7 @@ func listenerShouldAcceptNewConnection(self objc.ID, _cmd objc.SEL, listener, co
 	}
 
 	// Wrap the connection
-	conn := vz.VZVirtioSocketConnectionFrom(connection)
+	conn := vz.VZVirtioSocketConnectionFromID(connection)
 
 	// Get file descriptor from connection
 	fd := conn.FileDescriptor()

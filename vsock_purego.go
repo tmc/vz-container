@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tmc/appledocs/generated/objc"
-	vz "github.com/tmc/appledocs/generated/virtualization"
+	"github.com/tmc/apple/objc"
+	vz "github.com/tmc/apple/virtualization"
 )
 
 // PuregoVsockResult holds the result of a vsock connection attempt.
@@ -96,7 +96,7 @@ func TestVsockConnectionPurego(vm vz.VZVirtualMachine, queue *VMDispatchQueue) e
 	fmt.Printf("Found %d socket device(s)\n", len(socketDevices))
 
 	// Get the first socket device and cast to VZVirtioSocketDevice
-	socketDevice := vz.VZVirtioSocketDeviceFrom(socketDevices[0].ID)
+	socketDevice := vz.VZVirtioSocketDeviceFromID(socketDevices[0].GetID())
 	if socketDevice.ID == 0 {
 		return fmt.Errorf("failed to get socket device")
 	}

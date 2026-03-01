@@ -7,8 +7,61 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"sync"
+	"time"
+
+	vz "github.com/tmc/apple/virtualization"
 )
+
+// VsockConn wraps a vsock file descriptor as net.Conn.
+// Used by the VsockListener for connections received via ObjC delegate callbacks.
+type VsockConn struct {
+	fd       int
+	file     *os.File
+	srcPort  uint32
+	dstPort  uint32
+	vzConn   vz.VZVirtioSocketConnection
+	isClosed bool
+}
+
+// NewVsockConn creates a new VsockConn from a vsock file descriptor.
+func NewVsockConn(fd int, srcPort, dstPort uint32, vzConn vz.VZVirtioSocketConnection) *VsockConn {
+	return &VsockConn{
+		fd:      fd,
+		file:    os.NewFile(uintptr(fd), "vsock"),
+		srcPort: srcPort,
+		dstPort: dstPort,
+		vzConn:  vzConn,
+	}
+}
+
+func (c *VsockConn) Read(b []byte) (int, error)  { return c.file.Read(b) }
+func (c *VsockConn) Write(b []byte) (int, error) { return c.file.Write(b) }
+
+func (c *VsockConn) Close() error {
+	if c.isClosed {
+		return nil
+	}
+	c.isClosed = true
+	if c.vzConn.ID != 0 {
+		c.vzConn.Close()
+	}
+	return nil
+}
+
+func (c *VsockConn) LocalAddr() net.Addr                { return &vsockConnAddr{port: c.srcPort} }
+func (c *VsockConn) RemoteAddr() net.Addr               { return &vsockConnAddr{port: c.dstPort} }
+func (c *VsockConn) SetDeadline(t time.Time) error      { return c.file.SetDeadline(t) }
+func (c *VsockConn) SetReadDeadline(t time.Time) error  { return c.file.SetReadDeadline(t) }
+func (c *VsockConn) SetWriteDeadline(t time.Time) error { return c.file.SetWriteDeadline(t) }
+
+type vsockConnAddr struct {
+	port uint32
+}
+
+func (a *vsockConnAddr) Network() string { return "vsock" }
+func (a *vsockConnAddr) String() string  { return fmt.Sprintf("vsock:%d", a.port) }
 
 // VsockPort constants for container communication.
 const (

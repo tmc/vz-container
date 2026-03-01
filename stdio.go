@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	vz "github.com/tmc/appledocs/generated/virtualization"
+	vz "github.com/tmc/apple/virtualization"
 )
 
 // StdioPorts holds allocated vsock ports for process stdio.

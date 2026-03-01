@@ -9,12 +9,10 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"path/filepath"
-	"time"
 
-	"github.com/tmc/appledocs/generated/objc"
-	vz "github.com/tmc/appledocs/generated/virtualization"
+	vz "github.com/tmc/apple/virtualization"
+	"github.com/tmc/apple/x/vzkit"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -25,101 +23,23 @@ import (
 type AgentClient struct {
 	conn   *grpc.ClientConn
 	client pb.SandboxContextClient
-	vsock  *VsockConn
+	vsock  net.Conn
 }
-
-// VsockConn wraps a vsock file descriptor as net.Conn for GRPC.
-type VsockConn struct {
-	fd       int
-	file     *os.File
-	srcPort  uint32
-	dstPort  uint32
-	vzConn   vz.VZVirtioSocketConnection
-	isClosed bool
-}
-
-// NewVsockConn creates a new VsockConn from a vsock file descriptor.
-func NewVsockConn(fd int, srcPort, dstPort uint32, vzConn vz.VZVirtioSocketConnection) *VsockConn {
-	return &VsockConn{
-		fd:      fd,
-		file:    os.NewFile(uintptr(fd), "vsock"),
-		srcPort: srcPort,
-		dstPort: dstPort,
-		vzConn:  vzConn,
-	}
-}
-
-func (c *VsockConn) Read(b []byte) (int, error) {
-	n, err := c.file.Read(b)
-	if n > 0 && verbose {
-		logf("vsock read: %d bytes from port %d", n, c.dstPort)
-	}
-	return n, err
-}
-
-func (c *VsockConn) Write(b []byte) (int, error) {
-	n, err := c.file.Write(b)
-	if n > 0 && verbose {
-		logf("vsock write: %d bytes to port %d", n, c.dstPort)
-	}
-	return n, err
-}
-
-func (c *VsockConn) Close() error {
-	if c.isClosed {
-		return nil
-	}
-	c.isClosed = true
-	// Close the VZ connection to properly release resources
-	if c.vzConn.ID != 0 {
-		c.vzConn.Close()
-	}
-	return nil
-}
-
-func (c *VsockConn) LocalAddr() net.Addr {
-	return &vsockNetAddr{port: c.srcPort}
-}
-
-func (c *VsockConn) RemoteAddr() net.Addr {
-	return &vsockNetAddr{port: c.dstPort}
-}
-
-func (c *VsockConn) SetDeadline(t time.Time) error {
-	return c.file.SetDeadline(t)
-}
-
-func (c *VsockConn) SetReadDeadline(t time.Time) error {
-	return c.file.SetReadDeadline(t)
-}
-
-func (c *VsockConn) SetWriteDeadline(t time.Time) error {
-	return c.file.SetWriteDeadline(t)
-}
-
-// vsockNetAddr implements net.Addr for vsock.
-type vsockNetAddr struct {
-	port uint32
-}
-
-func (a *vsockNetAddr) Network() string { return "vsock" }
-func (a *vsockNetAddr) String() string  { return fmt.Sprintf("vsock:%d", a.port) }
 
 // ConnectAgent connects to the vminitd agent in the guest VM via vsock.
 func ConnectAgent(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatchQueue) (*AgentClient, error) {
-	// Get vsock device from VM
-	socketDevices := getVMSocketDevices(vm)
-	if len(socketDevices) == 0 {
-		return nil, fmt.Errorf("no socket devices found on VM")
+	mgr, err := vzkit.NewVsockManager(vm)
+	if err != nil {
+		return nil, fmt.Errorf("vsock manager: %w", err)
 	}
 
-	device := vz.VZVirtioSocketDeviceFrom(socketDevices[0].ID)
-	if device.ID == 0 {
-		return nil, fmt.Errorf("failed to get socket device")
+	// Dispatch vsock connections on the VM's queue (required by VZ framework)
+	mgr.DispatchFunc = func(fn func()) {
+		queue.Sync(fn)
 	}
 
 	// Connect to vminitd on port 1024
-	vsockConn, err := connectVsock(ctx, device, 1024, queue)
+	vsockConn, err := mgr.Connect(1024)
 	if err != nil {
 		return nil, fmt.Errorf("vsock connect: %w", err)
 	}
@@ -141,56 +61,6 @@ func ConnectAgent(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatch
 		client: pb.NewSandboxContextClient(grpcConn),
 		vsock:  vsockConn,
 	}, nil
-}
-
-// connectVsock establishes a vsock connection to the specified port.
-func connectVsock(ctx context.Context, device vz.VZVirtioSocketDevice, port uint32, queue *VMDispatchQueue) (*VsockConn, error) {
-	var result struct {
-		fd      int
-		srcPort uint32
-		dstPort uint32
-		vzConn  vz.VZVirtioSocketConnection
-		err     error
-		done    bool
-	}
-
-	// Execute on the VM's dispatch queue (required by VZ framework)
-	queue.Sync(func() {
-		block, cleanup := vz.NewVirtioSocketConnectionErrorBlock(func(conn *vz.VZVirtioSocketConnection, err error) {
-			if err != nil {
-				result.err = err
-			} else if conn != nil && conn.ID != 0 {
-				result.fd = conn.FileDescriptor()
-				result.srcPort = conn.SourcePort()
-				result.dstPort = conn.DestinationPort()
-				result.vzConn = *conn
-			} else {
-				result.err = fmt.Errorf("nil connection returned")
-			}
-			result.done = true
-		})
-		defer cleanup()
-
-		objc.Send[objc.ID](device.ID, objc.Sel("connectToPort:completionHandler:"), port, block)
-	})
-
-	// Wait for callback with timeout
-	timeout := 10 * time.Second
-	startTime := time.Now()
-
-	for time.Since(startTime) < timeout && !result.done {
-		runRunLoopOnce()
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	if !result.done {
-		return nil, fmt.Errorf("connection timeout")
-	}
-	if result.err != nil {
-		return nil, result.err
-	}
-
-	return NewVsockConn(result.fd, result.srcPort, result.dstPort, result.vzConn), nil
 }
 
 // Close closes the agent connection.
@@ -306,8 +176,6 @@ func (a *AgentClient) SetWindowSize(ctx context.Context, processID, containerID 
 }
 
 // MountVolumes mounts virtiofs shares in the guest VM.
-// Tags follow the pattern "hostmount0", "hostmount1", etc., unless
-// overridden by the mount's Tag field.
 func (a *AgentClient) MountVolumes(ctx context.Context, mounts []Mount) error {
 	for i, m := range mounts {
 		tag := m.Tag
@@ -315,18 +183,15 @@ func (a *AgentClient) MountVolumes(ctx context.Context, mounts []Mount) error {
 			tag = fmt.Sprintf("hostmount%d", i)
 		}
 
-		// Create target directory
 		if err := a.Mkdir(ctx, m.Target, 0755, true); err != nil {
 			return fmt.Errorf("mkdir %s: %w", m.Target, err)
 		}
 
-		// Build mount options
 		var options []string
 		if m.ReadOnly {
 			options = append(options, "ro")
 		}
 
-		// Mount virtiofs
 		if err := a.Mount(ctx, tag, m.Target, "virtiofs", options); err != nil {
 			return fmt.Errorf("mount %s -> %s: %w", tag, m.Target, err)
 		}
@@ -337,17 +202,13 @@ func (a *AgentClient) MountVolumes(ctx context.Context, mounts []Mount) error {
 }
 
 // BindMountFiles creates bind mounts in the guest for single file mounts.
-// After the holding directories are mounted via virtiofs, this creates
-// the final bind mounts from holding dir files to their target paths.
 func (a *AgentClient) BindMountFiles(ctx context.Context, binds []GuestBindMount) error {
 	for _, b := range binds {
-		// Create parent directory of the target
 		dir := filepath.Dir(b.Target)
 		if err := a.Mkdir(ctx, dir, 0755, true); err != nil {
 			return fmt.Errorf("mkdir %s: %w", dir, err)
 		}
 
-		// Create the target file (touch) so bind mount has a target
 		if err := a.WriteFile(ctx, b.Target, nil, 0644, &pb.WriteFileRequest_WriteFileFlags{
 			CreateIfMissing:  true,
 			CreateParentDirs: true,
@@ -355,7 +216,6 @@ func (a *AgentClient) BindMountFiles(ctx context.Context, binds []GuestBindMount
 			return fmt.Errorf("create %s: %w", b.Target, err)
 		}
 
-		// Bind mount from holding dir to target
 		var options []string
 		options = append(options, "bind")
 		if b.ReadOnly {
@@ -395,7 +255,6 @@ func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, crea
 		return fmt.Errorf("open stream: %w", err)
 	}
 
-	// Send init chunk.
 	if err := stream.Send(&pb.CopyInChunk{
 		Content: &pb.CopyInChunk_Init{
 			Init: &pb.CopyInInit{
@@ -408,7 +267,6 @@ func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, crea
 		return fmt.Errorf("send init: %w", err)
 	}
 
-	// Stream data.
 	buf := make([]byte, agentCopyChunkSize)
 	for {
 		n, readErr := r.Read(buf)
@@ -434,14 +292,12 @@ func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, crea
 }
 
 // CopyOut copies a file from the guest to the provided writer.
-// Returns the total file size as reported by the guest.
 func (a *AgentClient) CopyOut(ctx context.Context, path string, w io.Writer) (uint64, error) {
 	stream, err := a.client.CopyOut(ctx, &pb.CopyOutRequest{Path: path})
 	if err != nil {
 		return 0, fmt.Errorf("open stream: %w", err)
 	}
 
-	// First chunk should be init.
 	chunk, err := stream.Recv()
 	if err != nil {
 		return 0, fmt.Errorf("recv init: %w", err)
@@ -451,7 +307,6 @@ func (a *AgentClient) CopyOut(ctx context.Context, path string, w io.Writer) (ui
 		return 0, fmt.Errorf("first chunk must be CopyOutInit")
 	}
 
-	// Stream data.
 	for {
 		chunk, err = stream.Recv()
 		if err == io.EOF {
@@ -470,3 +325,4 @@ func (a *AgentClient) CopyOut(ctx context.Context, path string, w io.Writer) (ui
 
 	return init.TotalSize, nil
 }
+

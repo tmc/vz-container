@@ -7,8 +7,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
-	"github.com/tmc/appledocs/generated/foundation"
-	vz "github.com/tmc/appledocs/generated/virtualization"
+
+	vz "github.com/tmc/apple/virtualization"
+	"github.com/tmc/apple/x/vzkit"
 )
 
 // ContainerVM represents a container running in a VZ virtual machine.
@@ -25,7 +26,7 @@ type ContainerVM struct {
 type VMConfig struct {
 	CPUs          uint
 	MemoryMB      uint64
-	RootFS        string  // EXT4 disk image for container rootfs
+	RootFS        string  // EXT4 disk image or directory for container rootfs
 	Kernel        string  // Linux kernel path
 	Initrd        string  // Initrd path
 	Cmdline       string  // Kernel command line
@@ -56,25 +57,22 @@ func NewContainerVM(id string, cfg *RunConfig, vmCfg *VMConfig) (*ContainerVM, e
 		StateDir: stateDir,
 	}
 
-	// Build VZ configuration
 	vzConfig, err := buildContainerVMConfig(vmCfg)
 	if err != nil {
 		return nil, fmt.Errorf("build VM config: %w", err)
 	}
 
-	// Create dispatch queue for VM operations
-	cvm.Queue = NewVMDispatchQueue("com.vz-container." + id)
+	cvm.Queue = vzkit.NewQueue("com.vz-container." + id)
 
-	// Retain the config to prevent premature deallocation
-	RetainVMConfig(vzConfig)
+	if vzConfig.ID != 0 {
+		vzConfig.Retain()
+	}
 
-	// Validate configuration
-	if err := ValidateVMConfiguration(vzConfig); err != nil {
+	if err := vzkit.ValidateConfig(vzConfig); err != nil {
 		return nil, fmt.Errorf("validate VM config: %w", err)
 	}
 
-	// Create VM with queue
-	cvm.VM = CreateVMWithQueue(vzConfig, cvm.Queue)
+	cvm.VM = vzkit.CreateVM(vzConfig, cvm.Queue)
 	if cvm.VM.ID == 0 {
 		return nil, fmt.Errorf("failed to create VM")
 	}
@@ -83,163 +81,218 @@ func NewContainerVM(id string, cfg *RunConfig, vmCfg *VMConfig) (*ContainerVM, e
 }
 
 // buildContainerVMConfig builds a VZVirtualMachineConfiguration for a container.
+//
+// Unlike vzkit.BuildLinuxVMConfig (which requires a main disk image), container
+// VMs may use a virtiofs-shared directory as rootfs instead of a block device.
+// This function uses vzkit helpers for individual device creation while keeping
+// container-specific logic for rootfs handling, serial routing, and volume tagging.
 func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, error) {
-	config := vz.NewVZVirtualMachineConfiguration()
+	if cfg.Kernel == "" {
+		return vz.VZVirtualMachineConfiguration{}, fmt.Errorf("kernel path required")
+	}
 
-	// Virtio filesystem devices
-	var fsDevices []vz.VZDirectorySharingDeviceConfiguration
+	// Build volume mount list for vzkit
+	var volumeMounts []vzkit.VolumeMount
+	for i, mount := range cfg.Volumes {
+		tag := mount.Tag
+		if tag == "" {
+			tag = fmt.Sprintf("hostmount%d", i)
+		}
+		volumeMounts = append(volumeMounts, vzkit.VolumeMount{
+			HostPath: mount.Source,
+			Tag:      tag,
+			ReadOnly: mount.ReadOnly,
+		})
+	}
 
-	// CPU and memory
+	// Determine rootfs mode (directory vs block device)
+	var rootfsIsDir bool
+	if cfg.RootFS != "" {
+		info, err := os.Stat(cfg.RootFS)
+		if err == nil && info.IsDir() {
+			rootfsIsDir = true
+			// Directory rootfs: add as virtiofs with "containerfs" tag
+			volumeMounts = append([]vzkit.VolumeMount{{
+				HostPath: cfg.RootFS,
+				Tag:      "containerfs",
+				ReadOnly: false,
+			}}, volumeMounts...)
+		}
+	}
+
+	cmdline := cfg.Cmdline
+	if cmdline == "" {
+		cmdline = "console=hvc0 rw quiet init=/init"
+	}
+
 	cpus := cfg.CPUs
 	if cpus == 0 {
 		cpus = 1
 	}
+
+	// Use vzkit.BuildLinuxVMConfig when we have a block device rootfs
+	if !rootfsIsDir && cfg.RootFS != "" {
+		linuxCfg := vzkit.LinuxVMConfig{
+			CPUs:       cpus,
+			DiskPath:   cfg.RootFS,
+			KernelPath: cfg.Kernel,
+			InitrdPath: cfg.Initrd,
+			CmdLine:    cmdline,
+			StateDir:   filepath.Join(dataDir, "containers"),
+			Volumes:    volumeMounts,
+			Network:    vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT},
+			Headless:   true,
+		}
+
+		config, err := vzkit.BuildLinuxVMConfig(linuxCfg)
+		if err != nil {
+			return config, fmt.Errorf("build linux VM config: %w", err)
+		}
+
+		// Override memory (vzkit uses GB; container uses MB with overhead)
+		config.SetMemorySize(memoryWithOverhead(cfg.MemoryMB) * 1024 * 1024)
+
+		// Override serial console routing
+		overrideSerialConsole(&config, cfg)
+
+		// Add Rosetta 2 support
+		addRosettaSupport(&config)
+
+		return config, nil
+	}
+
+	// Directory rootfs (or no rootfs): build config manually using vzkit helpers
+	config := vz.NewVZVirtualMachineConfiguration()
+
 	config.SetCPUCount(cpus)
 	config.SetMemorySize(memoryWithOverhead(cfg.MemoryMB) * 1024 * 1024)
 
-	// Generic platform for Linux
+	// Platform
 	platformConfig := vz.NewVZGenericPlatformConfiguration()
 	machineID := vz.NewVZGenericMachineIdentifier()
 	platformConfig.SetMachineIdentifier(&machineID)
-	platConfig := vz.VZPlatformConfigurationFrom(platformConfig.ID)
-	config.SetPlatform(&platConfig)
+	config.SetPlatform(&platformConfig.VZPlatformConfiguration)
 
-	// Linux boot loader
-	if cfg.Kernel == "" {
-		return config, fmt.Errorf("kernel path required")
+	// Boot loader (via vzkit-style direct creation)
+	bl, err := createContainerBootLoader(cfg)
+	if err != nil {
+		return config, err
 	}
+	config.SetBootLoader(&bl.VZBootLoader)
 
-	kernelURL := foundation.NewURLFileURLWithPath(cfg.Kernel)
-	bootloader := vz.NewLinuxBootLoaderWithKernelURL(kernelURL)
-
-	if cfg.Initrd != "" {
-		initrdURL := foundation.NewURLFileURLWithPath(cfg.Initrd)
-		bootloader.SetInitialRamdiskURL(initrdURL)
-	}
-
-	// Container-optimized command line
-	cmdline := cfg.Cmdline
-	if cmdline == "" {
-		// Minimal command line for container workloads
-		// vminitd handles mounting /dev/vda to /rootfs
-		cmdline = "console=hvc0 rw quiet init=/init"
-	}
-	bootloader.SetCommandLine(cmdline)
-	bl := vz.VZBootLoaderFrom(bootloader.ID)
-	config.SetBootLoader(&bl)
-
-	// Root filesystem (Directory or EXT4 Image)
-	if cfg.RootFS != "" {
-		info, err := os.Stat(cfg.RootFS)
-		if err == nil && info.IsDir() {
-			// Directory: Mount as VirtioFS tag "containerfs"
-			shareConfig := CreateDirectoryShare(cfg.RootFS, false) // ReadWrite
-			if shareConfig.ID != 0 {
-				fsConfig := vz.NewVirtioFileSystemDeviceConfigurationWithTag("containerfs")
-				dirShare := vz.VZDirectoryShareFrom(shareConfig.ID)
-				fsConfig.SetShare(&dirShare)
-				fsDevices = append(fsDevices, vz.VZDirectorySharingDeviceConfigurationFrom(fsConfig.ID))
-			}
-		} else {
-			// File: Mount as Block Device
-			rootURL := foundation.NewURLFileURLWithPath(cfg.RootFS)
-			rootAttachment := CreateDiskAttachment(rootURL, false)
-			if rootAttachment.ID != 0 {
-				storageAttachment := vz.VZStorageDeviceAttachmentFrom(rootAttachment.ID)
-				rootStorage := vz.NewVirtioBlockDeviceConfigurationWithAttachment(&storageAttachment)
-				setStorageDevices(config, rootStorage)
-			}
+	// VirtioFS volumes (using vzkit.CreateVirtioFSDevices)
+	if len(volumeMounts) > 0 {
+		fsDevices, err := vzkit.CreateVirtioFSDevices(volumeMounts)
+		if err != nil {
+			return config, fmt.Errorf("create volumes: %w", err)
 		}
-	}
-
-	// Virtio filesystem for host volume mounts
-	for i, mount := range cfg.Volumes {
-		shareConfig := CreateDirectoryShare(mount.Source, mount.ReadOnly)
-		if shareConfig.ID != 0 {
-			tag := mount.Tag
-			if tag == "" {
-				tag = fmt.Sprintf("hostmount%d", i)
-			}
-			fsConfig := vz.NewVirtioFileSystemDeviceConfigurationWithTag(tag)
-			dirShare := vz.VZDirectoryShareFrom(shareConfig.ID)
-			fsConfig.SetShare(&dirShare)
-			fsDevices = append(fsDevices, vz.VZDirectorySharingDeviceConfigurationFrom(fsConfig.ID))
+		var devConfigs []vz.VZDirectorySharingDeviceConfiguration
+		for _, fc := range fsDevices {
+			devConfigs = append(devConfigs, fc.VZDirectorySharingDeviceConfiguration)
 		}
-	}
-	if len(fsDevices) > 0 {
-		config.SetDirectorySharingDevices(fsDevices)
+		config.SetDirectorySharingDevices(devConfigs)
 	}
 
-	// Rosetta 2 support
-	// Check if Rosetta is supported (macOS 13+) and installed
-	// Note: We use the helper from objc_helpers.go if available, or direct API
-	// Since we are using generated bindings, we check availability static method if mapped
-	// or just try to instantiate.
-
-	// Check availability (best effort based on standard VZ API)
-	// Bindings might expose VZLinuxRosettaDirectoryShareAvailability
-	// For now, we'll try to create it and see if it works/id != 0
-
-	rosettaShare := vz.NewVZLinuxRosettaDirectoryShare()
-	if rosettaShare.ID != 0 {
-		rosettaConfig := vz.NewVirtioFileSystemDeviceConfigurationWithTag("rosetta")
-		rosettaDirShare := vz.VZDirectoryShareFrom(rosettaShare.ID)
-		rosettaConfig.SetShare(&rosettaDirShare)
-		fsDevices = append(fsDevices, vz.VZDirectorySharingDeviceConfigurationFrom(rosettaConfig.ID))
+	// Network (via vzkit)
+	netDev, err := vzkit.CreateNetworkDevice(vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT})
+	if err != nil {
+		return config, fmt.Errorf("create network device: %w", err)
 	}
+	config.SetNetworkDevices([]vz.VZNetworkDeviceConfiguration{
+		vz.VZNetworkDeviceConfigurationFromID(netDev.ID),
+	})
 
-	// Set all directory sharing devices at once
-	if len(fsDevices) > 0 {
-		config.SetDirectorySharingDevices(fsDevices)
-	}
-
-	// Vsock for host-guest communication
-	vsockConfig := vz.NewVZVirtioSocketDeviceConfiguration()
-	if vsockConfig.ID != 0 {
-		setSocketDevices(config, vsockConfig)
-	}
-
-	// Serial console: route to stdio (debug) or log file (default).
-	// Default routes to a log file so kernel boot messages don't
-	// interleave with exec command output on stdout.
-	if cfg.SerialToStdio {
-		serialConfig := CreateSerialConsoleConfig()
-		if serialConfig.ID != 0 {
-			setSerialPorts(config, serialConfig)
-		}
-	} else {
-		logPath := cfg.SerialLogPath
-		if logPath == "" {
-			logPath = filepath.Join(dataDir, "serial.log")
-		}
-		serialConfig := CreateFileSerialConsoleConfig(logPath)
-		if serialConfig.ID != 0 {
-			setSerialPorts(config, serialConfig)
-		}
-	}
-
-	// Network
-	natAttachment := vz.NewVZNATNetworkDeviceAttachment()
-	networkConfig := vz.NewVZVirtioNetworkDeviceConfiguration()
-	netAttachment := vz.VZNetworkDeviceAttachmentFrom(natAttachment.ID)
-	networkConfig.SetAttachment(&netAttachment)
-	macAddr := vz.GetVZMACAddressClass().RandomLocallyAdministeredAddress()
-	if macAddr.ID != 0 {
-		networkConfig.SetMACAddress(&macAddr)
-	}
-	setNetworkDevices(config, networkConfig)
-
-	// Entropy device
+	// Entropy
 	entropyConfig := vz.NewVZVirtioEntropyDeviceConfiguration()
-	setEntropyDevices(config, entropyConfig)
+	config.SetEntropyDevices([]vz.VZEntropyDeviceConfiguration{
+		entropyConfig.VZEntropyDeviceConfiguration,
+	})
 
-	// Memory balloon for dynamic memory management
+	// Memory balloon
 	balloonConfig := vz.NewVZVirtioTraditionalMemoryBalloonDeviceConfiguration()
 	if balloonConfig.ID != 0 {
-		setMemoryBalloonDevices(config, balloonConfig)
+		config.SetMemoryBalloonDevices([]vz.VZMemoryBalloonDeviceConfiguration{
+			balloonConfig.VZMemoryBalloonDeviceConfiguration,
+		})
 	}
 
+	// Vsock
+	vsockConfig := vz.NewVZVirtioSocketDeviceConfiguration()
+	if vsockConfig.ID != 0 {
+		config.SetSocketDevices([]vz.VZSocketDeviceConfiguration{
+			vsockConfig.VZSocketDeviceConfiguration,
+		})
+	}
+
+	// Serial console
+	overrideSerialConsole(&config, cfg)
+
+	// Rosetta 2
+	addRosettaSupport(&config)
+
 	return config, nil
+}
+
+// createContainerBootLoader creates a Linux boot loader for the container.
+func createContainerBootLoader(cfg *VMConfig) (vz.VZLinuxBootLoader, error) {
+	kernelURL := newFileURL(cfg.Kernel)
+	bl := vz.NewLinuxBootLoaderWithKernelURL(kernelURL)
+	if bl.ID == 0 {
+		return bl, fmt.Errorf("create Linux boot loader")
+	}
+
+	if cfg.Initrd != "" {
+		initrdURL := newFileURL(cfg.Initrd)
+		bl.SetInitialRamdiskURL(initrdURL)
+	}
+
+	cmdline := cfg.Cmdline
+	if cmdline == "" {
+		cmdline = "console=hvc0 rw quiet init=/init"
+	}
+	bl.SetCommandLine(cmdline)
+
+	return bl, nil
+}
+
+// overrideSerialConsole configures serial console routing.
+// Default routes to a log file so kernel messages don't interleave with exec output.
+func overrideSerialConsole(config *vz.VZVirtualMachineConfiguration, cfg *VMConfig) {
+	if cfg.SerialToStdio {
+		serialConfig, err := vzkit.CreateStdioSerialConsole()
+		if err == nil && serialConfig.ID != 0 {
+			config.SetSerialPorts([]vz.VZSerialPortConfiguration{
+				serialConfig.VZSerialPortConfiguration,
+			})
+		}
+		return
+	}
+
+	logPath := cfg.SerialLogPath
+	if logPath == "" {
+		logPath = filepath.Join(dataDir, "serial.log")
+	}
+	serialConfig := CreateFileSerialConsoleConfig(logPath)
+	if serialConfig.ID != 0 {
+		config.SetSerialPorts([]vz.VZSerialPortConfiguration{
+			serialConfig.VZSerialPortConfiguration,
+		})
+	}
+}
+
+// addRosettaSupport adds Rosetta 2 directory share if available.
+func addRosettaSupport(config *vz.VZVirtualMachineConfiguration) {
+	rosettaShare := vz.NewVZLinuxRosettaDirectoryShare()
+	if rosettaShare.ID == 0 {
+		return
+	}
+
+	rosettaConfig := vz.NewVirtioFileSystemDeviceConfigurationWithTag("rosetta")
+	rosettaConfig.SetShare(&rosettaShare.VZDirectoryShare)
+
+	existing := config.DirectorySharingDevices()
+	existing = append(existing, rosettaConfig.VZDirectorySharingDeviceConfiguration)
+	config.SetDirectorySharingDevices(existing)
 }
 
 // Start starts the container VM.
@@ -247,24 +300,20 @@ func (cvm *ContainerVM) Start(ctx context.Context) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	// Retain VM to prevent premature deallocation
-	RetainVM(cvm.VM)
+	vzkit.Retain(cvm.VM)
 
-	// Check if VM can start
-	if !CanVMStartWithQueue(cvm.Queue, cvm.VM) {
-		state := GetVMStateWithQueue(cvm.Queue, cvm.VM)
+	if !vzkit.CanStart(cvm.Queue, cvm.VM) {
+		state := vzkit.VMState(cvm.Queue, cvm.VM)
 		return fmt.Errorf("VM cannot start in state: %s", stateString(state))
 	}
 
-	// Start VM
 	errCh := make(chan error, 1)
 	done := false
-	StartVMWithQueue(cvm.Queue, cvm.VM, func(nsErr error) {
+	vzkit.StartVM(cvm.Queue, cvm.VM, func(nsErr error) {
 		errCh <- nsErr
 		done = true
 	})
 
-	// Pump run loop while waiting for start
 	for !done {
 		runRunLoopOnce()
 		select {
@@ -276,36 +325,31 @@ func (cvm *ContainerVM) Start(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(100 * time.Millisecond):
-			// Continue pumping run loop
 		}
 	}
 
 	return nil
 }
 
-// Stop stops the container VM. If the VM was never started (created state),
-// it is cleaned up without attempting a stop request.
+// Stop stops the container VM.
 func (cvm *ContainerVM) Stop(ctx context.Context) error {
-	state := GetVMStateWithQueue(cvm.Queue, cvm.VM)
+	state := vzkit.VMState(cvm.Queue, cvm.VM)
 	if state == vz.VZVirtualMachineStateStopped {
 		return nil
 	}
 
-	if !CanVMStopWithQueue(cvm.Queue, cvm.VM) {
-		// VM is in a state that cannot be stopped (e.g., created but not started).
-		// Clean up state directory and return.
+	if !vzkit.CanStop(cvm.Queue, cvm.VM) {
 		os.RemoveAll(cvm.StateDir)
 		return nil
 	}
 
 	errCh := make(chan error, 1)
 	done := false
-	StopVMWithQueue(cvm.Queue, cvm.VM, func(err error) {
+	vzkit.StopVM(cvm.Queue, cvm.VM, func(err error) {
 		errCh <- err
 		done = true
 	})
 
-	// Pump run loop while waiting for stop
 	for !done {
 		runRunLoopOnce()
 		select {
@@ -314,7 +358,6 @@ func (cvm *ContainerVM) Stop(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(100 * time.Millisecond):
-			// Continue pumping run loop
 		}
 	}
 
@@ -327,14 +370,13 @@ func (cvm *ContainerVM) Wait(ctx context.Context) error {
 	defer ticker.Stop()
 
 	for {
-		// Pump run loop to process callbacks
 		runRunLoopOnce()
 
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			state := GetVMStateWithQueue(cvm.Queue, cvm.VM)
+			state := vzkit.VMState(cvm.Queue, cvm.VM)
 			if state == vz.VZVirtualMachineStateStopped {
 				return nil
 			}
@@ -345,51 +387,11 @@ func (cvm *ContainerVM) Wait(ctx context.Context) error {
 	}
 }
 
-// Helper functions for VZ configuration
-
-func setStorageDevices(config vz.VZVirtualMachineConfiguration, device vz.VZVirtioBlockDeviceConfiguration) {
-	config.SetStorageDevices([]vz.VZStorageDeviceConfiguration{
-		vz.VZStorageDeviceConfigurationFrom(device.ID),
-	})
-}
-
-func setNetworkDevices(config vz.VZVirtualMachineConfiguration, device vz.VZVirtioNetworkDeviceConfiguration) {
-	config.SetNetworkDevices([]vz.VZNetworkDeviceConfiguration{
-		vz.VZNetworkDeviceConfigurationFrom(device.ID),
-	})
-}
-
-func setEntropyDevices(config vz.VZVirtualMachineConfiguration, device vz.VZVirtioEntropyDeviceConfiguration) {
-	config.SetEntropyDevices([]vz.VZEntropyDeviceConfiguration{
-		vz.VZEntropyDeviceConfigurationFrom(device.ID),
-	})
-}
-
-func setSocketDevices(config vz.VZVirtualMachineConfiguration, device vz.VZVirtioSocketDeviceConfiguration) {
-	config.SetSocketDevices([]vz.VZSocketDeviceConfiguration{
-		vz.VZSocketDeviceConfigurationFrom(device.ID),
-	})
-}
-
-func setSerialPorts(config vz.VZVirtualMachineConfiguration, device vz.VZVirtioConsoleDeviceSerialPortConfiguration) {
-	config.SetSerialPorts([]vz.VZSerialPortConfiguration{
-		vz.VZSerialPortConfigurationFrom(device.ID),
-	})
-}
-
-func setMemoryBalloonDevices(config vz.VZVirtualMachineConfiguration, device vz.VZVirtioTraditionalMemoryBalloonDeviceConfiguration) {
-	config.SetMemoryBalloonDevices([]vz.VZMemoryBalloonDeviceConfiguration{
-		vz.VZMemoryBalloonDeviceConfigurationFrom(device.ID),
-	})
-}
-
 // memoryWithOverhead adds overhead for the guest kernel, vminitd agent, and
-// page tables. The VM needs more memory than the container requests because
-// the kernel, init system, and filesystem caches consume some.
+// page tables.
 func memoryWithOverhead(requestedMB uint64) uint64 {
-	const overheadMB = 128 // kernel + vminitd + page tables
+	const overheadMB = 128
 	total := requestedMB + overheadMB
-	// Clamp to reasonable physical limits (VZ framework minimum is 128MB)
 	if total < 128 {
 		total = 128
 	}
