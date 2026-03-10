@@ -1,0 +1,88 @@
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: vz-container
+    main: .
+    binary: vz-container
+    goos:
+      - darwin
+    goarch:
+      - arm64
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+      - -X main.commit={{.ShortCommit}}
+      - -X main.date={{.Date}}
+
+  - id: vminitd
+    dir: cmd/vminitd
+    binary: vminitd
+    goos:
+      - linux
+    goarch:
+      - arm64
+    env:
+      - CGO_ENABLED=0
+
+archives:
+  - id: vz-container
+    ids:
+      - vz-container
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    files:
+      - LICENSE*
+      - README*
+
+  - id: vminitd
+    ids:
+      - vminitd
+    name_template: "vminitd_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    files:
+      - LICENSE*
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - "Merge pull request"
+
+release:
+  github:
+    owner: tmc
+    name: vz-container
+  draft: false
+  prerelease: auto
+  header: |
+    ## vz-container {{ .Tag }}
+
+    Run Linux containers in Apple Virtualization framework VMs.
+
+    ### Installation
+
+    ```bash
+    # Download and extract
+    tar xzf vz-container_{{ .Version }}_darwin_arm64.tar.gz
+    sudo install vz-container /usr/local/bin/
+    ```
+
+    ### Requirements
+    - Apple Silicon Mac (M1/M2/M3/M4)
+    - macOS 12.0+ (Monterey or later)
+  footer: |
+    **Full Changelog**: https://github.com/tmc/vz-container/compare/{{ .PreviousTag }}...{{ .Tag }}

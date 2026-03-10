@@ -88,7 +88,7 @@ func main() {
 	case "exec":
 		err = cmdExec(ctx, args[1:])
 	case "version":
-		fmt.Println("vz-container v0.1.0")
+		fmt.Println(versionInfo())
 	case "help":
 		usage()
 	default:
