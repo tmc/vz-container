@@ -515,14 +515,11 @@ func extractTar(r io.Reader, dest string) error {
 		dirName := filepath.Dir(header.Name)
 
 		if baseName == ".wh..wh..opq" {
-			// Opaque whiteout: this directory should be "empty" relative to lower layers.
-			// Ideally we remove contents of dirName in dest.
-			// For now, simpler implementation: just remove the directory from dest if it exists
-			// (which might be too aggressive if we just want to hide *lower* layer files)
-			// A correct implementation requires tracking "this dir is opaque" and ignoring
-			// lower layer files during union mounting, but since we are extracting to a single
-			// directory, we should delete all siblings in dest.
-			targetDir := filepath.Join(dest, dirName)
+			// Opaque whiteout: remove contents of this directory from lower layers.
+			targetDir, err := secureTarPath(dest, dirName)
+			if err != nil {
+				return err
+			}
 			// Remove all files in targetDir
 			entries, err := os.ReadDir(targetDir)
 			if err == nil {
@@ -536,7 +533,10 @@ func extractTar(r io.Reader, dest string) error {
 		if strings.HasPrefix(baseName, ".wh.") {
 			// Explicit whiteout
 			toDelete := strings.TrimPrefix(baseName, ".wh.")
-			target := filepath.Join(dest, dirName, toDelete)
+			target, err := secureTarPath(dest, filepath.Join(dirName, toDelete))
+			if err != nil {
+				return err
+			}
 			if err := os.RemoveAll(target); err != nil && !os.IsNotExist(err) {
 				// Don't error if it doesn't exist, but maybe warn
 				logf("Warning: failed to handle whiteout for %s: %v", target, err)
@@ -544,8 +544,11 @@ func extractTar(r io.Reader, dest string) error {
 			continue
 		}
 
-		// Normal file extraction
-		target := filepath.Join(dest, header.Name)
+		// Normal file extraction (secureTarPath validates against path traversal)
+		target, err := secureTarPath(dest, header.Name)
+		if err != nil {
+			return err
+		}
 
 		switch header.Typeflag {
 		case tar.TypeDir:
@@ -582,10 +585,11 @@ func extractTar(r io.Reader, dest string) error {
 				return err
 			}
 			os.Remove(target)
-			// Hard link requires the link target to be absolute or relative to CWD,
-			// but tar header Linkname is usually relative to root of tar.
-			// We need to resolve it relative to dest.
-			linkTarget := filepath.Join(dest, header.Linkname)
+			// Hard link target is relative to root of tar — resolve relative to dest.
+			linkTarget, err := secureTarPath(dest, header.Linkname)
+			if err != nil {
+				return err
+			}
 			if err := os.Link(linkTarget, target); err != nil {
 				return err
 			}

@@ -113,7 +113,10 @@ func (b *RootfsBuilder) unpackTar(tr *tar.Reader) error {
 
 		// Opaque whiteout - delete all contents of directory
 		if base == ".wh..wh..opq" {
-			targetDir := filepath.Join(b.rootfs, dir)
+			targetDir, err := secureTarPath(b.rootfs, dir)
+			if err != nil {
+				return err
+			}
 			if err := b.clearDirectory(targetDir); err != nil {
 				return fmt.Errorf("opaque whiteout %s: %w", dir, err)
 			}
@@ -123,15 +126,21 @@ func (b *RootfsBuilder) unpackTar(tr *tar.Reader) error {
 		// Single file whiteout - delete specific file
 		if strings.HasPrefix(base, ".wh.") {
 			targetName := strings.TrimPrefix(base, ".wh.")
-			targetPath := filepath.Join(b.rootfs, dir, targetName)
+			targetPath, err := secureTarPath(b.rootfs, filepath.Join(dir, targetName))
+			if err != nil {
+				return err
+			}
 			if err := os.RemoveAll(targetPath); err != nil && !os.IsNotExist(err) {
 				return fmt.Errorf("whiteout %s: %w", targetPath, err)
 			}
 			continue
 		}
 
-		// Regular file/directory
-		targetPath := filepath.Join(b.rootfs, name)
+		// Regular file/directory (secureTarPath validates against path traversal)
+		targetPath, err := secureTarPath(b.rootfs, name)
+		if err != nil {
+			return err
+		}
 		if err := b.extractEntry(tr, hdr, targetPath); err != nil {
 			return fmt.Errorf("extract %s: %w", name, err)
 		}
@@ -174,7 +183,10 @@ func (b *RootfsBuilder) extractEntry(tr *tar.Reader, hdr *tar.Header, targetPath
 
 	case tar.TypeLink:
 		os.Remove(targetPath)
-		linkTarget := filepath.Join(b.rootfs, hdr.Linkname)
+		linkTarget, err := secureTarPath(b.rootfs, hdr.Linkname)
+		if err != nil {
+			return err
+		}
 		if err := os.Link(linkTarget, targetPath); err != nil {
 			return err
 		}
