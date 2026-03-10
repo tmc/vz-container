@@ -1,4 +1,9 @@
 go.work
 go.work.sum
 vz-container
+vminitd
+vmexec
+initrd.img
+.initrd/
+bin/
 .DS_Store
