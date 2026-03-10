@@ -598,9 +598,3 @@ func extractTar(r io.Reader, dest string) error {
 
 	return nil
 }
-
-// runShell runs a shell command.
-func runShell(cmd string) error {
-	// Simple wrapper for now, mainly for "mkfs.ext4" if we call it from host (not used in new plan)
-	return nil
-}

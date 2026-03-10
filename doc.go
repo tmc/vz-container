@@ -1,6 +1,3 @@
-//go:generate go build -o vz-container .
-//go:generate codesign --entitlements entitlements.plist -f -s - ./vz-container
-
 // Package main provides a container runtime using Apple's Virtualization framework.
 //
 // vz-container runs Linux containers in lightweight VMs using the VZ APIs,

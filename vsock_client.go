@@ -5,10 +5,7 @@ import (
 
 	vz "github.com/tmc/apple/virtualization"
 
-	pb "github.com/tmc/vz-container/proto"
 )
-
-var _ = pb.SandboxContextClient(nil) // Keep import for future use
 
 // getVMSocketDevices returns the socket devices from a VM.
 func getVMSocketDevices(vm vz.VZVirtualMachine) []vz.VZSocketDevice {

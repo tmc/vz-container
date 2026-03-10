@@ -256,17 +256,6 @@ func parseAndMountVolumes(useRootfs bool) error {
 	return nil
 }
 
-func isBuilderMode(cmdline string) bool {
-	// Simple check for "mode=builder" in string
-	// A more robust parser is in builder.go but this is sufficient for detection
-	for _, field := range strings.Fields(cmdline) {
-		if field == "mode=builder" {
-			return true
-		}
-	}
-	return false
-}
-
 // vsockListener wraps vsock.Listener to implement net.Listener
 type vsockListener struct {
 	*vsock.Listener

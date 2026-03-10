@@ -110,7 +110,6 @@ Usage:
 
 Commands:
   run IMAGE [CMD]    Run a container from an OCI image
-  exec CONTAINER CMD Execute command in running container
   boot               Boot kernel directly (for testing)
   pull IMAGE         Pull an image from a registry
   images             List local images

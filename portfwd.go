@@ -114,13 +114,17 @@ func handleProxy(local net.Conn, remoteAddr string) {
 	go func() {
 		defer wg.Done()
 		io.Copy(remote, local)
-		remote.(*net.TCPConn).CloseWrite()
+		if tc, ok := remote.(*net.TCPConn); ok {
+			tc.CloseWrite()
+		}
 	}()
 
 	go func() {
 		defer wg.Done()
 		io.Copy(local, remote)
-		local.(*net.TCPConn).CloseWrite()
+		if tc, ok := local.(*net.TCPConn); ok {
+			tc.CloseWrite()
+		}
 	}()
 
 	wg.Wait()
