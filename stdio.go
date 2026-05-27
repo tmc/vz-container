@@ -72,14 +72,14 @@ func ListenStdioPorts(ctx context.Context, device vz.VZVirtioSocketDevice, queue
 
 	listeners.Stdout, err = NewVsockListener(device, ports.Stdout, queue)
 	if err != nil {
-		listeners.Stdin.Close(device, queue)
+		listeners.Stdin.Close()
 		return nil, fmt.Errorf("listen stdout port %d: %w", ports.Stdout, err)
 	}
 
 	listeners.Stderr, err = NewVsockListener(device, ports.Stderr, queue)
 	if err != nil {
-		listeners.Stdin.Close(device, queue)
-		listeners.Stdout.Close(device, queue)
+		listeners.Stdin.Close()
+		listeners.Stdout.Close()
 		return nil, fmt.Errorf("listen stderr port %d: %w", ports.Stderr, err)
 	}
 
@@ -98,13 +98,13 @@ type StdioListeners struct {
 // Close closes all listeners.
 func (l *StdioListeners) Close() {
 	if l.Stdin != nil {
-		l.Stdin.Close(l.device, l.queue)
+		l.Stdin.Close()
 	}
 	if l.Stdout != nil {
-		l.Stdout.Close(l.device, l.queue)
+		l.Stdout.Close()
 	}
 	if l.Stderr != nil {
-		l.Stderr.Close(l.device, l.queue)
+		l.Stderr.Close()
 	}
 }
 
