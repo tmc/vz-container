@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/tmc/apple/foundation"
 	vz "github.com/tmc/apple/virtualization"
 	"github.com/tmc/apple/x/vzkit"
 )
@@ -30,6 +31,7 @@ type VMConfig struct {
 	Kernel        string  // Linux kernel path
 	Initrd        string  // Initrd path
 	Cmdline       string  // Kernel command line
+	StateDir      string  // VM state directory for machine identity and firmware state
 	Volumes       []Mount // Host volumes to mount
 	SerialToStdio bool    // Send serial console to stdio (for debugging)
 	SerialLogPath string  // Path to serial console log file (when not stdio)
@@ -57,6 +59,7 @@ func NewContainerVM(id string, cfg *RunConfig, vmCfg *VMConfig) (*ContainerVM, e
 		StateDir: stateDir,
 	}
 
+	vmCfg = cloneVMConfigWithStateDir(vmCfg, stateDir)
 	vzConfig, err := buildContainerVMConfig(vmCfg)
 	if err != nil {
 		return nil, fmt.Errorf("build VM config: %w", err)
@@ -78,6 +81,21 @@ func NewContainerVM(id string, cfg *RunConfig, vmCfg *VMConfig) (*ContainerVM, e
 	}
 
 	return cvm, nil
+}
+
+func cloneVMConfigWithStateDir(cfg *VMConfig, stateDir string) *VMConfig {
+	next := *cfg
+	if next.StateDir == "" {
+		next.StateDir = stateDir
+	}
+	return &next
+}
+
+func vmConfigStateDir(cfg *VMConfig) (string, error) {
+	if cfg.StateDir != "" {
+		return cfg.StateDir, nil
+	}
+	return "", fmt.Errorf("vm state dir required")
 }
 
 // buildContainerVMConfig builds a VZVirtualMachineConfiguration for a container.
@@ -129,19 +147,25 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 	if cpus == 0 {
 		cpus = 1
 	}
+	stateDir, err := vmConfigStateDir(cfg)
+	if err != nil {
+		return vz.VZVirtualMachineConfiguration{}, err
+	}
 
 	// Use vzkit.BuildLinuxVMConfig when we have a block device rootfs
 	if !rootfsIsDir && cfg.RootFS != "" {
+		nestedVirtualization := false
 		linuxCfg := vzkit.LinuxVMConfig{
-			CPUs:       cpus,
-			DiskPath:   cfg.RootFS,
-			KernelPath: cfg.Kernel,
-			InitrdPath: cfg.Initrd,
-			CmdLine:    cmdline,
-			StateDir:   filepath.Join(dataDir, "containers"),
-			Volumes:    volumeMounts,
-			Network:    vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT},
-			Headless:   true,
+			CPUs:                 cpus,
+			DiskPath:             cfg.RootFS,
+			KernelPath:           cfg.Kernel,
+			InitrdPath:           cfg.Initrd,
+			CmdLine:              cmdline,
+			StateDir:             stateDir,
+			NestedVirtualization: &nestedVirtualization,
+			Volumes:              volumeMounts,
+			Network:              vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT},
+			Headless:             true,
 		}
 
 		config, err := vzkit.BuildLinuxVMConfig(linuxCfg)
@@ -169,7 +193,10 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 
 	// Platform
 	platformConfig := vz.NewVZGenericPlatformConfiguration()
-	machineID := vz.NewVZGenericMachineIdentifier()
+	machineID, err := loadOrCreateContainerMachineID(stateDir)
+	if err != nil {
+		return config, err
+	}
 	platformConfig.SetMachineIdentifier(&machineID)
 	config.SetPlatform(&platformConfig.VZPlatformConfiguration)
 
@@ -233,6 +260,43 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 	return config, nil
 }
 
+func loadOrCreateContainerMachineID(stateDir string) (vz.VZGenericMachineIdentifier, error) {
+	machineIDPath := filepath.Join(stateDir, "linux-machine.id")
+
+	if data, err := os.ReadFile(machineIDPath); err == nil && len(data) > 0 {
+		nsData := vzkit.NSDataFromBytes(data)
+		if nsData.ID != 0 {
+			machineID := vz.NewGenericMachineIdentifierWithDataRepresentation(nsData)
+			if machineID.ID != 0 {
+				return machineID, nil
+			}
+		}
+	}
+
+	machineID := vz.NewVZGenericMachineIdentifier()
+	if machineID.ID == 0 {
+		return vz.VZGenericMachineIdentifier{}, fmt.Errorf("create generic machine identifier")
+	}
+
+	dataRep := machineID.DataRepresentation()
+	if dataRep.GetID() == 0 {
+		return machineID, nil
+	}
+	nsData := foundation.NSDataFromID(dataRep.GetID())
+	data := vzkit.NSDataToBytes(nsData)
+	if len(data) == 0 {
+		return machineID, nil
+	}
+	if err := os.MkdirAll(stateDir, 0755); err != nil {
+		return vz.VZGenericMachineIdentifier{}, fmt.Errorf("create state dir: %w", err)
+	}
+	if err := os.WriteFile(machineIDPath, data, 0644); err != nil {
+		return vz.VZGenericMachineIdentifier{}, fmt.Errorf("write machine id: %w", err)
+	}
+
+	return machineID, nil
+}
+
 // createContainerBootLoader creates a Linux boot loader for the container.
 func createContainerBootLoader(cfg *VMConfig) (vz.VZLinuxBootLoader, error) {
 	kernelURL := newFileURL(cfg.Kernel)
@@ -282,17 +346,12 @@ func overrideSerialConsole(config *vz.VZVirtualMachineConfiguration, cfg *VMConf
 
 // addRosettaSupport adds Rosetta 2 directory share if available.
 func addRosettaSupport(config *vz.VZVirtualMachineConfiguration) {
-	rosettaShare := vz.NewVZLinuxRosettaDirectoryShare()
-	if rosettaShare.ID == 0 {
+	if !vzkit.RosettaAvailable() {
 		return
 	}
-
-	rosettaConfig := vz.NewVirtioFileSystemDeviceConfigurationWithTag("rosetta")
-	rosettaConfig.SetShare(&rosettaShare.VZDirectoryShare)
-
-	existing := config.DirectorySharingDevices()
-	existing = append(existing, rosettaConfig.VZDirectorySharingDeviceConfiguration)
-	config.SetDirectorySharingDevices(existing)
+	if err := vzkit.AddRosettaSupport(*config); err != nil {
+		logf("rosetta support skipped: %v", err)
+	}
 }
 
 // Start starts the container VM.
