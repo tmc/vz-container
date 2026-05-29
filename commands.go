@@ -866,11 +866,14 @@ func cmdStats(ctx context.Context, args []string) error {
 // cmdCopy copies files between the host and a running container.
 func cmdCopy(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("cp", flag.ExitOnError)
+	var compress bool
+	fs.BoolVar(&compress, "z", false, "compress data in transit (gzip)")
+	fs.BoolVar(&compress, "compress", false, "compress data in transit (gzip; alias for -z)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf("usage: vz-container cp SRC DEST")
+		return fmt.Errorf("usage: vz-container cp [-z] SRC DEST")
 	}
 
 	spec, err := parseCpSpec(fs.Arg(0), fs.Arg(1))
@@ -893,9 +896,9 @@ func cmdCopy(ctx context.Context, args []string) error {
 
 	switch spec.Direction {
 	case cpToContainer:
-		return copyIntoContainer(ctx, agent, spec)
+		return copyIntoContainer(ctx, agent, spec, compress)
 	case cpFromContainer:
-		return copyFromContainer(ctx, agent, spec)
+		return copyFromContainer(ctx, agent, spec, compress)
 	default:
 		return fmt.Errorf("unknown copy direction")
 	}
@@ -946,7 +949,7 @@ func formatBytes(n uint64) string {
 	return fmt.Sprintf("%.1fPiB", value/unit)
 }
 
-func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
+func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, compress bool) error {
 	info, err := os.Stat(spec.HostPath)
 	if err != nil {
 		return fmt.Errorf("stat source: %w", err)
@@ -961,7 +964,7 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) er
 		go func() {
 			pw.CloseWithError(tarcopy.WriteDir(pw, spec.HostPath))
 		}()
-		if err := agent.CopyInArchive(ctx, target, pr); err != nil {
+		if err := agent.CopyInWith(ctx, target, CopyInOptions{Archive: true, Compress: compress}, pr); err != nil {
 			pr.CloseWithError(err)
 			return fmt.Errorf("copy archive in: %w", err)
 		}
@@ -974,11 +977,15 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) er
 	}
 	defer f.Close()
 
-	return agent.CopyIn(ctx, target, uint32(info.Mode().Perm()), true, f)
+	return agent.CopyInWith(ctx, target, CopyInOptions{
+		Mode:          uint32(info.Mode().Perm()),
+		CreateParents: true,
+		Compress:      compress,
+	}, f)
 }
 
-func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
-	return agent.CopyOutTo(ctx, spec.ContainerPath, func(info CopyOutInfo, r io.Reader) error {
+func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, compress bool) error {
+	handle := func(info CopyOutInfo, r io.Reader) error {
 		target := spec.HostPath
 		name := info.Name
 		if name == "" {
@@ -1007,7 +1014,11 @@ func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) er
 			return fmt.Errorf("close destination: %w", closeErr)
 		}
 		return nil
-	})
+	}
+	if compress {
+		return agent.CopyOutToCompressed(ctx, spec.ContainerPath, handle)
+	}
+	return agent.CopyOutTo(ctx, spec.ContainerPath, handle)
 }
 
 // cmdBoot boots a VM directly from kernel/initrd (for testing).

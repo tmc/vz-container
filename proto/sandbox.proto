@@ -196,6 +196,9 @@ message CopyInInit {
   bool create_parents = 3;
   // Data chunks contain an uncompressed tar archive to extract at path.
   bool archive = 4;
+  // Data chunks are gzip-compressed (applied around the tar archive or raw
+  // file data). Defaults to false for backward compatibility.
+  bool compressed = 5;
 }
 
 message CopyInResponse {}
@@ -203,6 +206,8 @@ message CopyInResponse {}
 message CopyOutRequest {
   // Source path in the guest.
   string path = 1;
+  // Request gzip-compressed data chunks in the response. Defaults to false.
+  bool compressed = 2;
 }
 
 message CopyOutChunk {
@@ -221,6 +226,8 @@ message CopyOutInit {
   bool archive = 2;
   // Base name of the copied file or directory.
   string name = 3;
+  // Data chunks are gzip-compressed (set when the request asked for it).
+  bool compressed = 4;
 }
 
 // Environment messages.

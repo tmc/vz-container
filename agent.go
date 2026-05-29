@@ -5,6 +5,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"fmt"
 	"io"
@@ -322,17 +323,30 @@ type CopyOutInfo struct {
 	Name      string
 }
 
+// CopyInOptions controls a CopyIn transfer.
+type CopyInOptions struct {
+	Mode          uint32 // file mode for raw-file copies (ignored for archives)
+	CreateParents bool   // create missing parent directories
+	Archive       bool   // data is an uncompressed tar stream to extract at path
+	Compress      bool   // gzip the data stream in transit
+}
+
 // CopyIn copies data from the provided reader into a file in the guest.
 func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, createParents bool, r io.Reader) error {
-	return a.copyIn(ctx, path, mode, createParents, false, r)
+	return a.copyIn(ctx, path, CopyInOptions{Mode: mode, CreateParents: createParents}, r)
 }
 
 // CopyInArchive extracts an uncompressed tar stream into path in the guest.
 func (a *AgentClient) CopyInArchive(ctx context.Context, path string, r io.Reader) error {
-	return a.copyIn(ctx, path, 0, true, true, r)
+	return a.copyIn(ctx, path, CopyInOptions{Archive: true}, r)
 }
 
-func (a *AgentClient) copyIn(ctx context.Context, path string, mode uint32, createParents bool, archive bool, r io.Reader) error {
+// CopyInWith copies data into the guest with explicit options (e.g. compression).
+func (a *AgentClient) CopyInWith(ctx context.Context, path string, opts CopyInOptions, r io.Reader) error {
+	return a.copyIn(ctx, path, opts, r)
+}
+
+func (a *AgentClient) copyIn(ctx context.Context, path string, opts CopyInOptions, r io.Reader) error {
 	stream, err := a.client.CopyIn(ctx)
 	if err != nil {
 		return fmt.Errorf("open stream: %w", err)
@@ -342,30 +356,34 @@ func (a *AgentClient) copyIn(ctx context.Context, path string, mode uint32, crea
 		Content: &pb.CopyInChunk_Init{
 			Init: &pb.CopyInInit{
 				Path:          path,
-				Mode:          mode,
-				CreateParents: createParents,
-				Archive:       archive,
+				Mode:          opts.Mode,
+				CreateParents: opts.CreateParents,
+				Archive:       opts.Archive,
+				Compressed:    opts.Compress,
 			},
 		},
 	}); err != nil {
 		return fmt.Errorf("send init: %w", err)
 	}
 
-	buf := make([]byte, agentCopyChunkSize)
-	for {
-		n, readErr := r.Read(buf)
-		if n > 0 {
-			if err := stream.Send(&pb.CopyInChunk{
-				Content: &pb.CopyInChunk_Data{Data: buf[:n]},
-			}); err != nil {
-				return fmt.Errorf("send data: %w", err)
-			}
+	// chunkWriter sends each Write as a CopyInChunk data message. gzip, when
+	// enabled, wraps it so the guest sees a compressed byte stream.
+	var w io.Writer = copyInChunkWriter{stream: stream}
+	var gz *gzip.Writer
+	if opts.Compress {
+		var gzErr error
+		if gz, gzErr = gzip.NewWriterLevel(w, gzip.BestSpeed); gzErr != nil {
+			return fmt.Errorf("create gzip writer: %w", gzErr)
 		}
-		if readErr == io.EOF {
-			break
-		}
-		if readErr != nil {
-			return fmt.Errorf("read: %w", readErr)
+		w = gz
+	}
+
+	if _, err := io.CopyBuffer(w, r, make([]byte, agentCopyChunkSize)); err != nil {
+		return fmt.Errorf("send data: %w", err)
+	}
+	if gz != nil {
+		if err := gz.Close(); err != nil {
+			return fmt.Errorf("flush gzip: %w", err)
 		}
 	}
 
@@ -373,6 +391,27 @@ func (a *AgentClient) copyIn(ctx context.Context, path string, mode uint32, crea
 		return fmt.Errorf("close: %w", err)
 	}
 	return nil
+}
+
+// copyInChunkWriter adapts the CopyIn gRPC stream to io.Writer.
+type copyInChunkWriter struct {
+	stream pb.SandboxContext_CopyInClient
+}
+
+func (w copyInChunkWriter) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	// gRPC retains the message until sent; copy so the caller's buffer is free
+	// to be reused by io.CopyBuffer on the next read.
+	b := make([]byte, len(p))
+	copy(b, p)
+	if err := w.stream.Send(&pb.CopyInChunk{
+		Content: &pb.CopyInChunk_Data{Data: b},
+	}); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 // CopyOut copies a file from the guest to the provided writer.
@@ -393,7 +432,17 @@ func (a *AgentClient) CopyOut(ctx context.Context, path string, w io.Writer) (ui
 
 // CopyOutTo streams a guest file or directory to fn.
 func (a *AgentClient) CopyOutTo(ctx context.Context, path string, fn func(CopyOutInfo, io.Reader) error) error {
-	stream, err := a.client.CopyOut(ctx, &pb.CopyOutRequest{Path: path})
+	return a.copyOutTo(ctx, path, false, fn)
+}
+
+// CopyOutToCompressed is CopyOutTo with gzip compression in transit; the data
+// passed to fn is already decompressed.
+func (a *AgentClient) CopyOutToCompressed(ctx context.Context, path string, fn func(CopyOutInfo, io.Reader) error) error {
+	return a.copyOutTo(ctx, path, true, fn)
+}
+
+func (a *AgentClient) copyOutTo(ctx context.Context, path string, compress bool, fn func(CopyOutInfo, io.Reader) error) error {
+	stream, err := a.client.CopyOut(ctx, &pb.CopyOutRequest{Path: path, Compressed: compress})
 	if err != nil {
 		return fmt.Errorf("open stream: %w", err)
 	}
@@ -412,7 +461,17 @@ func (a *AgentClient) CopyOutTo(ctx context.Context, path string, fn func(CopyOu
 		Archive:   init.GetArchive(),
 		Name:      init.GetName(),
 	}
-	if err := fn(info, &copyOutReader{stream: stream}); err != nil {
+
+	var r io.Reader = &copyOutReader{stream: stream}
+	if init.GetCompressed() {
+		gz, err := gzip.NewReader(r)
+		if err != nil {
+			return fmt.Errorf("gzip reader: %w", err)
+		}
+		defer gz.Close()
+		r = gz
+	}
+	if err := fn(info, r); err != nil {
 		return err
 	}
 	return nil

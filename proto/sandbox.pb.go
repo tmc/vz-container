@@ -1395,7 +1395,10 @@ type CopyInInit struct {
 	// Create parent directories if they don't exist.
 	CreateParents bool `protobuf:"varint,3,opt,name=create_parents,json=createParents,proto3" json:"create_parents,omitempty"`
 	// Data chunks contain an uncompressed tar archive to extract at path.
-	Archive       bool `protobuf:"varint,4,opt,name=archive,proto3" json:"archive,omitempty"`
+	Archive bool `protobuf:"varint,4,opt,name=archive,proto3" json:"archive,omitempty"`
+	// Data chunks are gzip-compressed (applied around the tar archive or raw
+	// file data). Defaults to false for backward compatibility.
+	Compressed    bool `protobuf:"varint,5,opt,name=compressed,proto3" json:"compressed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1458,6 +1461,13 @@ func (x *CopyInInit) GetArchive() bool {
 	return false
 }
 
+func (x *CopyInInit) GetCompressed() bool {
+	if x != nil {
+		return x.Compressed
+	}
+	return false
+}
+
 type CopyInResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1497,7 +1507,9 @@ func (*CopyInResponse) Descriptor() ([]byte, []int) {
 type CopyOutRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Source path in the guest.
-	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Request gzip-compressed data chunks in the response. Defaults to false.
+	Compressed    bool `protobuf:"varint,2,opt,name=compressed,proto3" json:"compressed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1537,6 +1549,13 @@ func (x *CopyOutRequest) GetPath() string {
 		return x.Path
 	}
 	return ""
+}
+
+func (x *CopyOutRequest) GetCompressed() bool {
+	if x != nil {
+		return x.Compressed
+	}
+	return false
 }
 
 type CopyOutChunk struct {
@@ -1630,7 +1649,9 @@ type CopyOutInit struct {
 	// Data chunks contain an uncompressed tar archive.
 	Archive bool `protobuf:"varint,2,opt,name=archive,proto3" json:"archive,omitempty"`
 	// Base name of the copied file or directory.
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Data chunks are gzip-compressed (set when the request asked for it).
+	Compressed    bool `protobuf:"varint,4,opt,name=compressed,proto3" json:"compressed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1684,6 +1705,13 @@ func (x *CopyOutInit) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *CopyOutInit) GetCompressed() bool {
+	if x != nil {
+		return x.Compressed
+	}
+	return false
 }
 
 type SetenvRequest struct {
@@ -4189,25 +4217,34 @@ const file_sandbox_proto_rawDesc = "" +
 	"\vCopyInChunk\x12,\n" +
 	"\x04init\x18\x01 \x01(\v2\x16.sandbox.v3.CopyInInitH\x00R\x04init\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\t\n" +
-	"\acontent\"u\n" +
+	"\acontent\"\x95\x01\n" +
 	"\n" +
 	"CopyInInit\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x12%\n" +
 	"\x0ecreate_parents\x18\x03 \x01(\bR\rcreateParents\x12\x18\n" +
-	"\aarchive\x18\x04 \x01(\bR\aarchive\"\x10\n" +
-	"\x0eCopyInResponse\"$\n" +
+	"\aarchive\x18\x04 \x01(\bR\aarchive\x12\x1e\n" +
+	"\n" +
+	"compressed\x18\x05 \x01(\bR\n" +
+	"compressed\"\x10\n" +
+	"\x0eCopyInResponse\"D\n" +
 	"\x0eCopyOutRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"^\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1e\n" +
+	"\n" +
+	"compressed\x18\x02 \x01(\bR\n" +
+	"compressed\"^\n" +
 	"\fCopyOutChunk\x12-\n" +
 	"\x04init\x18\x01 \x01(\v2\x17.sandbox.v3.CopyOutInitH\x00R\x04init\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\t\n" +
-	"\acontent\"Z\n" +
+	"\acontent\"z\n" +
 	"\vCopyOutInit\x12\x1d\n" +
 	"\n" +
 	"total_size\x18\x01 \x01(\x04R\ttotalSize\x12\x18\n" +
 	"\aarchive\x18\x02 \x01(\bR\aarchive\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"F\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1e\n" +
+	"\n" +
+	"compressed\x18\x04 \x01(\bR\n" +
+	"compressed\"F\n" +
 	"\rSetenvRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +

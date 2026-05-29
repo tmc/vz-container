@@ -3,6 +3,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -486,8 +487,6 @@ func (s *SandboxServer) GetNetworkInterfaces(ctx context.Context, req *pb.GetNet
 	return &pb.GetNetworkInterfacesResponse{Interfaces: result}, nil
 }
 
-const copyChunkSize = 1 << 20 // 1MB
-
 // CopyIn receives a file from the host via client streaming.
 func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 	// First message must be init.
@@ -501,10 +500,22 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 	}
 
 	target := copyContainerPath(init.Path)
-	log.Printf("CopyIn: path=%s target=%s mode=%o create_parents=%v archive=%v", init.Path, target, init.Mode, init.CreateParents, init.Archive)
+	log.Printf("CopyIn: path=%s target=%s mode=%o create_parents=%v archive=%v compressed=%v", init.Path, target, init.Mode, init.CreateParents, init.Archive, init.Compressed)
+
+	// Source of the (decompressed) payload bytes. gzip wraps the stream
+	// transparently around either the tar archive or the raw file data.
+	var src io.Reader = &copyInReader{stream: stream}
+	if init.Compressed {
+		gz, err := gzip.NewReader(src)
+		if err != nil {
+			return fmt.Errorf("gzip reader: %w", err)
+		}
+		defer gz.Close()
+		src = gz
+	}
 
 	if init.Archive {
-		if err := tarcopy.ExtractDir(target, &copyInReader{stream: stream}); err != nil {
+		if err := tarcopy.ExtractDir(target, src); err != nil {
 			return fmt.Errorf("extract archive: %w", err)
 		}
 		return stream.SendAndClose(&pb.CopyInResponse{})
@@ -527,21 +538,8 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 	}
 	defer f.Close()
 
-	for {
-		chunk, err = stream.Recv()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return fmt.Errorf("recv data: %w", err)
-		}
-		data := chunk.GetData()
-		if len(data) == 0 {
-			continue
-		}
-		if _, err := f.Write(data); err != nil {
-			return fmt.Errorf("write: %w", err)
-		}
+	if _, err := io.Copy(f, src); err != nil {
+		return fmt.Errorf("write: %w", err)
 	}
 
 	return stream.SendAndClose(&pb.CopyInResponse{})
@@ -550,26 +548,42 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 // CopyOut streams a file from the guest to the host.
 func (s *SandboxServer) CopyOut(req *pb.CopyOutRequest, stream pb.SandboxContext_CopyOutServer) error {
 	source := copyContainerPath(req.Path)
-	log.Printf("CopyOut: path=%s source=%s", req.Path, source)
+	log.Printf("CopyOut: path=%s source=%s compressed=%v", req.Path, source, req.Compressed)
 
 	fi, err := os.Stat(source)
 	if err != nil {
 		return fmt.Errorf("stat %s: %w", source, err)
 	}
 
+	// dst is the (uncompressed) sink the payload is written to; gzip wraps the
+	// stream transparently around either the tar archive or the raw file data.
+	// The gzip writer must be closed to flush before the RPC returns.
+	var dst io.Writer = &copyOutWriter{stream: stream}
+	var gz *gzip.Writer
+	if req.Compressed {
+		gz = gzip.NewWriter(dst)
+		dst = gz
+	}
+
 	if fi.IsDir() {
 		if err := stream.Send(&pb.CopyOutChunk{
 			Content: &pb.CopyOutChunk_Init{
 				Init: &pb.CopyOutInit{
-					Archive: true,
-					Name:    filepath.Base(req.Path),
+					Archive:    true,
+					Name:       filepath.Base(req.Path),
+					Compressed: req.Compressed,
 				},
 			},
 		}); err != nil {
 			return fmt.Errorf("send init: %w", err)
 		}
-		if err := tarcopy.WriteDir(&copyOutWriter{stream: stream}, source); err != nil {
+		if err := tarcopy.WriteDir(dst, source); err != nil {
 			return fmt.Errorf("write archive: %w", err)
+		}
+		if gz != nil {
+			if err := gz.Close(); err != nil {
+				return fmt.Errorf("flush gzip: %w", err)
+			}
 		}
 		return nil
 	}
@@ -577,8 +591,9 @@ func (s *SandboxServer) CopyOut(req *pb.CopyOutRequest, stream pb.SandboxContext
 	if err := stream.Send(&pb.CopyOutChunk{
 		Content: &pb.CopyOutChunk_Init{
 			Init: &pb.CopyOutInit{
-				TotalSize: uint64(fi.Size()),
-				Name:      filepath.Base(req.Path),
+				TotalSize:  uint64(fi.Size()),
+				Name:       filepath.Base(req.Path),
+				Compressed: req.Compressed,
 			},
 		},
 	}); err != nil {
@@ -591,21 +606,12 @@ func (s *SandboxServer) CopyOut(req *pb.CopyOutRequest, stream pb.SandboxContext
 	}
 	defer f.Close()
 
-	buf := make([]byte, copyChunkSize)
-	for {
-		n, err := f.Read(buf)
-		if n > 0 {
-			if sendErr := stream.Send(&pb.CopyOutChunk{
-				Content: &pb.CopyOutChunk_Data{Data: buf[:n]},
-			}); sendErr != nil {
-				return fmt.Errorf("send data: %w", sendErr)
-			}
-		}
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return fmt.Errorf("read: %w", err)
+	if _, err := io.Copy(dst, f); err != nil {
+		return fmt.Errorf("send data: %w", err)
+	}
+	if gz != nil {
+		if err := gz.Close(); err != nil {
+			return fmt.Errorf("flush gzip: %w", err)
 		}
 	}
 
