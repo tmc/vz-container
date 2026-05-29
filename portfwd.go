@@ -9,12 +9,20 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/tmc/apple/x/vzkit"
 )
 
-// StartPortForwarding starts port forwarding for the container.
-func StartPortForwarding(ctx context.Context, agent *AgentClient, ports []string) error {
+// StartPortForwarding starts port forwarding for the container. Port
+// forwarding bridges host ports to the guest over the shared NAT network; the
+// dedicated-address modes give the container its own reachable IP and reject
+// -p at config time, so reaching here in any other mode is a bug.
+func StartPortForwarding(ctx context.Context, agent *AgentClient, ports []string, mode vzkit.NetworkMode) error {
 	if len(ports) == 0 {
 		return nil
+	}
+	if mode != vzkit.NetworkModeNAT {
+		return fmt.Errorf("port forwarding requires nat networking, not %q", mode)
 	}
 
 	// 1. Get Guest IP
@@ -66,25 +74,44 @@ func validateTCPPort(s string) error {
 	return nil
 }
 
-// getGuestIP retrieves the guest's primary IPv4 address.
+// getGuestIP retrieves the guest's primary IPv4 address, retrying because the
+// guest's DHCP lease may not be in place the instant the agent is reachable.
 func getGuestIP(ctx context.Context, agent *AgentClient) (string, error) {
+	const attempts = 5
+	const delay = 500 * time.Millisecond
+	var lastErr error
+	for i := 0; i < attempts; i++ {
+		ip, err := guestIPOnce(ctx, agent)
+		if err == nil {
+			return ip, nil
+		}
+		lastErr = err
+		if i < attempts-1 {
+			select {
+			case <-time.After(delay):
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+		}
+	}
+	return "", fmt.Errorf("no guest IPv4 address after %d attempts: %w", attempts, lastErr)
+}
+
+func guestIPOnce(ctx context.Context, agent *AgentClient) (string, error) {
 	resp, err := agent.GetNetworkInterfaces(ctx)
 	if err != nil {
 		return "", err
 	}
-
 	for _, iface := range resp.Interfaces {
-		// Skip loopback
 		if iface.Name == "lo" {
 			continue
 		}
 		for _, addr := range iface.Addresses {
-			// addr is CIDR (e.g. 192.168.64.2/24)
-			ipStr := addr // parse CIDR
+			// addr is CIDR (e.g. 192.168.64.2/24).
+			ipStr := addr
 			if ip, _, err := net.ParseCIDR(addr); err == nil {
 				ipStr = ip.String()
 			}
-
 			ip := net.ParseIP(ipStr)
 			if ip != nil && ip.To4() != nil {
 				return ip.String(), nil

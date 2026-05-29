@@ -226,7 +226,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 	// network. The dedicated-address modes give the container its own reachable
 	// IP, so host-side port forwarding does not apply (validated at config time).
 	if len(cfg.Ports) > 0 {
-		if err := StartPortForwarding(ctx, agent, cfg.Ports); err != nil {
+		if err := StartPortForwarding(ctx, agent, cfg.Ports, cfg.Network.Mode); err != nil {
 			return fmt.Errorf("port forwarding: %w", err)
 		}
 	}
