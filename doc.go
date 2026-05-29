@@ -13,6 +13,9 @@
 //	pull IMAGE         Pull an image from a registry
 //	images             List local images
 //	ps                 List running containers
+//	exec CONTAINER CMD Run a command in a running container
+//	stats CONTAINER    Show container resource statistics
+//	cp SRC DEST        Copy a regular file between host and container
 //	stop CONTAINER     Stop a running container
 //	rm CONTAINER       Remove a container
 //
@@ -32,14 +35,14 @@
 // Each container runs in a dedicated lightweight Linux VM:
 //   - VZGenericPlatformConfiguration for Linux guests
 //   - VZLinuxBootLoader with minimal kernel + initrd
-//   - VZVirtioBlockDeviceConfiguration for container rootfs (EXT4)
+//   - VZVirtioBlockDeviceConfiguration or virtiofs for container rootfs
 //   - VZVirtioFileSystemDeviceConfiguration for host volume mounts
 //   - VZVirtioSocketDeviceConfiguration (vsock) for host-guest communication
-//   - VZNATNetworkDeviceAttachment for container networking
+//   - Configurable VZ network attachment for container networking
 //
 // The container lifecycle:
 //  1. Pull OCI image (if not cached)
-//  2. Unpack layers into EXT4 disk image
+//  2. Unpack layers into a rootfs directory
 //  3. Configure lightweight Linux VM
 //  4. Boot VM with container init process
 //  5. Forward stdio via vsock

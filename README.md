@@ -56,7 +56,7 @@ The host uses these Virtualization.framework APIs:
 | `VZVirtualMachineConfiguration` | VM configuration (CPU, memory, devices) |
 | `VZLinuxBootLoader` | Linux kernel + initrd boot |
 | `VZGenericPlatformConfiguration` | Generic ARM64 platform |
-| `VZVirtioBlockDeviceConfiguration` | Container rootfs (EXT4) |
+| `VZVirtioBlockDeviceConfiguration` / virtiofs | Container rootfs |
 | `VZVirtioFileSystemDeviceConfiguration` | Host volume mounts (virtiofs) |
 | `VZVirtioSocketDeviceConfiguration` | Host-guest communication (vsock) |
 | `VZNATNetworkDeviceAttachment` | Container networking |
@@ -151,7 +151,7 @@ make initrd     # Create initrd.img
   -cmdline "console=hvc0 rdinit=/init"
 ```
 
-### Run a container (planned)
+### Run a container
 
 ```bash
 # Run alpine with shell
@@ -163,11 +163,14 @@ make initrd     # Create initrd.img
 # Run with volume mount
 ./vz-container run -v /host/path:/container/path alpine
 
+# Run with network and guest configuration
+./vz-container run --net nat --dns 1.1.1.1 --hostname web alpine
+
 # Run detached
 ./vz-container run -d redis
 ```
 
-### Container management (planned)
+### Container management
 
 ```bash
 # List running containers
@@ -181,6 +184,15 @@ make initrd     # Create initrd.img
 
 # Remove a container
 ./vz-container rm <container-id>
+
+# Execute in a running container
+./vz-container exec -i -t <container-id> /bin/sh
+
+# Show resource statistics
+./vz-container stats <container-id>
+
+# Copy a regular file
+./vz-container cp ./file.txt <container-id>:/tmp/file.txt
 ```
 
 ## GRPC API
@@ -270,11 +282,14 @@ Pre-built kernels with these options:
 | vminitd GRPC server | ✅ Working |
 | Process lifecycle (create/start/wait/kill) | ✅ Working |
 | Filesystem operations | ✅ Working |
-| Vsock communication | 🔄 In progress |
-| OCI image pulling | 📋 Planned |
-| Container rootfs creation | 📋 Planned |
+| Vsock communication | ✅ Working |
+| OCI image pulling | ✅ Working |
+| Container rootfs creation | ✅ Working |
+| Exec, stats, regular-file copy | ✅ Working |
+| Detached VM owner process | ✅ Working |
+| DNS/hosts/sysctl run flags | ✅ Working |
 | Port forwarding | 📋 Planned |
-| Volume mounts | 📋 Planned |
+| Volume mounts | 🔄 In progress |
 
 ## Related Projects
 
