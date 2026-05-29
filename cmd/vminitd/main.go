@@ -53,22 +53,24 @@ func main() {
 		log.Printf("vminitd: warning: setrlimit: %v", err)
 	}
 
-	// Mount container rootfs if /dev/vda exists
-	// or "containerfs" virtiofs tag exists
+	// Mount essential filesystems first. devtmpfs on /dev is what exposes the
+	// rootfs block device as /dev/vda, so it must be mounted before we look for
+	// the container rootfs below.
+	// Note: mountEssentialFS mounts to /dev, /proc, /sys in current namespace.
+	// If we chroot later, we need to ensure they are available there too.
+	if err := mountEssentialFS(); err != nil {
+		log.Fatalf("vminitd: mount: %v", err)
+	}
+	log.Println("vminitd: mounted essential filesystems")
+
+	// Mount container rootfs if /dev/vda exists or the "containerfs" virtiofs
+	// tag exists.
 	useRootfs := false
 	if err := mountContainerRootFS(); err != nil {
 		log.Printf("vminitd: rootfs mount: %v (continuing with initrd)", err)
 	} else {
 		useRootfs = true
 	}
-
-	// Mount essential filesystems
-	// Note: mountEssentialFS mounts to /dev, /proc, /sys in current namespace
-	// If we chroot later, we need to ensure they are available there too.
-	if err := mountEssentialFS(); err != nil {
-		log.Fatalf("vminitd: mount: %v", err)
-	}
-	log.Println("vminitd: mounted essential filesystems")
 
 	// Mount Rosetta if available
 	mountRosetta()
