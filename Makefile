@@ -1,6 +1,6 @@
 # vz-container Makefile
 
-.PHONY: all build vminitd initrd proto clean
+.PHONY: all build vminitd initrd proto kernel clean help
 
 # Default target
 all: build vminitd initrd
@@ -18,19 +18,24 @@ proto:
 vminitd: proto
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" -o vminitd ./cmd/vminitd
 
-# Create initrd with vminitd (no device nodes required, vminitd creates them)
+# Create initrd with vminitd (no device nodes required, vminitd creates them).
+# The file list is sorted and gzip -n is used so the archive is reproducible.
 INITRD_DIR := .initrd
 initrd: vminitd
 	rm -rf $(INITRD_DIR)
 	mkdir -p $(INITRD_DIR)/{bin,dev,proc,sys,run,etc,tmp,root}
 	cp vminitd $(INITRD_DIR)/init
 	chmod +x $(INITRD_DIR)/init
-	cd $(INITRD_DIR) && find . | cpio -o -H newc 2>/dev/null | gzip > ../initrd.img
+	cd $(INITRD_DIR) && find . | LC_ALL=C sort | cpio -o -H newc --quiet | gzip -n > ../initrd.img
 	@echo "Created initrd.img ($(shell du -h initrd.img | cut -f1))"
+
+# Fetch and verify the guest kernel into ~/.vz-container/kernel/vmlinuz.
+kernel:
+	./scripts/bootstrap-kernel.sh
 
 # Boot test with custom initrd
 boot-test: build initrd
-	./vz-container boot -kernel ~/.vz-container/kernel/kata-vmlinux -initrd initrd.img -v
+	./vz-container boot -kernel ~/.vz-container/kernel/vmlinuz -initrd initrd.img -v
 
 # Clean build artifacts
 clean:
@@ -46,5 +51,6 @@ help:
 	@echo "  proto       - Generate protobuf code"
 	@echo "  vminitd     - Build vminitd for Linux/arm64"
 	@echo "  initrd      - Create initrd.img with vminitd"
+	@echo "  kernel      - Fetch and verify the guest kernel (Alpine virt)"
 	@echo "  boot-test   - Boot VM with custom initrd"
 	@echo "  clean       - Remove build artifacts"

@@ -171,7 +171,7 @@ make initrd     # Create initrd.img
 ./vz-container run --network bridged:en0 alpine
 
 # Use an ext4 block-device rootfs instead of the default virtiofs share
-# (requires mkfs.ext4 / mke2fs on PATH; see scripts/get_mkfs.sh)
+# (built by the pure-Go formatter; no external tools needed)
 ./vz-container run --rootfs ext4 alpine
 
 # Run detached
@@ -185,23 +185,36 @@ make initrd     # Create initrd.img
 - `dir` (default): the unpacked OCI layers are shared with the guest over
   virtiofs (tag `containerfs`) and mounted at `/rootfs`. No external tools, works
   on a stock macOS host.
-- `ext4`: an ext4 block-device image is built from the unpacked rootfs with
-  `mkfs.ext4 -d` (unprivileged, no mount) and attached as `/dev/vda`. This
-  matches Apple's block-rootfs model and gives conventional writable-layer
-  semantics, but requires `mkfs.ext4`/`mke2fs` to be available; if none is found
-  the run fails with an actionable error. The image is cached as
-  `rootfs.ext4` next to the image and reused across runs.
+- `ext4`: an ext4 block-device image is built from the unpacked rootfs by the
+  pure-Go formatter in `internal/ext4` (unprivileged, no mount, no external
+  tools) and attached as `/dev/vda`. This matches Apple's block-rootfs model and
+  gives conventional writable-layer semantics. The formatter writes a
+  conservative, read-write-mountable layout (classic indirect block maps,
+  256-byte inodes, FILETYPE + LARGE_FILE features, no journal) preserving mode,
+  ownership, nanosecond timestamps, symlinks, and hardlinks. If it ever fails
+  and a `mkfs.ext4`/`mke2fs` is on PATH, the build falls back to it. The image
+  is cached as `rootfs.ext4` next to the image and reused across runs.
 
 ### Networking modes
 
 `--network` (alias `--net`) selects the VZ network attachment:
 
 - `nat` (default): shared NAT network. Combine with `-p host:container` to
-  forward host ports to the container.
-- `host-only`, `bridged:IFACE`, `vmnet`: the container receives its own
-  reachable address; host-side port forwarding does not apply and `-p` is
-  rejected with a clear error.
+  forward host ports to the container. Stable on all supported macOS versions.
+- `host-only`, `bridged:IFACE`, `vmnet` (🧪 **experimental**): the container
+  receives its own reachable address; host-side port forwarding does not apply
+  and `-p` is rejected with a clear error. These modes depend on host
+  capabilities and entitlements and are not yet verified end-to-end:
+  - `host-only` and `bridged:IFACE` work on recent macOS but may fail on
+    restricted accounts or when the named interface is unavailable; a failed
+    attachment surfaces as a VZ "Internal Virtualization error" at VM start.
+  - `vmnet` additionally requires a newer macOS and a networking entitlement
+    (the exact entitlement key still needs confirmation against Apple's
+    Virtualization.framework docs); when unavailable it fails at start.
 - `none`: no network device.
+
+Use `nat` with `-p` for predictable, well-tested networking; reach for the
+dedicated-address modes only when you understand these constraints.
 
 ### Container management
 
@@ -302,10 +315,26 @@ CONFIG_NET_9P=y
 CONFIG_NET_9P_VIRTIO=y
 ```
 
-Pre-built kernels with these options:
+### Fetching a kernel
+
+The quickest path is the bundled bootstrap, which downloads and verifies an
+Alpine Linux `virt` kernel (arm64) into `~/.vz-container/kernel/vmlinuz`:
+
+```bash
+make kernel            # or: ./scripts/bootstrap-kernel.sh
+```
+
+The script reads the package version from Alpine's published `APKINDEX` and
+verifies the download against Alpine's per-file `sha256` before installing — no
+checksum is hardcoded, and an unverifiable download is refused rather than
+installed. Override the release with `ALPINE_VERSION=3.21` and force a refresh
+with `FORCE=1`. A `KERNEL.json` manifest recording the source, version, and
+sha256 is written alongside the kernel.
+
+Alternatives:
 - [Kata Containers kernel](https://github.com/kata-containers/kata-containers)
-- Alpine Linux virt kernel
-- Custom minimal kernel
+- A custom minimal kernel built with the options above
+- Any kernel placed manually at `~/.vz-container/kernel/vmlinuz`
 
 ## Status
 
@@ -323,7 +352,7 @@ Pre-built kernels with these options:
 | Detached VM owner process | ✅ Working |
 | DNS/hosts/sysctl run flags | ✅ Working |
 | Port forwarding (nat mode) | ✅ Working |
-| Dedicated-address networking (host-only/bridged/vmnet) | ✅ Working |
+| Dedicated-address networking (host-only/bridged/vmnet) | 🧪 Experimental |
 | Volume mounts | ✅ Working |
 
 ### Alignment with Apple Containerization

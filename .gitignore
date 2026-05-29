@@ -7,3 +7,4 @@ initrd.img
 .initrd/
 bin/
 .DS_Store
+.claude/

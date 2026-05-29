@@ -145,26 +145,30 @@ The two components will merge to create a complete container runtime.
 ## TODO
 
 - [x] Integrate OCI image puller
-- [x] EXT4 rootfs generation — opt-in `--rootfs ext4` via `BuildRootfsExt4`
-      (shells out to `mkfs.ext4 -d`; pure-Go formatter still deferred)
+- [x] EXT4 rootfs generation — opt-in `--rootfs ext4` via `BuildRootfsExt4`,
+      now backed by the pure-Go formatter in `internal/ext4` (mkfs.ext4 only as
+      a fallback)
 - [x] Guest init process (`cmd/vminitd`, PID 1)
 - [x] Port forwarding (NAT mode) + dedicated-address modes (`--network`)
 - [x] Rosetta 2 support for x86 containers on ARM
 - [x] Per-container cgroups so `stats` reports real cpu/memory/io/pids
-- [ ] Build/document a minimal Linux kernel + initrd recipe
-- [ ] Performance optimization (rootfs caching, lazy layer loading)
+- [x] Build/document a minimal Linux kernel + initrd recipe
+      (`scripts/bootstrap-kernel.sh`, `make kernel`, reproducible initrd)
+- [x] Rootfs caching (idempotent, atomic `BuildRootfs`); lazy layer loading
+      still deferred
+- [x] Optional `cp` compression (`-z`/`--compress`, gzip over the gRPC stream)
+- [x] Pure-Go ext4 formatter (`internal/ext4`) — removes the e2fsprogs dependency
 
 ### Deferred Apple-alignment follow-ups
 
-- **Copy compression.** Apple streams `cp` archives as gzip/pax over a dedicated
-  vsock data port; vz-container streams uncompressed tar over the gRPC stream
-  (HTTP/2 already compresses). Adding optional gzip/zstd needs a `compressed`
-  field on `CopyInInit`/`CopyOutInit` + proto regen — deferred until measured.
-- **Pure-Go ext4 formatter.** Removes the e2fsprogs dependency that
-  `--rootfs ext4` currently shells out to; substantial, deferred.
-- **Adjacent repos.** Dedicated-address networking relies on `tmc/apple/x/vzkit`
-  modes that already exist; no vzkit/apple/cove/machinen changes were needed.
-  Any future vmnet/bridged ergonomics belong in vzkit, not here.
+- **Copy compression codec.** `cp -z` now gzips the stream; zstd and Apple's
+  dedicated-vsock-data-port pax transport remain deferred until measured.
+- **Lazy layer loading.** Rootfs is now cached and built atomically, but layers
+  are still unpacked eagerly; FUSE/overlay-style lazy loading is deferred.
+- **Dedicated-address networking** (host-only/bridged/vmnet) is wired but
+  marked Experimental: not yet verified end-to-end, and the vmnet entitlement
+  key needs confirmation against Apple docs. Any vmnet/bridged ergonomics
+  belong in `tmc/apple/x/vzkit`, not here.
 
 ## Resources
 

@@ -1,6 +1,6 @@
-#!/bin/bash
-# Build vminitd and create initrd.img
-set -e
+#!/usr/bin/env bash
+# Build vminitd and create a reproducible initrd.img.
+set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
@@ -16,7 +16,9 @@ cp vminitd .initrd/init
 chmod +x .initrd/init
 
 echo "Creating initrd.img..."
-(cd .initrd && find . | cpio -o -H newc 2>/dev/null | gzip > ../initrd.img)
+# Sort the file list so the cpio archive is byte-stable across runs; the only
+# other input, the vminitd binary, is reproducible via CGO_ENABLED=0 and -s -w.
+(cd .initrd && find . | LC_ALL=C sort | cpio -o -H newc --quiet | gzip -n > ../initrd.img)
 
 ls -la initrd.img
 echo "Done!"

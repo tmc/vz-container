@@ -95,7 +95,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 	// Find kernel (using bundled microvm kernel)
 	kernelPath := findKernel()
 	if kernelPath == "" {
-		return fmt.Errorf("no kernel found; install a Linux kernel to %s/kernel/vmlinuz", dataDir)
+		return fmt.Errorf("no kernel found; run 'make kernel' (or scripts/bootstrap-kernel.sh) to fetch one, or place a kernel at %s/kernel/vmlinuz", dataDir)
 	}
 
 	// Find initrd (optional)
