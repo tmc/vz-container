@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/tmc/vz-container/internal/ext4"
 )
 
 // RootfsBuilder creates rootfs directories from OCI layers.
@@ -245,17 +247,27 @@ func (b *RootfsBuilder) RootfsPath() string {
 // default virtiofs-shared directory rootfs, giving the guest a block device
 // (mounted at /dev/vda) with conventional writable-layer semantics.
 //
-// The image is built with mkfs.ext4 -d, which copies a directory tree into a
-// fresh filesystem without mounting it and without root, so it works in an
-// unprivileged build step. Because macOS ships no mkfs.ext4, this path requires
-// a Linux mke2fs/mkfs.ext4 on PATH (or alongside the binary); when none is
-// found it fails with an actionable error rather than silently degrading.
+// The image is built by the pure-Go formatter in internal/ext4, which writes a
+// mountable ext4 filesystem directly from the directory tree without root,
+// without mounting, and without any external tool — so it works on a stock
+// macOS host. If the pure-Go formatter fails and a Linux mkfs.ext4/mke2fs is
+// available (on PATH or alongside the binary), the build falls back to it.
 func BuildRootfsExt4(ctx context.Context, rootfsDir, imagePath string) error {
-	tool, err := findMkfsExt4()
-	if err != nil {
-		return err
+	if err := ext4.Build(ctx, rootfsDir, imagePath); err != nil {
+		tool, lookErr := findMkfsExt4()
+		if lookErr != nil {
+			return fmt.Errorf("build ext4 image: %w", err)
+		}
+		logf("pure-Go ext4 formatter failed (%v); falling back to %s", err, filepath.Base(tool))
+		os.Remove(imagePath)
+		return buildRootfsExt4Mkfs(ctx, tool, rootfsDir, imagePath)
 	}
+	return nil
+}
 
+// buildRootfsExt4Mkfs builds the ext4 image by shelling out to mkfs.ext4 -d.
+// It is the fallback for BuildRootfsExt4 when the pure-Go formatter errors.
+func buildRootfsExt4Mkfs(ctx context.Context, tool, rootfsDir, imagePath string) error {
 	size, err := dirSize(rootfsDir)
 	if err != nil {
 		return fmt.Errorf("size rootfs: %w", err)
@@ -281,7 +293,9 @@ func BuildRootfsExt4(ctx context.Context, rootfsDir, imagePath string) error {
 }
 
 // findMkfsExt4 locates a usable mkfs.ext4 (or mke2fs), checking the directory of
-// the running binary first (for a bundled static tool) then PATH.
+// the running binary first (for a bundled static tool) then PATH. It backs the
+// fallback path in BuildRootfsExt4; the pure-Go formatter in internal/ext4 is
+// the default and needs no external tool.
 func findMkfsExt4() (string, error) {
 	candidates := []string{"mkfs.ext4", "mke2fs"}
 	if exe, err := os.Executable(); err == nil {
@@ -298,7 +312,7 @@ func findMkfsExt4() (string, error) {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("ext4 rootfs requested but no mkfs.ext4 or mke2fs found on PATH; install e2fsprogs (Linux) or place a static mkfs.ext4 next to the binary, see scripts/get_mkfs.sh")
+	return "", fmt.Errorf("no mkfs.ext4 or mke2fs found on PATH")
 }
 
 // dirSize returns the total size in bytes of the regular files under dir.
