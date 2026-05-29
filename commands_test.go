@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -556,5 +557,94 @@ func TestSelectPlatformManifest(t *testing.T) {
 	client.SetPlatform(OCIPlatform{OS: "linux", Architecture: "arm64"})
 	if got := client.selectPlatformManifest(index); got != "sha256:arm" {
 		t.Fatalf("selectPlatformManifest arm64 = %q", got)
+	}
+}
+
+func TestIsContainerAlive(t *testing.T) {
+	if !isContainerAlive(os.Getpid()) {
+		t.Errorf("isContainerAlive(self) = false, want true")
+	}
+	tests := []struct {
+		name string
+		pid  int
+	}{
+		{"dead", 0x7FFFFFFE},
+		{"zero", 0},
+		{"negative", -1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if isContainerAlive(tt.pid) {
+				t.Errorf("isContainerAlive(%d) = true, want false", tt.pid)
+			}
+		})
+	}
+}
+
+func TestShortDigest(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"sha256:0123456789abcdef0000", "0123456789ab"},
+		{"sha256:abc", "abc"},
+		{"deadbeefcafebabe", "deadbeefcafe"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := shortDigest(tt.in); got != tt.want {
+			t.Errorf("shortDigest(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestListCachedImages(t *testing.T) {
+	cacheDir := t.TempDir()
+
+	// empty cache: no images dir yet
+	imgs, err := listCachedImages(cacheDir)
+	if err != nil {
+		t.Fatalf("listCachedImages(empty) error = %v", err)
+	}
+	if len(imgs) != 0 {
+		t.Fatalf("listCachedImages(empty) = %d images, want 0", len(imgs))
+	}
+
+	// seed two images
+	seed := func(repo, osArch, configDigest string, layerSizes ...int64) {
+		dir := filepath.Join(cacheDir, "images", repo, osArch)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		m := OCIManifest{Config: OCIDescriptor{Digest: configDigest}}
+		for _, s := range layerSizes {
+			m.Layers = append(m.Layers, OCIDescriptor{Size: s})
+		}
+		data, _ := json.Marshal(m)
+		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), data, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("library/alpine", "linux-arm64", "sha256:aaaa1111bbbb2222", 100, 200)
+	seed("library/busybox", "linux-arm64", "sha256:cccc3333", 50)
+
+	imgs, err = listCachedImages(cacheDir)
+	if err != nil {
+		t.Fatalf("listCachedImages error = %v", err)
+	}
+	if len(imgs) != 2 {
+		t.Fatalf("listCachedImages = %d images, want 2", len(imgs))
+	}
+	// sorted by repository
+	if imgs[0].Repository != "library/alpine" || imgs[1].Repository != "library/busybox" {
+		t.Errorf("not sorted: %q, %q", imgs[0].Repository, imgs[1].Repository)
+	}
+	if imgs[0].ImageID != "aaaa1111bbbb" {
+		t.Errorf("ImageID = %q, want aaaa1111bbbb", imgs[0].ImageID)
+	}
+	if imgs[0].Size != 300 {
+		t.Errorf("Size = %d, want 300", imgs[0].Size)
+	}
+	if imgs[0].OS != "linux" || imgs[0].Arch != "arm64" {
+		t.Errorf("OS/Arch = %q/%q, want linux/arm64", imgs[0].OS, imgs[0].Arch)
 	}
 }

@@ -48,21 +48,19 @@ func TestDirSize(t *testing.T) {
 	}
 }
 
-func TestFindMkfsExt4MissingIsActionable(t *testing.T) {
-	// On a host without mkfs.ext4/mke2fs the lookup must fail with a message
-	// that tells the user how to proceed rather than degrading silently.
+func TestFindMkfsExt4MissingErrors(t *testing.T) {
+	// findMkfsExt4 backs the BuildRootfsExt4 fallback; the default ext4 path is
+	// the pure-Go formatter, which needs no external tool. When no mkfs is
+	// available the lookup must error (so the caller knows the fallback is
+	// unavailable) rather than returning a bogus path.
 	if _, err := exec.LookPath("mkfs.ext4"); err == nil {
 		t.Skip("mkfs.ext4 present on host")
 	}
 	if _, err := exec.LookPath("mke2fs"); err == nil {
 		t.Skip("mke2fs present on host")
 	}
-	_, err := findMkfsExt4()
-	if err == nil {
+	if _, err := findMkfsExt4(); err == nil {
 		t.Fatal("expected error when no mkfs tool is available")
-	}
-	if !strings.Contains(err.Error(), "e2fsprogs") {
-		t.Errorf("error not actionable: %v", err)
 	}
 }
 

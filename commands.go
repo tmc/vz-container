@@ -11,6 +11,7 @@ import (
 	osexec "os/exec"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -198,31 +199,103 @@ func cmdPull(ctx context.Context, args []string) error {
 }
 
 func cmdImages(ctx context.Context, args []string) error {
-	imagesDir := filepath.Join(dataDir, "images")
-
-	// Create images directory if it doesn't exist
-	if _, err := os.Stat(imagesDir); os.IsNotExist(err) {
-		fmt.Println("REPOSITORY    TAG       IMAGE ID       SIZE")
-		return nil
+	images, err := listCachedImages(filepath.Join(dataDir, "cache"))
+	if err != nil {
+		return fmt.Errorf("list images: %w", err)
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
 	fmt.Fprintln(w, "REPOSITORY\tTAG\tIMAGE ID\tSIZE")
-
-	entries, err := os.ReadDir(imagesDir)
-	if err != nil {
-		return err
+	for _, img := range images {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", img.Repository, img.Tag, img.ImageID, formatBytes(uint64(img.Size)))
 	}
-
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		// TODO: Read image metadata and display
-		fmt.Fprintf(w, "%s\tlatest\t%s\t-\n", entry.Name(), entry.Name()[:12])
-	}
-
 	return w.Flush()
+}
+
+// ImageInfo describes a cached OCI image for the images listing.
+type ImageInfo struct {
+	Repository string
+	Tag        string
+	OS         string
+	Arch       string
+	ImageID    string // short config digest (Docker convention)
+	Size       int64  // sum of layer blob sizes
+}
+
+// listCachedImages reads the cached images under cacheDir/images, parsing each
+// manifest.json for the image ID (config digest) and total layer size. The
+// per-image directory layout is images/<repo...>/<os>-<arch>/manifest.json.
+func listCachedImages(cacheDir string) ([]*ImageInfo, error) {
+	imagesDir := filepath.Join(cacheDir, "images")
+	var images []*ImageInfo
+	err := filepath.WalkDir(imagesDir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) && p == imagesDir {
+				return filepath.SkipAll // no images pulled yet
+			}
+			return err
+		}
+		if d.IsDir() || d.Name() != "manifest.json" {
+			return nil
+		}
+		platformDir := filepath.Dir(p)       // .../<repo>/<os>-<arch>
+		osArch := filepath.Base(platformDir) // <os>-<arch>
+		repo := filepath.Dir(platformDir)    // .../<repo>
+		rel, relErr := filepath.Rel(imagesDir, repo)
+		if relErr != nil {
+			rel = filepath.Base(repo)
+		}
+		info := &ImageInfo{Repository: filepath.ToSlash(rel), Tag: "latest"}
+		if osName, arch, ok := strings.Cut(osArch, "-"); ok {
+			info.OS, info.Arch = osName, arch
+		}
+
+		data, readErr := os.ReadFile(p)
+		if readErr != nil {
+			logf("Warning: read %s: %v", p, readErr)
+			return nil
+		}
+		var m OCIManifest
+		if err := json.Unmarshal(data, &m); err != nil {
+			logf("Warning: parse %s: %v", p, err)
+			return nil
+		}
+		info.ImageID = shortDigest(m.Config.Digest)
+		for _, layer := range m.Layers {
+			info.Size += layer.Size
+		}
+		images = append(images, info)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(images, func(i, j int) bool {
+		if images[i].Repository != images[j].Repository {
+			return images[i].Repository < images[j].Repository
+		}
+		return images[i].OS+images[i].Arch < images[j].OS+images[j].Arch
+	})
+	return images, nil
+}
+
+// shortDigest returns the leading hex of a sha256:-prefixed digest.
+func shortDigest(digest string) string {
+	hex := strings.TrimPrefix(digest, "sha256:")
+	if len(hex) > 12 {
+		return hex[:12]
+	}
+	return hex
+}
+
+// isContainerAlive reports whether pid names a live process. On Darwin
+// os.FindProcess always succeeds, so liveness is probed with signal 0.
+func isContainerAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || err == syscall.EPERM
 }
 
 func cmdPS(ctx context.Context, args []string) error {
@@ -252,8 +325,16 @@ func cmdPS(ctx context.Context, args []string) error {
 			continue
 		}
 
-		// TODO: Read container state and filter
 		state := readContainerState(filepath.Join(containersDir, entry.Name()))
+
+		// A container marked running whose owner process has died is actually
+		// stopped; correct the recorded status so ps reflects reality.
+		if state.Status == "running" && !isContainerAlive(state.PID) {
+			state.Status = "stopped"
+			if err := saveContainerStateToFile(state); err != nil {
+				logf("Warning: could not persist stopped status for %s: %v", shortContainerID(state.ID), err)
+			}
+		}
 
 		if !*all && state.Status != "running" {
 			continue
