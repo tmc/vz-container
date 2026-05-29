@@ -3,10 +3,11 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -159,5 +160,65 @@ func writeLayer(t *testing.T, b *RootfsBuilder, entries []tarEntry) {
 	}
 	if err := b.UnpackLayerReader(bytes.NewReader(buf.Bytes()), false); err != nil {
 		t.Fatalf("UnpackLayerReader: %v", err)
+	}
+}
+
+func TestBuildRootfsIdempotentAndAtomic(t *testing.T) {
+	// Build a tiny gzip tar layer containing one file.
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	body := []byte("hello rootfs")
+	if err := tw.WriteHeader(&tar.Header{Name: "etc/greeting", Mode: 0644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	tw.Close()
+	gz.Close()
+
+	dir := t.TempDir()
+	layer := filepath.Join(dir, "layer.tar.gz")
+	if err := os.WriteFile(layer, buf.Bytes(), 0644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "rootfs")
+
+	if err := BuildRootfs(context.Background(), []string{layer}, out); err != nil {
+		t.Fatalf("BuildRootfs: %v", err)
+	}
+	// Completion marker present (as a sibling) and content unpacked.
+	if _, err := os.Stat(rootfsMarkerPath(out)); err != nil {
+		t.Errorf("completion marker missing: %v", err)
+	}
+	// The marker must not leak into the guest-visible rootfs.
+	if _, err := os.Stat(filepath.Join(out, rootfsCompleteMarker)); !os.IsNotExist(err) {
+		t.Errorf("completion marker leaked inside rootfs")
+	}
+	got, err := os.ReadFile(filepath.Join(out, "etc/greeting"))
+	if err != nil || string(got) != string(body) {
+		t.Errorf("unpacked file = %q, %v; want %q", got, err, body)
+	}
+	// No temp dir left behind.
+	if _, err := os.Stat(out + ".tmp"); !os.IsNotExist(err) {
+		t.Errorf("temp dir not cleaned up")
+	}
+
+	// Second build is a cache hit: marker untouched, content unchanged. Mark
+	// the directory read-only-ish by recording mtime and asserting no rebuild.
+	markerBefore, err := os.Stat(rootfsMarkerPath(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := BuildRootfs(context.Background(), []string{layer}, out); err != nil {
+		t.Fatalf("BuildRootfs (cache hit): %v", err)
+	}
+	markerAfter, err := os.Stat(rootfsMarkerPath(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !markerBefore.ModTime().Equal(markerAfter.ModTime()) {
+		t.Errorf("cache hit rebuilt the rootfs (marker mtime changed)")
 	}
 }

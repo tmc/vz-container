@@ -39,36 +39,40 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 	}
 	platform := cfg.Platform
 
-	// Find or pull image
+	// Find or pull image. The rootfs is (re)built whenever it is missing or
+	// incomplete, so a crashed pull that left an imageDir without a finished
+	// rootfs self-heals on the next run rather than failing.
 	imageDir := filepath.Join(dataDir, "cache", "images", ref.Repository, platform.OS+"-"+platform.Architecture)
-	if _, err := os.Stat(imageDir); os.IsNotExist(err) {
-		fmt.Printf("Image %s not found locally, pulling...\n", cfg.Image)
+	rootfsPath := filepath.Join(imageDir, "rootfs")
+	_, imageDirErr := os.Stat(imageDir)
+	if os.IsNotExist(imageDirErr) || !rootfsComplete(rootfsPath) {
+		if os.IsNotExist(imageDirErr) {
+			fmt.Printf("Image %s not found locally, pulling...\n", cfg.Image)
+		} else {
+			fmt.Printf("Rootfs for %s missing or incomplete, rebuilding...\n", cfg.Image)
+		}
 
-		// Create OCI client
 		cacheDir := filepath.Join(dataDir, "cache")
 		ociClient := NewOCIClient(cacheDir)
 		ociClient.SetPlatform(platform)
 
-		// Pull the image
 		pulledImage, err := ociClient.PullImage(ctx, ref)
 		if err != nil {
 			return fmt.Errorf("pull image: %w", err)
 		}
 
 		fmt.Printf("Image pulled: %d layers\n", len(pulledImage.LayerPaths))
+		imageDir = pulledImage.ImageDir
+		rootfsPath = filepath.Join(imageDir, "rootfs")
 
-		// Build rootfs (unpack layers)
+		// BuildRootfs is idempotent and atomic, so this is a no-op when the
+		// rootfs is already complete and a clean rebuild otherwise.
 		fmt.Println("Unpacking rootfs...")
-		rootfsPath := filepath.Join(pulledImage.ImageDir, "rootfs")
 		if err := BuildRootfs(ctx, pulledImage.LayerPaths, rootfsPath); err != nil {
 			return fmt.Errorf("build rootfs: %w", err)
 		}
-
-		imageDir = pulledImage.ImageDir
 	}
 
-	// Find rootfs (directory)
-	rootfsPath := filepath.Join(imageDir, "rootfs")
 	if _, err := os.Stat(rootfsPath); os.IsNotExist(err) {
 		return fmt.Errorf("rootfs not found: %s", rootfsPath)
 	}

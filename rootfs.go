@@ -334,30 +334,85 @@ func dirSize(dir string) (int64, error) {
 	return total, err
 }
 
-// BuildRootfs unpacks layers to the output path (directory).
+// rootfsCompleteMarker marks a fully-unpacked rootfs directory. A rootfs is
+// reused only when this file is present, so a partially-unpacked tree (e.g.
+// from an interrupted or concurrent build) is never mistaken for complete. The
+// marker lives alongside the rootfs directory, not inside it, so it is not
+// visible to the guest.
+const rootfsCompleteMarker = ".rootfs-complete"
+
+// rootfsComplete reports whether rootfsPath holds a finished rootfs. A rootfs
+// built by the current code is marked complete by a sibling marker file; a
+// rootfs from an older cache that predates the marker is accepted when the
+// directory exists and is non-empty.
+func rootfsComplete(rootfsPath string) bool {
+	if _, err := os.Stat(rootfsMarkerPath(rootfsPath)); err == nil {
+		return true
+	}
+	entries, err := os.ReadDir(rootfsPath)
+	return err == nil && len(entries) > 0
+}
+
+// rootfsMarkerPath returns the sibling completion-marker path for a rootfs
+// directory (e.g. .../rootfs -> .../rootfs.rootfs-complete).
+func rootfsMarkerPath(rootfsPath string) string {
+	return rootfsPath + rootfsCompleteMarker
+}
+
+// BuildRootfs unpacks layers to the output path (directory). It is idempotent:
+// if outputPath already holds a completed rootfs it returns immediately, so
+// repeated runs of the same image skip the unpack. The unpack happens in a
+// sibling temporary directory that is atomically renamed into place and only
+// then marked complete, so a concurrent or interrupted build never leaves a
+// half-unpacked rootfs that looks finished. The completion marker is a sibling
+// file, never inside the rootfs, so it is invisible to the guest.
 func BuildRootfs(ctx context.Context, layers []string, outputPath string) error {
-	// Create output directory
-	if err := os.MkdirAll(outputPath, 0755); err != nil {
+	if _, err := os.Stat(rootfsMarkerPath(outputPath)); err == nil {
+		logf("Rootfs cache hit: %s", outputPath)
+		return nil
+	}
+
+	// A leftover rootfs without a marker is from an interrupted build (or a
+	// pre-marker cache being rebuilt); clear it so the rename below succeeds.
+	if err := os.RemoveAll(outputPath); err != nil {
+		return fmt.Errorf("clear stale rootfs: %w", err)
+	}
+
+	tmp := outputPath + ".tmp"
+	if err := os.RemoveAll(tmp); err != nil {
+		return fmt.Errorf("clear temp rootfs: %w", err)
+	}
+	if err := os.MkdirAll(tmp, 0755); err != nil {
 		return fmt.Errorf("create rootfs dir: %w", err)
 	}
 
-	// Use transient builder just for unpacking logic?
-	// Actually, we can just reuse the unpacking logic directly or adapt.
-	// But NewRootfsBuilder creates a temp dir.
-	// We want to unpack DIRECTLY to outputPath.
-
-	b := &RootfsBuilder{
-		rootfs: outputPath,
-	}
-	// No workDir cleanup needed if we are writing to final dest (or let caller handle cleanup on error)
-
-	// Unpack layers in order (base first)
+	b := &RootfsBuilder{rootfs: tmp}
 	for i, layer := range layers {
+		if err := ctx.Err(); err != nil {
+			os.RemoveAll(tmp)
+			return err
+		}
 		logf("Unpacking layer %d/%d: %s", i+1, len(layers), filepath.Base(layer))
 		if err := b.UnpackLayer(layer); err != nil {
+			os.RemoveAll(tmp)
 			return fmt.Errorf("unpack layer %d: %w", i+1, err)
 		}
 	}
 
+	if err := os.Rename(tmp, outputPath); err != nil {
+		// Another build may have won the race and published the rootfs first.
+		if _, statErr := os.Stat(rootfsMarkerPath(outputPath)); statErr == nil {
+			os.RemoveAll(tmp)
+			return nil
+		}
+		os.RemoveAll(tmp)
+		return fmt.Errorf("publish rootfs: %w", err)
+	}
+
+	// Mark complete only after the directory is in place, so the marker's
+	// presence always implies a fully-unpacked rootfs.
+	if err := os.WriteFile(rootfsMarkerPath(outputPath), nil, 0644); err != nil {
+		return fmt.Errorf("write rootfs marker: %w", err)
+	}
 	return nil
 }
