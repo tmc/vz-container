@@ -144,13 +144,27 @@ The two components will merge to create a complete container runtime.
 
 ## TODO
 
-- [ ] Integrate OCI image puller from session 23B6
-- [ ] Implement EXT4 rootfs generation
-- [ ] Build minimal Linux kernel + initrd
-- [ ] Implement guest init process
-- [ ] Add port forwarding support
-- [ ] Add Rosetta 2 support for x86 containers on ARM
+- [x] Integrate OCI image puller
+- [x] EXT4 rootfs generation — opt-in `--rootfs ext4` via `BuildRootfsExt4`
+      (shells out to `mkfs.ext4 -d`; pure-Go formatter still deferred)
+- [x] Guest init process (`cmd/vminitd`, PID 1)
+- [x] Port forwarding (NAT mode) + dedicated-address modes (`--network`)
+- [x] Rosetta 2 support for x86 containers on ARM
+- [x] Per-container cgroups so `stats` reports real cpu/memory/io/pids
+- [ ] Build/document a minimal Linux kernel + initrd recipe
 - [ ] Performance optimization (rootfs caching, lazy layer loading)
+
+### Deferred Apple-alignment follow-ups
+
+- **Copy compression.** Apple streams `cp` archives as gzip/pax over a dedicated
+  vsock data port; vz-container streams uncompressed tar over the gRPC stream
+  (HTTP/2 already compresses). Adding optional gzip/zstd needs a `compressed`
+  field on `CopyInInit`/`CopyOutInit` + proto regen — deferred until measured.
+- **Pure-Go ext4 formatter.** Removes the e2fsprogs dependency that
+  `--rootfs ext4` currently shells out to; substantial, deferred.
+- **Adjacent repos.** Dedicated-address networking relies on `tmc/apple/x/vzkit`
+  modes that already exist; no vzkit/apple/cove/machinen changes were needed.
+  Any future vmnet/bridged ergonomics belong in vzkit, not here.
 
 ## Resources
 

@@ -166,9 +166,42 @@ make initrd     # Create initrd.img
 # Run with network and guest configuration
 ./vz-container run --net nat --dns 1.1.1.1 --hostname web alpine
 
+# Give the container its own address instead of NAT + port forwarding
+./vz-container run --network host-only alpine
+./vz-container run --network bridged:en0 alpine
+
+# Use an ext4 block-device rootfs instead of the default virtiofs share
+# (requires mkfs.ext4 / mke2fs on PATH; see scripts/get_mkfs.sh)
+./vz-container run --rootfs ext4 alpine
+
 # Run detached
 ./vz-container run -d redis
 ```
+
+### Rootfs modes
+
+`--rootfs` selects how the container root filesystem is presented to the guest:
+
+- `dir` (default): the unpacked OCI layers are shared with the guest over
+  virtiofs (tag `containerfs`) and mounted at `/rootfs`. No external tools, works
+  on a stock macOS host.
+- `ext4`: an ext4 block-device image is built from the unpacked rootfs with
+  `mkfs.ext4 -d` (unprivileged, no mount) and attached as `/dev/vda`. This
+  matches Apple's block-rootfs model and gives conventional writable-layer
+  semantics, but requires `mkfs.ext4`/`mke2fs` to be available; if none is found
+  the run fails with an actionable error. The image is cached as
+  `rootfs.ext4` next to the image and reused across runs.
+
+### Networking modes
+
+`--network` (alias `--net`) selects the VZ network attachment:
+
+- `nat` (default): shared NAT network. Combine with `-p host:container` to
+  forward host ports to the container.
+- `host-only`, `bridged:IFACE`, `vmnet`: the container receives its own
+  reachable address; host-side port forwarding does not apply and `-p` is
+  rejected with a clear error.
+- `none`: no network device.
 
 ### Container management
 
@@ -284,12 +317,32 @@ Pre-built kernels with these options:
 | Filesystem operations | ✅ Working |
 | Vsock communication | ✅ Working |
 | OCI image pulling | ✅ Working |
-| Container rootfs creation | ✅ Working |
-| Exec, stats, regular-file copy | ✅ Working |
+| Container rootfs creation (virtiofs dir + opt-in ext4) | ✅ Working |
+| Exec, regular-file & directory copy | ✅ Working |
+| cgroup-backed stats (cpu/memory/io/pids) | ✅ Working |
 | Detached VM owner process | ✅ Working |
 | DNS/hosts/sysctl run flags | ✅ Working |
-| Port forwarding | 📋 Planned |
-| Volume mounts | 🔄 In progress |
+| Port forwarding (nat mode) | ✅ Working |
+| Dedicated-address networking (host-only/bridged/vmnet) | ✅ Working |
+| Volume mounts | ✅ Working |
+
+### Alignment with Apple Containerization
+
+vz-container tracks Apple's [containerization](https://github.com/apple/containerization)
+design (one VM per container, an init daemon as PID 1, gRPC over vsock,
+per-container cgroups). Intentional differences that remain, deferred as
+follow-ups:
+
+- **Copy compression.** Apple streams `cp` archives as gzip/pax over a dedicated
+  vsock data port; vz-container streams uncompressed tar over the existing gRPC
+  stream (which already negotiates HTTP/2 compression). Adding an optional
+  gzip/zstd codec would need a new `compressed` field on `CopyInInit`/`CopyOutInit`
+  and a proto regen; deferred until a measured need, to keep the transport
+  simple.
+- **Pure-Go ext4 formatter.** The `--rootfs ext4` path shells out to
+  `mkfs.ext4 -d` rather than embedding a formatter like Apple's Swift
+  `EXT4.Formatter`. A pure-Go formatter would remove the e2fsprogs dependency
+  but is a substantial component; deferred.
 
 ## Related Projects
 
