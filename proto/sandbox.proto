@@ -194,6 +194,8 @@ message CopyInInit {
   uint32 mode = 2;
   // Create parent directories if they don't exist.
   bool create_parents = 3;
+  // Data chunks contain an uncompressed tar archive to extract at path.
+  bool archive = 4;
 }
 
 message CopyInResponse {}
@@ -215,6 +217,10 @@ message CopyOutChunk {
 message CopyOutInit {
   // Total file size in bytes.
   uint64 total_size = 1;
+  // Data chunks contain an uncompressed tar archive.
+  bool archive = 2;
+  // Base name of the copied file or directory.
+  string name = 3;
 }
 
 // Environment messages.

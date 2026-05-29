@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -105,6 +106,27 @@ func (s *ProcessSupervisor) DeleteProcess(containerID, processID string) {
 
 	key := processKey(containerID, processID)
 	delete(s.processes, key)
+}
+
+// CountProcesses returns the number of tracked processes for a container.
+func (s *ProcessSupervisor) CountProcesses(containerID string) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var n uint64
+	prefix := containerID + "/"
+	for key, proc := range s.processes {
+		if !strings.HasPrefix(key, prefix) {
+			continue
+		}
+		proc.mu.Lock()
+		exited := proc.exited
+		proc.mu.Unlock()
+		if !exited {
+			n++
+		}
+	}
+	return n
 }
 
 // StartProcess starts a process.

@@ -5,11 +5,20 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
+	"net/netip"
 	"os"
+	osexec "os/exec"
+	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 	"time"
+
+	"github.com/tmc/vz-container/internal/tarcopy"
+	pb "github.com/tmc/vz-container/proto"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // RunConfig holds configuration for running a container.
@@ -19,9 +28,15 @@ type RunConfig struct {
 	Ports       []string // host:container port mappings
 	Volumes     []string // host:container:options volume mounts
 	Env         []string // KEY=value environment variables
+	DNS         []string // DNS nameservers
+	AddHosts    []string // hostname:ip hosts entries
+	Sysctls     []string // KEY=value sysctl settings
 	Memory      uint64   // memory in MB
 	CPUs        uint     // number of CPUs
 	Name        string   // container name
+	Hostname    string   // guest hostname
+	Network     string   // VZ network mode
+	Platform    string   // image platform (linux/arm64 or linux/amd64)
 	Detach      bool     // run in background
 	TTY         bool     // allocate pseudo-TTY
 	Interactive bool     // keep stdin open
@@ -31,14 +46,20 @@ func cmdRun(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 
 	var cfg RunConfig
-	var ports, volumes, envVars multiFlag
+	var ports, volumes, envVars, dns, addHosts, sysctls multiFlag
 
 	fs.Var(&ports, "p", "port mapping (host:container)")
 	fs.Var(&volumes, "v", "volume mount (host:container[:ro])")
 	fs.Var(&envVars, "e", "environment variable (KEY=value)")
+	fs.Var(&dns, "dns", "DNS nameserver")
+	fs.Var(&addHosts, "add-host", "add host entry (hostname:ip)")
+	fs.Var(&sysctls, "sysctl", "sysctl setting (key=value)")
 	fs.Uint64Var(&cfg.Memory, "m", 512, "memory in MB")
 	fs.UintVar(&cfg.CPUs, "c", 1, "number of CPUs")
 	fs.StringVar(&cfg.Name, "name", "", "container name")
+	fs.StringVar(&cfg.Hostname, "hostname", "", "container hostname")
+	fs.StringVar(&cfg.Network, "net", "nat", "network mode (nat,bridged:IFACE,host-only,vmnet,none)")
+	fs.StringVar(&cfg.Platform, "platform", "linux/arm64", "image platform (linux/arm64 or linux/amd64)")
 	fs.BoolVar(&cfg.Detach, "d", false, "run in background")
 	fs.BoolVar(&cfg.TTY, "t", false, "allocate pseudo-TTY")
 	fs.BoolVar(&cfg.Interactive, "i", false, "keep stdin open")
@@ -56,19 +77,69 @@ func cmdRun(ctx context.Context, args []string) error {
 	cfg.Ports = ports
 	cfg.Volumes = volumes
 	cfg.Env = envVars
+	cfg.DNS = dns
+	cfg.AddHosts = addHosts
+	cfg.Sysctls = sysctls
+	if _, err := newContainerConfig(&cfg); err != nil {
+		return err
+	}
 
 	// Default command for interactive
 	if len(cfg.Command) == 0 && cfg.Interactive {
 		cfg.Command = []string{"/bin/sh"}
 	}
 
+	if cfg.Detach && os.Getenv("VZ_CONTAINER_DAEMON") != "1" {
+		return startDetachedContainer()
+	}
+
 	return runContainer(ctx, &cfg)
+}
+
+func startDetachedContainer() error {
+	containerID := generateID()
+	containerDir := filepath.Join(dataDir, "containers", containerID)
+	if err := os.MkdirAll(containerDir, 0755); err != nil {
+		return fmt.Errorf("create container directory: %w", err)
+	}
+
+	logPath := filepath.Join(containerDir, "daemon.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return fmt.Errorf("open daemon log: %w", err)
+	}
+	defer logFile.Close()
+
+	devNull, err := os.Open(os.DevNull)
+	if err != nil {
+		return fmt.Errorf("open devnull: %w", err)
+	}
+	defer devNull.Close()
+
+	cmd := osexec.Command(os.Args[0], os.Args[1:]...)
+	cmd.Stdin = devNull
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	cmd.Env = append(os.Environ(),
+		"VZ_CONTAINER_DAEMON=1",
+		"VZ_CONTAINER_ID="+containerID,
+	)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("start detached owner: %w", err)
+	}
+
+	fmt.Printf("Container ID: %s\n", containerID)
+	fmt.Printf("Daemon log: %s\n", logPath)
+	return nil
 }
 
 func cmdPull(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("pull", flag.ExitOnError)
 	var rootfsSizeMB int64
+	var platformFlag string
 	fs.Int64Var(&rootfsSizeMB, "size", 2048, "rootfs size in MB")
+	fs.StringVar(&platformFlag, "platform", "linux/arm64", "image platform (linux/arm64 or linux/amd64)")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -86,12 +157,17 @@ func cmdPull(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("invalid image reference: %w", err)
 	}
+	platform, err := parseOCIPlatform(platformFlag)
+	if err != nil {
+		return err
+	}
 
-	fmt.Printf("Pulling %s/%s:%s\n", ref.Registry, ref.Repository, ref.Tag)
+	fmt.Printf("Pulling %s/%s:%s (%s/%s)\n", ref.Registry, ref.Repository, ref.Tag, platform.OS, platform.Architecture)
 
 	// Create OCI client with cache directory
 	cacheDir := filepath.Join(dataDir, "cache")
 	ociClient := NewOCIClient(cacheDir)
+	ociClient.SetPlatform(platform)
 
 	// Pull the image
 	fmt.Println("Fetching image layers...")
@@ -385,14 +461,16 @@ func parseImageRef(ref string) (*ImageRef, error) {
 
 // ContainerState holds container state information.
 type ContainerState struct {
-	ID        string
-	Name      string
-	Image     string
-	Command   []string
-	Status    string
-	CreatedAt time.Time
-	StartedAt time.Time
-	PID       int // VM PID
+	ID            string
+	Name          string
+	Image         string
+	Command       []string
+	Status        string
+	CreatedAt     time.Time
+	StartedAt     time.Time
+	PID           int    // VM PID
+	AgentSocket   string // host relay to the guest agent GRPC socket
+	ControlSocket string // host owner control socket for exec
 }
 
 func readContainerState(dir string) *ContainerState {
@@ -480,6 +558,197 @@ func truncate(s string, max int) string {
 	return s[:max-3] + "..."
 }
 
+func shortContainerID(id string) string {
+	if len(id) <= 12 {
+		return id
+	}
+	return id[:12]
+}
+
+func requireContainerSocket(state *ContainerState, op, socket string) error {
+	id := shortContainerID(state.ID)
+	if socket == "" {
+		return fmt.Errorf("%s requires a host control socket for container %s", op, id)
+	}
+	return nil
+}
+
+func requireContainerControl(state *ContainerState, op string) error {
+	if err := requireContainerSocket(state, op, state.ControlSocket); err != nil {
+		return err
+	}
+	return fmt.Errorf("%s control socket %s is not implemented", op, state.ControlSocket)
+}
+
+func dialContainerAgent(ctx context.Context, state *ContainerState, op string) (*AgentClient, error) {
+	if err := requireContainerSocket(state, op, state.AgentSocket); err != nil {
+		return nil, err
+	}
+	agent, err := DialAgentSocket(ctx, state.AgentSocket)
+	if err != nil {
+		return nil, fmt.Errorf("dial %s control socket: %w", op, err)
+	}
+	return agent, nil
+}
+
+var statCategoryNames = map[string]pb.StatCategory{
+	"process":       pb.StatCategory_STAT_CATEGORY_PROCESS,
+	"memory":        pb.StatCategory_STAT_CATEGORY_MEMORY,
+	"cpu":           pb.StatCategory_STAT_CATEGORY_CPU,
+	"blockio":       pb.StatCategory_STAT_CATEGORY_BLOCK_IO,
+	"block-io":      pb.StatCategory_STAT_CATEGORY_BLOCK_IO,
+	"block_io":      pb.StatCategory_STAT_CATEGORY_BLOCK_IO,
+	"network":       pb.StatCategory_STAT_CATEGORY_NETWORK,
+	"memoryevents":  pb.StatCategory_STAT_CATEGORY_MEMORY_EVENTS,
+	"memory-events": pb.StatCategory_STAT_CATEGORY_MEMORY_EVENTS,
+	"memory_events": pb.StatCategory_STAT_CATEGORY_MEMORY_EVENTS,
+}
+
+func parseStatCategories(s string) ([]pb.StatCategory, error) {
+	if strings.TrimSpace(s) == "" || strings.EqualFold(strings.TrimSpace(s), "all") {
+		return nil, nil
+	}
+
+	var categories []pb.StatCategory
+	seen := make(map[pb.StatCategory]bool)
+	for _, part := range strings.Split(s, ",") {
+		name := strings.ToLower(strings.TrimSpace(part))
+		if name == "" {
+			return nil, fmt.Errorf("empty stats category")
+		}
+		category, ok := statCategoryNames[name]
+		if !ok {
+			return nil, fmt.Errorf("unknown stats category: %s", part)
+		}
+		if !seen[category] {
+			categories = append(categories, category)
+			seen[category] = true
+		}
+	}
+	return categories, nil
+}
+
+type cpDirection int
+
+const (
+	cpToContainer cpDirection = iota
+	cpFromContainer
+)
+
+type cpSpec struct {
+	Direction     cpDirection
+	Container     string
+	HostPath      string
+	ContainerPath string
+}
+
+func parseCpSpec(src, dst string) (*cpSpec, error) {
+	srcContainer, srcPath, srcOK, err := splitContainerPath(src)
+	if err != nil {
+		return nil, fmt.Errorf("source: %w", err)
+	}
+	dstContainer, dstPath, dstOK, err := splitContainerPath(dst)
+	if err != nil {
+		return nil, fmt.Errorf("destination: %w", err)
+	}
+
+	switch {
+	case srcOK && dstOK:
+		return nil, fmt.Errorf("copy between containers is not supported")
+	case !srcOK && !dstOK:
+		return nil, fmt.Errorf("one path must be CONTAINER:PATH")
+	case srcOK:
+		return &cpSpec{
+			Direction:     cpFromContainer,
+			Container:     srcContainer,
+			HostPath:      dst,
+			ContainerPath: srcPath,
+		}, nil
+	default:
+		return &cpSpec{
+			Direction:     cpToContainer,
+			Container:     dstContainer,
+			HostPath:      src,
+			ContainerPath: dstPath,
+		}, nil
+	}
+}
+
+func splitContainerPath(s string) (container, path string, ok bool, err error) {
+	i := strings.IndexByte(s, ':')
+	if i < 0 {
+		return "", "", false, nil
+	}
+	container, path = s[:i], s[i+1:]
+	if container == "" || path == "" {
+		return "", "", false, fmt.Errorf("invalid container path: %s", s)
+	}
+	return container, path, true, nil
+}
+
+func parseDNSNameservers(values []string) ([]string, error) {
+	for _, value := range values {
+		if _, err := netip.ParseAddr(value); err != nil {
+			return nil, fmt.Errorf("invalid DNS nameserver %q: %w", value, err)
+		}
+	}
+	return values, nil
+}
+
+func parseHostEntries(values []string) ([]*pb.ConfigureHostsRequest_HostsEntry, error) {
+	var entries []*pb.ConfigureHostsRequest_HostsEntry
+	for _, value := range values {
+		host, ip, ok := strings.Cut(value, ":")
+		if !ok || host == "" || ip == "" {
+			return nil, fmt.Errorf("invalid host entry %q (expected hostname:ip)", value)
+		}
+		if _, err := netip.ParseAddr(ip); err != nil {
+			return nil, fmt.Errorf("invalid host entry IP %q: %w", ip, err)
+		}
+		entries = append(entries, &pb.ConfigureHostsRequest_HostsEntry{
+			IpAddress: ip,
+			Hostnames: []string{host},
+		})
+	}
+	return entries, nil
+}
+
+func parseSysctls(values []string) (map[string]string, error) {
+	settings := make(map[string]string, len(values))
+	for _, value := range values {
+		key, val, ok := strings.Cut(value, "=")
+		if !ok || key == "" {
+			return nil, fmt.Errorf("invalid sysctl %q (expected key=value)", value)
+		}
+		settings[key] = val
+	}
+	return settings, nil
+}
+
+func validateHostname(name string) error {
+	if name == "" {
+		return nil
+	}
+	if len(name) > 253 {
+		return fmt.Errorf("hostname too long")
+	}
+	for _, label := range strings.Split(name, ".") {
+		if label == "" || len(label) > 63 {
+			return fmt.Errorf("invalid hostname: %s", name)
+		}
+		for i, r := range label {
+			ok := r >= 'a' && r <= 'z' ||
+				r >= 'A' && r <= 'Z' ||
+				r >= '0' && r <= '9' ||
+				r == '-'
+			if !ok || (r == '-' && (i == 0 || i == len(label)-1)) {
+				return fmt.Errorf("invalid hostname: %s", name)
+			}
+		}
+	}
+	return nil
+}
+
 // cmdExec executes a command in a running container.
 func cmdExec(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("exec", flag.ExitOnError)
@@ -505,14 +774,237 @@ func cmdExec(ctx context.Context, args []string) error {
 
 	logf("Executing in container %s: %v", containerID, command)
 
-	// TODO: Find the container VM by ID and connect to its agent
-	// For now, this is a placeholder that shows how it would work
+	container, err := findContainer(containerID)
+	if err != nil {
+		return err
+	}
+	if container.Status != "running" {
+		return fmt.Errorf("container %s is not running", shortContainerID(container.ID))
+	}
 
-	fmt.Printf("Executing %v in container %s...\\n", command, containerID[:12])
-	fmt.Println("Note: Full exec requires finding the running container's vsock device")
-	fmt.Println("Use 'vz-container boot -test-grpc' to test GRPC communication")
+	_ = ctx
+	_ = tty
+	_ = interactive
+	_ = envVars
+	_ = command
+	if err := requireContainerSocket(container, "exec", container.ControlSocket); err != nil {
+		return err
+	}
+	return runExecControl(ctx, container, command, []string(envVars), tty, interactive)
+}
 
-	return nil
+// cmdStats prints resource statistics for running containers.
+func cmdStats(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("stats", flag.ExitOnError)
+	categoriesFlag := fs.String("categories", "", "comma-separated categories (process,memory,cpu,blockio,network,memory-events)")
+	jsonOutput := fs.Bool("json", false, "write JSON output")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() < 1 {
+		return fmt.Errorf("usage: vz-container stats [flags] CONTAINER...")
+	}
+
+	categories, err := parseStatCategories(*categoriesFlag)
+	if err != nil {
+		return err
+	}
+
+	var allStats []*pb.ContainerStats
+	var w *tabwriter.Writer
+	if !*jsonOutput {
+		w = tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+		fmt.Fprintln(w, "CONTAINER ID\tPIDS\tMEM USAGE\tCPU USEC\tNET RX\tNET TX")
+	}
+	for _, arg := range fs.Args() {
+		state, err := findContainer(arg)
+		if err != nil {
+			return err
+		}
+		if state.Status != "running" {
+			return fmt.Errorf("container %s is not running", shortContainerID(state.ID))
+		}
+
+		agent, err := dialContainerAgent(ctx, state, "stats")
+		if err != nil {
+			return err
+		}
+		stats, err := agent.ContainerStatistics(ctx, []string{state.ID}, categories)
+		closeErr := agent.Close()
+		if err != nil {
+			return fmt.Errorf("stats %s: %w", shortContainerID(state.ID), err)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("close stats connection: %w", closeErr)
+		}
+		if len(stats) == 0 {
+			return fmt.Errorf("stats %s: no data", shortContainerID(state.ID))
+		}
+		allStats = append(allStats, stats[0])
+		if !*jsonOutput {
+			printContainerStats(w, stats[0])
+		}
+	}
+
+	if *jsonOutput {
+		data, err := protojson.MarshalOptions{
+			Multiline: true,
+			Indent:    "  ",
+		}.Marshal(&pb.ContainerStatisticsResponse{Containers: allStats})
+		if err != nil {
+			return fmt.Errorf("marshal stats: %w", err)
+		}
+		fmt.Println(string(data))
+		return nil
+	}
+	return w.Flush()
+}
+
+// cmdCopy copies files between the host and a running container.
+func cmdCopy(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("cp", flag.ExitOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 2 {
+		return fmt.Errorf("usage: vz-container cp SRC DEST")
+	}
+
+	spec, err := parseCpSpec(fs.Arg(0), fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	container, err := findContainer(spec.Container)
+	if err != nil {
+		return err
+	}
+	if container.Status != "running" {
+		return fmt.Errorf("container %s is not running", shortContainerID(container.ID))
+	}
+
+	agent, err := dialContainerAgent(ctx, container, "cp")
+	if err != nil {
+		return err
+	}
+	defer agent.Close()
+
+	switch spec.Direction {
+	case cpToContainer:
+		return copyIntoContainer(ctx, agent, spec)
+	case cpFromContainer:
+		return copyFromContainer(ctx, agent, spec)
+	default:
+		return fmt.Errorf("unknown copy direction")
+	}
+}
+
+func printContainerStats(w *tabwriter.Writer, stats *pb.ContainerStats) {
+	var pids uint64
+	if stats.Process != nil {
+		pids = stats.Process.Current
+	}
+	var mem string
+	if stats.Memory != nil {
+		mem = formatBytes(stats.Memory.UsageBytes)
+	} else {
+		mem = "-"
+	}
+	var cpu uint64
+	if stats.Cpu != nil {
+		cpu = stats.Cpu.UsageUsec
+	}
+	var rx, tx uint64
+	for _, n := range stats.Networks {
+		rx += n.ReceivedBytes
+		tx += n.TransmittedBytes
+	}
+	fmt.Fprintf(w, "%s\t%d\t%s\t%d\t%s\t%s\n",
+		shortContainerID(stats.ContainerId),
+		pids,
+		mem,
+		cpu,
+		formatBytes(rx),
+		formatBytes(tx),
+	)
+}
+
+func formatBytes(n uint64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%dB", n)
+	}
+	value := float64(n)
+	for _, suffix := range []string{"KiB", "MiB", "GiB", "TiB"} {
+		value /= unit
+		if value < unit {
+			return fmt.Sprintf("%.1f%s", value, suffix)
+		}
+	}
+	return fmt.Sprintf("%.1fPiB", value/unit)
+}
+
+func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
+	info, err := os.Stat(spec.HostPath)
+	if err != nil {
+		return fmt.Errorf("stat source: %w", err)
+	}
+
+	target := spec.ContainerPath
+	if strings.HasSuffix(target, "/") {
+		target = path.Join(target, filepath.Base(spec.HostPath))
+	}
+	if info.IsDir() {
+		pr, pw := io.Pipe()
+		go func() {
+			pw.CloseWithError(tarcopy.WriteDir(pw, spec.HostPath))
+		}()
+		if err := agent.CopyInArchive(ctx, target, pr); err != nil {
+			pr.CloseWithError(err)
+			return fmt.Errorf("copy archive in: %w", err)
+		}
+		return nil
+	}
+
+	f, err := os.Open(spec.HostPath)
+	if err != nil {
+		return fmt.Errorf("open source: %w", err)
+	}
+	defer f.Close()
+
+	return agent.CopyIn(ctx, target, uint32(info.Mode().Perm()), true, f)
+}
+
+func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
+	return agent.CopyOutTo(ctx, spec.ContainerPath, func(info CopyOutInfo, r io.Reader) error {
+		target := spec.HostPath
+		name := info.Name
+		if name == "" {
+			name = path.Base(spec.ContainerPath)
+		}
+		if dst, err := os.Stat(target); err == nil && dst.IsDir() {
+			target = filepath.Join(target, name)
+		}
+		if info.Archive {
+			if err := tarcopy.ExtractDir(target, r); err != nil {
+				return fmt.Errorf("extract archive: %w", err)
+			}
+			return nil
+		}
+
+		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+		if err != nil {
+			return fmt.Errorf("open destination: %w", err)
+		}
+		_, copyErr := io.Copy(f, r)
+		closeErr := f.Close()
+		if copyErr != nil {
+			return fmt.Errorf("copy out: %w", copyErr)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("close destination: %w", closeErr)
+		}
+		return nil
+	})
 }
 
 // cmdBoot boots a VM directly from kernel/initrd (for testing).
@@ -547,10 +1039,13 @@ func cmdBoot(ctx context.Context, args []string) error {
 
 	// Default kernel/initrd paths
 	if kernelPath == "" {
-		kernelPath = filepath.Join(dataDir, "kernel", "vmlinuz")
+		kernelPath = findKernel()
+		if kernelPath == "" {
+			return fmt.Errorf("no kernel found; install a Linux kernel to %s/kernel/vmlinuz", dataDir)
+		}
 	}
 	if initrdPath == "" {
-		initrdPath = filepath.Join(dataDir, "kernel", "initrd.img")
+		initrdPath = findInitrd()
 	}
 
 	// Check kernel exists
@@ -601,7 +1096,7 @@ func cmdBoot(ctx context.Context, args []string) error {
 	fmt.Println()
 
 	// Build VM config
-	cfg := &RunConfig{
+	cfg := &ContainerConfig{
 		Memory: memory,
 		CPUs:   cpus,
 	}
@@ -724,7 +1219,7 @@ func cmdBoot(ctx context.Context, args []string) error {
 			cmdArgs := strings.Fields(testExec)
 
 			// Execute command
-			cfg := &RunConfig{
+			cfg := &ContainerConfig{
 				Command: cmdArgs,
 				TTY:     testTTY,
 			}

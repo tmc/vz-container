@@ -20,6 +20,7 @@ type OCIClient struct {
 	client    *http.Client
 	cacheDir  string
 	authToken string
+	platform  OCIPlatform
 }
 
 // NewOCIClient creates a new OCI registry client.
@@ -27,7 +28,13 @@ func NewOCIClient(cacheDir string) *OCIClient {
 	return &OCIClient{
 		client:   &http.Client{},
 		cacheDir: cacheDir,
+		platform: OCIPlatform{OS: "linux", Architecture: "arm64"},
 	}
+}
+
+// SetPlatform sets the image platform selected from OCI indexes.
+func (c *OCIClient) SetPlatform(platform OCIPlatform) {
+	c.platform = platform
 }
 
 // OCIManifest represents an OCI image manifest.
@@ -58,6 +65,25 @@ type OCIPlatform struct {
 	Architecture string `json:"architecture"`
 	OS           string `json:"os"`
 	Variant      string `json:"variant,omitempty"`
+}
+
+func parseOCIPlatform(s string) (OCIPlatform, error) {
+	if s == "" {
+		s = "linux/arm64"
+	}
+	osName, arch, ok := strings.Cut(s, "/")
+	if !ok || osName == "" || arch == "" {
+		return OCIPlatform{}, fmt.Errorf("invalid platform %q (expected os/arch)", s)
+	}
+	if osName != "linux" {
+		return OCIPlatform{}, fmt.Errorf("unsupported platform OS %q", osName)
+	}
+	switch arch {
+	case "arm64", "amd64":
+	default:
+		return OCIPlatform{}, fmt.Errorf("unsupported platform architecture %q", arch)
+	}
+	return OCIPlatform{OS: osName, Architecture: arch}, nil
 }
 
 // OCIDescriptor represents a content descriptor.
@@ -94,7 +120,7 @@ type OCIRootFS struct {
 // PullImage pulls an OCI image from a registry.
 func (c *OCIClient) PullImage(ctx context.Context, ref *ImageRef) (*PulledImage, error) {
 	// Create cache directories
-	imageDir := filepath.Join(c.cacheDir, "images", ref.Repository)
+	imageDir := filepath.Join(c.cacheDir, "images", ref.Repository, c.platform.OS+"-"+c.platform.Architecture)
 	layersDir := filepath.Join(c.cacheDir, "layers")
 	if err := os.MkdirAll(imageDir, 0755); err != nil {
 		return nil, fmt.Errorf("create image dir: %w", err)
@@ -245,10 +271,9 @@ func (c *OCIClient) fetchManifest(ctx context.Context, ref *ImageRef) (*OCIManif
 			return nil, fmt.Errorf("parse index: %w", err)
 		}
 
-		// Find arm64 manifest for Apple Silicon (fallback to amd64)
 		digest := c.selectPlatformManifest(&index)
 		if digest == "" {
-			return nil, fmt.Errorf("no suitable manifest found for linux/arm64 or linux/amd64")
+			return nil, fmt.Errorf("no suitable manifest found for %s/%s", c.platform.OS, c.platform.Architecture)
 		}
 
 		logf("Selected platform manifest: %s", digest[:19])
@@ -266,17 +291,12 @@ func (c *OCIClient) fetchManifest(ctx context.Context, ref *ImageRef) (*OCIManif
 	return &manifest, nil
 }
 
-// selectPlatformManifest selects the best manifest for our platform.
+// selectPlatformManifest selects a manifest for the configured platform.
 func (c *OCIClient) selectPlatformManifest(index *OCIIndex) string {
-	// Prefer arm64 (Apple Silicon)
 	for _, m := range index.Manifests {
-		if m.Platform != nil && m.Platform.OS == "linux" && m.Platform.Architecture == "arm64" {
-			return m.Digest
-		}
-	}
-	// Fallback to amd64
-	for _, m := range index.Manifests {
-		if m.Platform != nil && m.Platform.OS == "linux" && m.Platform.Architecture == "amd64" {
+		if m.Platform != nil &&
+			m.Platform.OS == c.platform.OS &&
+			m.Platform.Architecture == c.platform.Architecture {
 			return m.Digest
 		}
 	}

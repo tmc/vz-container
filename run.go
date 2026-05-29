@@ -6,19 +6,30 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	vz "github.com/tmc/apple/virtualization"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	vz "github.com/tmc/apple/virtualization"
+	"github.com/tmc/apple/x/vzkit"
+
 	pb "github.com/tmc/vz-container/proto"
 )
 
 // runContainer runs a container with the given configuration.
-func runContainer(ctx context.Context, cfg *RunConfig) error {
+func runContainer(ctx context.Context, runCfg *RunConfig) error {
+	cfg, err := newContainerConfig(runCfg)
+	if err != nil {
+		return err
+	}
+
 	// Generate container ID
-	containerID := generateID()
+	containerID := os.Getenv("VZ_CONTAINER_ID")
+	if containerID == "" {
+		containerID = generateID()
+	}
+	daemonOwner := os.Getenv("VZ_CONTAINER_DAEMON") == "1"
 	logf("Creating container %s from image %s", containerID[:12], cfg.Image)
 
 	// Parse image reference
@@ -26,15 +37,17 @@ func runContainer(ctx context.Context, cfg *RunConfig) error {
 	if err != nil {
 		return fmt.Errorf("parse image: %w", err)
 	}
+	platform := cfg.Platform
 
 	// Find or pull image
-	imageDir := filepath.Join(dataDir, "cache", "images", ref.Repository)
+	imageDir := filepath.Join(dataDir, "cache", "images", ref.Repository, platform.OS+"-"+platform.Architecture)
 	if _, err := os.Stat(imageDir); os.IsNotExist(err) {
 		fmt.Printf("Image %s not found locally, pulling...\n", cfg.Image)
 
 		// Create OCI client
 		cacheDir := filepath.Join(dataDir, "cache")
 		ociClient := NewOCIClient(cacheDir)
+		ociClient.SetPlatform(platform)
 
 		// Pull the image
 		pulledImage, err := ociClient.PullImage(ctx, ref)
@@ -97,6 +110,8 @@ func runContainer(ctx context.Context, cfg *RunConfig) error {
 		Initrd:   initrdPath,
 		Cmdline:  buildCmdline(cfg, mounts),
 		Volumes:  mounts,
+		Network:  cfg.Network,
+		Rosetta:  cfg.Rosetta,
 	}
 
 	// Create container VM
@@ -118,9 +133,33 @@ func runContainer(ctx context.Context, cfg *RunConfig) error {
 		return fmt.Errorf("start container: %w", err)
 	}
 
+	var relay *AgentRelay
+	agentSocket := ""
+	ownsVM := !cfg.Detach || daemonOwner
+	if ownsVM {
+		socketPath := filepath.Join(cvm.StateDir, "agent.sock")
+		relay, err = StartAgentRelay(ctx, cvm.VM, cvm.Queue, socketPath)
+		if err != nil {
+			return fmt.Errorf("start agent relay: %w", err)
+		}
+		defer func() {
+			if err := relay.Close(); err != nil {
+				logf("Warning: could not close agent relay: %v", err)
+			}
+			if err := saveContainerStatus(cvm, "stopped"); err != nil {
+				logf("Warning: could not save state: %v", err)
+			}
+		}()
+		agentSocket = relay.Path
+	}
+
+	if err := saveContainerRunning(cvm, agentSocket, ""); err != nil {
+		logf("Warning: could not save state: %v", err)
+	}
+
 	fmt.Printf("Container %s running\n", containerID[:12])
 
-	if cfg.Detach {
+	if cfg.Detach && !daemonOwner {
 		// Background mode - just return
 		fmt.Printf("Container ID: %s\n", containerID)
 		return nil
@@ -139,11 +178,34 @@ func runContainer(ctx context.Context, cfg *RunConfig) error {
 
 	fmt.Println("Connected to container agent")
 
+	var control *ContainerControl
+	if ownsVM {
+		controlPath := filepath.Join(cvm.StateDir, "control.sock")
+		control, err = StartContainerControl(ctx, cvm.VM, cvm.Queue, agent, containerID, controlPath)
+		if err != nil {
+			return fmt.Errorf("start container control: %w", err)
+		}
+		defer control.Close()
+		if err := saveContainerRunning(cvm, agentSocket, control.Path); err != nil {
+			logf("Warning: could not save state: %v", err)
+		}
+	}
+
+	if err := applyRunGuestConfig(ctx, agent, cfg); err != nil {
+		return fmt.Errorf("configure guest: %w", err)
+	}
+
 	// Execute guest-side bind mounts for single file mounts
 	if fileMountCtx.HasFileMounts() {
 		logf("Setting up %d file bind mount(s)...", len(fileMountCtx.GuestBindMounts()))
 		if err := agent.BindMountFiles(ctx, fileMountCtx.GuestBindMounts()); err != nil {
 			return fmt.Errorf("bind mount files: %w", err)
+		}
+	}
+
+	if len(cfg.Ports) > 0 {
+		if err := StartPortForwarding(ctx, agent, cfg.Ports); err != nil {
+			return fmt.Errorf("port forwarding: %w", err)
 		}
 	}
 
@@ -157,13 +219,6 @@ func runContainer(ctx context.Context, cfg *RunConfig) error {
 			return fmt.Errorf("command exited with code %d", exitCode)
 		}
 		return nil
-	}
-
-	// Start port forwarding
-	if len(cfg.Ports) > 0 {
-		if err := StartPortForwarding(ctx, agent, cfg.Ports); err != nil {
-			logf("Warning: port forwarding failed: %v", err)
-		}
 	}
 
 	// Foreground mode - wait for exit
@@ -211,6 +266,17 @@ func findInitrd() string {
 		}
 	}
 	return ""
+}
+
+func parseRunNetwork(mode string) (vzkit.NetworkConfig, error) {
+	if mode == "" {
+		mode = "nat"
+	}
+	network, err := vzkit.ParseNetworkMode(mode)
+	if err != nil {
+		return vzkit.NetworkConfig{}, err
+	}
+	return network, nil
 }
 
 func parseVolumeMount(spec string) (Mount, error) {
@@ -263,7 +329,7 @@ func splitVolumeSpec(spec string) []string {
 	return parts
 }
 
-func buildCmdline(cfg *RunConfig, mounts []Mount) string {
+func buildCmdline(cfg *ContainerConfig, mounts []Mount) string {
 	// Build kernel command line for container
 	// Note: We don't set root=/dev/vda because vminitd handles mounting
 	// the container rootfs to /rootfs. The kernel boots from initrd and
@@ -284,9 +350,92 @@ func buildCmdline(cfg *RunConfig, mounts []Mount) string {
 }
 
 func saveContainerState(cvm *ContainerVM) error {
-	// TODO: Save state to state.json
-	statePath := filepath.Join(cvm.StateDir, "state.json")
-	_ = statePath
+	state := &ContainerState{
+		ID:        cvm.ID,
+		Name:      cvm.Config.Name,
+		Image:     cvm.Config.Image,
+		Command:   cvm.Config.Command,
+		Status:    "created",
+		CreatedAt: time.Now(),
+		PID:       os.Getpid(),
+	}
+	if state.Name == "" {
+		state.Name = cvm.ID
+	}
+	return saveContainerStateToFile(state)
+}
+
+func saveContainerStatus(cvm *ContainerVM, status string) error {
+	state := readContainerState(cvm.StateDir)
+	state.ID = cvm.ID
+	if state.Name == "" {
+		state.Name = cvm.ID
+	}
+	state.Status = status
+	if status != "running" {
+		state.AgentSocket = ""
+		state.ControlSocket = ""
+	}
+	if status == "running" && state.StartedAt.IsZero() {
+		state.StartedAt = time.Now()
+	}
+	return saveContainerStateToFile(state)
+}
+
+func saveContainerRunning(cvm *ContainerVM, agentSocket, controlSocket string) error {
+	state := readContainerState(cvm.StateDir)
+	state.ID = cvm.ID
+	if state.Name == "" {
+		state.Name = cvm.ID
+	}
+	state.Status = "running"
+	state.AgentSocket = agentSocket
+	state.ControlSocket = controlSocket
+	if state.StartedAt.IsZero() {
+		state.StartedAt = time.Now()
+	}
+	return saveContainerStateToFile(state)
+}
+
+func applyRunGuestConfig(ctx context.Context, agent *AgentClient, cfg *ContainerConfig) error {
+	if len(cfg.DNS) > 0 {
+		if err := agent.ConfigureDns(ctx, cfg.DNS, nil); err != nil {
+			return fmt.Errorf("configure dns: %w", err)
+		}
+	}
+
+	sysctls := make(map[string]string, len(cfg.Sysctls)+1)
+	for k, v := range cfg.Sysctls {
+		sysctls[k] = v
+	}
+	if cfg.Hostname != "" {
+		sysctls["kernel.hostname"] = cfg.Hostname
+	}
+	if len(sysctls) > 0 {
+		if err := agent.Sysctl(ctx, sysctls); err != nil {
+			return fmt.Errorf("sysctl: %w", err)
+		}
+	}
+
+	if cfg.Hostname != "" || len(cfg.AddHosts) > 0 {
+		entries := []*pb.ConfigureHostsRequest_HostsEntry{
+			{IpAddress: "127.0.0.1", Hostnames: []string{"localhost"}},
+		}
+		if cfg.Hostname != "" {
+			entries = append(entries, &pb.ConfigureHostsRequest_HostsEntry{
+				IpAddress: "127.0.1.1",
+				Hostnames: []string{cfg.Hostname},
+			})
+		}
+		hostEntries, err := parseHostEntries(cfg.AddHosts)
+		if err != nil {
+			return err
+		}
+		entries = append(entries, hostEntries...)
+		if err := agent.ConfigureHosts(ctx, "/", entries, "vz-container"); err != nil {
+			return fmt.Errorf("configure hosts: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -306,7 +455,7 @@ type OCIUser struct {
 }
 
 // execInContainer executes a command in the container via GRPC.
-func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMachine, queue *VMDispatchQueue, containerID string, cfg *RunConfig) (int32, error) {
+func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMachine, queue *VMDispatchQueue, containerID string, cfg *ContainerConfig) (int32, error) {
 	processID := generateID()[:16]
 
 	// Allocate stdio ports for vsock communication

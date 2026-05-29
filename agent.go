@@ -63,6 +63,25 @@ func ConnectAgent(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatch
 	}, nil
 }
 
+// DialAgentSocket connects to an agent relay Unix socket.
+func DialAgentSocket(ctx context.Context, socketPath string) (*AgentClient, error) {
+	grpcConn, err := grpc.DialContext(ctx, "unix:"+socketPath,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", socketPath)
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("grpc dial: %w", err)
+	}
+
+	return &AgentClient{
+		conn:   grpcConn,
+		client: pb.NewSandboxContextClient(grpcConn),
+	}, nil
+}
+
 // Close closes the agent connection.
 func (a *AgentClient) Close() error {
 	if a.conn != nil {
@@ -135,6 +154,24 @@ func (a *AgentClient) KillProcess(ctx context.Context, id, containerID string, s
 	return err
 }
 
+// DeleteProcess removes a process from the guest agent.
+func (a *AgentClient) DeleteProcess(ctx context.Context, id, containerID string) error {
+	_, err := a.client.DeleteProcess(ctx, &pb.DeleteProcessRequest{
+		Id:          id,
+		ContainerId: &containerID,
+	})
+	return err
+}
+
+// CloseProcessStdin closes stdin for a process in the guest agent.
+func (a *AgentClient) CloseProcessStdin(ctx context.Context, id, containerID string) error {
+	_, err := a.client.CloseProcessStdin(ctx, &pb.CloseProcessStdinRequest{
+		Id:          id,
+		ContainerId: &containerID,
+	})
+	return err
+}
+
 // Mount mounts a filesystem in the guest VM.
 func (a *AgentClient) Mount(ctx context.Context, source, target, fsType string, options []string) error {
 	_, err := a.client.Mount(ctx, &pb.MountRequest{
@@ -162,6 +199,37 @@ func (a *AgentClient) ConfigureDns(ctx context.Context, nameservers, search []st
 		SearchDomains: search,
 	})
 	return err
+}
+
+// ConfigureHosts writes host entries in the guest VM.
+func (a *AgentClient) ConfigureHosts(ctx context.Context, location string, entries []*pb.ConfigureHostsRequest_HostsEntry, comment string) error {
+	req := &pb.ConfigureHostsRequest{
+		Location: location,
+		Entries:  entries,
+	}
+	if comment != "" {
+		req.Comment = &comment
+	}
+	_, err := a.client.ConfigureHosts(ctx, req)
+	return err
+}
+
+// Sysctl applies sysctl settings in the guest VM.
+func (a *AgentClient) Sysctl(ctx context.Context, settings map[string]string) error {
+	_, err := a.client.Sysctl(ctx, &pb.SysctlRequest{Settings: settings})
+	return err
+}
+
+// ContainerStatistics returns resource usage statistics for containers.
+func (a *AgentClient) ContainerStatistics(ctx context.Context, ids []string, categories []pb.StatCategory) ([]*pb.ContainerStats, error) {
+	resp, err := a.client.ContainerStatistics(ctx, &pb.ContainerStatisticsRequest{
+		ContainerIds: ids,
+		Categories:   categories,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp.Containers, nil
 }
 
 // SetWindowSize sets the terminal size for a process with a PTY.
@@ -248,8 +316,23 @@ func (a *AgentClient) WriteFile(ctx context.Context, path string, data []byte, m
 
 const agentCopyChunkSize = 1 << 20 // 1MB
 
+type CopyOutInfo struct {
+	TotalSize uint64
+	Archive   bool
+	Name      string
+}
+
 // CopyIn copies data from the provided reader into a file in the guest.
 func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, createParents bool, r io.Reader) error {
+	return a.copyIn(ctx, path, mode, createParents, false, r)
+}
+
+// CopyInArchive extracts an uncompressed tar stream into path in the guest.
+func (a *AgentClient) CopyInArchive(ctx context.Context, path string, r io.Reader) error {
+	return a.copyIn(ctx, path, 0, true, true, r)
+}
+
+func (a *AgentClient) copyIn(ctx context.Context, path string, mode uint32, createParents bool, archive bool, r io.Reader) error {
 	stream, err := a.client.CopyIn(ctx)
 	if err != nil {
 		return fmt.Errorf("open stream: %w", err)
@@ -261,6 +344,7 @@ func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, crea
 				Path:          path,
 				Mode:          mode,
 				CreateParents: createParents,
+				Archive:       archive,
 			},
 		},
 	}); err != nil {
@@ -293,36 +377,64 @@ func (a *AgentClient) CopyIn(ctx context.Context, path string, mode uint32, crea
 
 // CopyOut copies a file from the guest to the provided writer.
 func (a *AgentClient) CopyOut(ctx context.Context, path string, w io.Writer) (uint64, error) {
+	var total uint64
+	err := a.CopyOutTo(ctx, path, func(info CopyOutInfo, r io.Reader) error {
+		if info.Archive {
+			return fmt.Errorf("copy out %s is an archive", path)
+		}
+		total = info.TotalSize
+		if _, err := io.Copy(w, r); err != nil {
+			return fmt.Errorf("write: %w", err)
+		}
+		return nil
+	})
+	return total, err
+}
+
+// CopyOutTo streams a guest file or directory to fn.
+func (a *AgentClient) CopyOutTo(ctx context.Context, path string, fn func(CopyOutInfo, io.Reader) error) error {
 	stream, err := a.client.CopyOut(ctx, &pb.CopyOutRequest{Path: path})
 	if err != nil {
-		return 0, fmt.Errorf("open stream: %w", err)
+		return fmt.Errorf("open stream: %w", err)
 	}
 
 	chunk, err := stream.Recv()
 	if err != nil {
-		return 0, fmt.Errorf("recv init: %w", err)
+		return fmt.Errorf("recv init: %w", err)
 	}
 	init := chunk.GetInit()
 	if init == nil {
-		return 0, fmt.Errorf("first chunk must be CopyOutInit")
+		return fmt.Errorf("first chunk must be CopyOutInit")
 	}
 
-	for {
-		chunk, err = stream.Recv()
+	info := CopyOutInfo{
+		TotalSize: init.GetTotalSize(),
+		Archive:   init.GetArchive(),
+		Name:      init.GetName(),
+	}
+	if err := fn(info, &copyOutReader{stream: stream}); err != nil {
+		return err
+	}
+	return nil
+}
+
+type copyOutReader struct {
+	stream pb.SandboxContext_CopyOutClient
+	buf    []byte
+}
+
+func (r *copyOutReader) Read(p []byte) (int, error) {
+	for len(r.buf) == 0 {
+		chunk, err := r.stream.Recv()
 		if err == io.EOF {
-			break
+			return 0, io.EOF
 		}
 		if err != nil {
 			return 0, fmt.Errorf("recv data: %w", err)
 		}
-		data := chunk.GetData()
-		if len(data) > 0 {
-			if _, err := w.Write(data); err != nil {
-				return 0, fmt.Errorf("write: %w", err)
-			}
-		}
+		r.buf = chunk.GetData()
 	}
-
-	return init.TotalSize, nil
+	n := copy(p, r.buf)
+	r.buf = r.buf[n:]
+	return n, nil
 }
-

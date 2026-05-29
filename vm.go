@@ -16,7 +16,7 @@ import (
 // ContainerVM represents a container running in a VZ virtual machine.
 type ContainerVM struct {
 	ID       string
-	Config   *RunConfig
+	Config   *ContainerConfig
 	VM       vz.VZVirtualMachine
 	Queue    *VMDispatchQueue // dispatch queue for VM operations
 	RootFS   string           // path to EXT4 rootfs image
@@ -33,8 +33,10 @@ type VMConfig struct {
 	Cmdline       string  // Kernel command line
 	StateDir      string  // VM state directory for machine identity and firmware state
 	Volumes       []Mount // Host volumes to mount
-	SerialToStdio bool    // Send serial console to stdio (for debugging)
-	SerialLogPath string  // Path to serial console log file (when not stdio)
+	Network       vzkit.NetworkConfig
+	Rosetta       bool
+	SerialToStdio bool   // Send serial console to stdio (for debugging)
+	SerialLogPath string // Path to serial console log file (when not stdio)
 }
 
 // Mount represents a volume mount.
@@ -46,7 +48,7 @@ type Mount struct {
 }
 
 // NewContainerVM creates a new container VM with the given configuration.
-func NewContainerVM(id string, cfg *RunConfig, vmCfg *VMConfig) (*ContainerVM, error) {
+func NewContainerVM(id string, cfg *ContainerConfig, vmCfg *VMConfig) (*ContainerVM, error) {
 	stateDir := filepath.Join(dataDir, "containers", id)
 	if err := os.MkdirAll(stateDir, 0755); err != nil {
 		return nil, fmt.Errorf("create state dir: %w", err)
@@ -147,6 +149,10 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 	if cpus == 0 {
 		cpus = 1
 	}
+	network := cfg.Network
+	if network.Mode == "" {
+		network = vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT}
+	}
 	stateDir, err := vmConfigStateDir(cfg)
 	if err != nil {
 		return vz.VZVirtualMachineConfiguration{}, err
@@ -164,7 +170,7 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 			StateDir:             stateDir,
 			NestedVirtualization: &nestedVirtualization,
 			Volumes:              volumeMounts,
-			Network:              vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT},
+			Network:              network,
 			Headless:             true,
 		}
 
@@ -179,8 +185,11 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 		// Override serial console routing
 		overrideSerialConsole(&config, cfg)
 
-		// Add Rosetta 2 support
-		addRosettaSupport(&config)
+		if cfg.Rosetta {
+			if err := addRosettaSupport(&config); err != nil {
+				return config, err
+			}
+		}
 
 		return config, nil
 	}
@@ -221,7 +230,7 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 	}
 
 	// Network (via vzkit)
-	netDev, err := vzkit.CreateNetworkDevice(vzkit.NetworkConfig{Mode: vzkit.NetworkModeNAT})
+	netDev, err := vzkit.CreateNetworkDevice(network)
 	if err != nil {
 		return config, fmt.Errorf("create network device: %w", err)
 	}
@@ -254,8 +263,11 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 	// Serial console
 	overrideSerialConsole(&config, cfg)
 
-	// Rosetta 2
-	addRosettaSupport(&config)
+	if cfg.Rosetta {
+		if err := addRosettaSupport(&config); err != nil {
+			return vz.VZVirtualMachineConfiguration{}, err
+		}
+	}
 
 	return config, nil
 }
@@ -345,13 +357,14 @@ func overrideSerialConsole(config *vz.VZVirtualMachineConfiguration, cfg *VMConf
 }
 
 // addRosettaSupport adds Rosetta 2 directory share if available.
-func addRosettaSupport(config *vz.VZVirtualMachineConfiguration) {
+func addRosettaSupport(config *vz.VZVirtualMachineConfiguration) error {
 	if !vzkit.RosettaAvailable() {
-		return
+		return fmt.Errorf("rosetta requested but unavailable")
 	}
 	if err := vzkit.AddRosettaSupport(*config); err != nil {
-		logf("rosetta support skipped: %v", err)
+		return fmt.Errorf("add rosetta support: %w", err)
 	}
+	return nil
 }
 
 // Start starts the container VM.

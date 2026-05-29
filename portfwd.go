@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,18 +26,43 @@ func StartPortForwarding(ctx context.Context, agent *AgentClient, ports []string
 
 	// 2. Start forwarders
 	for _, p := range ports {
-		// Format: host:container
-		parts := strings.Split(p, ":")
-		if len(parts) != 2 {
-			logf("Invalid port mapping: %s", p)
-			continue
+		mapping, err := parsePortMapping(p)
+		if err != nil {
+			return err
 		}
-		hostPort := parts[0]
-		containerPort := parts[1]
-
-		go forwardPort(ctx, hostPort, guestIP, containerPort)
+		go forwardPort(ctx, mapping.HostPort, guestIP, mapping.ContainerPort)
 	}
 
+	return nil
+}
+
+type portMapping struct {
+	HostPort      string
+	ContainerPort string
+}
+
+func parsePortMapping(s string) (portMapping, error) {
+	host, container, ok := strings.Cut(s, ":")
+	if !ok || host == "" || container == "" {
+		return portMapping{}, fmt.Errorf("invalid port mapping %q (expected host:container)", s)
+	}
+	if err := validateTCPPort(host); err != nil {
+		return portMapping{}, fmt.Errorf("invalid host port %q: %w", host, err)
+	}
+	if err := validateTCPPort(container); err != nil {
+		return portMapping{}, fmt.Errorf("invalid container port %q: %w", container, err)
+	}
+	return portMapping{HostPort: host, ContainerPort: container}, nil
+}
+
+func validateTCPPort(s string) error {
+	port, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+	if port <= 0 || port > 65535 {
+		return fmt.Errorf("out of range")
+	}
 	return nil
 }
 
@@ -55,8 +81,8 @@ func getGuestIP(ctx context.Context, agent *AgentClient) (string, error) {
 		for _, addr := range iface.Addresses {
 			// addr is CIDR (e.g. 192.168.64.2/24)
 			ipStr := addr // parse CIDR
-			if idx := strings.Index(addr, "/"); idx != -1 {
-				ipStr = addr[:idx]
+			if ip, _, err := net.ParseCIDR(addr); err == nil {
+				ipStr = ip.String()
 			}
 
 			ip := net.ParseIP(ipStr)

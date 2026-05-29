@@ -11,9 +11,11 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/tmc/vz-container/internal/cgroup"
+	"github.com/tmc/vz-container/internal/tarcopy"
 	pb "github.com/tmc/vz-container/proto"
 )
 
@@ -498,10 +500,18 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 		return fmt.Errorf("first chunk must be CopyInInit")
 	}
 
-	log.Printf("CopyIn: path=%s mode=%o create_parents=%v", init.Path, init.Mode, init.CreateParents)
+	target := copyContainerPath(init.Path)
+	log.Printf("CopyIn: path=%s target=%s mode=%o create_parents=%v archive=%v", init.Path, target, init.Mode, init.CreateParents, init.Archive)
+
+	if init.Archive {
+		if err := tarcopy.ExtractDir(target, &copyInReader{stream: stream}); err != nil {
+			return fmt.Errorf("extract archive: %w", err)
+		}
+		return stream.SendAndClose(&pb.CopyInResponse{})
+	}
 
 	if init.CreateParents {
-		if err := os.MkdirAll(filepath.Dir(init.Path), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return fmt.Errorf("mkdir parent: %w", err)
 		}
 	}
@@ -511,9 +521,9 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 		mode = 0644
 	}
 
-	f, err := os.OpenFile(init.Path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
-		return fmt.Errorf("create %s: %w", init.Path, err)
+		return fmt.Errorf("create %s: %w", target, err)
 	}
 	defer f.Close()
 
@@ -539,25 +549,45 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 
 // CopyOut streams a file from the guest to the host.
 func (s *SandboxServer) CopyOut(req *pb.CopyOutRequest, stream pb.SandboxContext_CopyOutServer) error {
-	log.Printf("CopyOut: path=%s", req.Path)
+	source := copyContainerPath(req.Path)
+	log.Printf("CopyOut: path=%s source=%s", req.Path, source)
 
-	fi, err := os.Stat(req.Path)
+	fi, err := os.Stat(source)
 	if err != nil {
-		return fmt.Errorf("stat %s: %w", req.Path, err)
+		return fmt.Errorf("stat %s: %w", source, err)
 	}
 
-	// Send init with total size.
+	if fi.IsDir() {
+		if err := stream.Send(&pb.CopyOutChunk{
+			Content: &pb.CopyOutChunk_Init{
+				Init: &pb.CopyOutInit{
+					Archive: true,
+					Name:    filepath.Base(req.Path),
+				},
+			},
+		}); err != nil {
+			return fmt.Errorf("send init: %w", err)
+		}
+		if err := tarcopy.WriteDir(&copyOutWriter{stream: stream}, source); err != nil {
+			return fmt.Errorf("write archive: %w", err)
+		}
+		return nil
+	}
+
 	if err := stream.Send(&pb.CopyOutChunk{
 		Content: &pb.CopyOutChunk_Init{
-			Init: &pb.CopyOutInit{TotalSize: uint64(fi.Size())},
+			Init: &pb.CopyOutInit{
+				TotalSize: uint64(fi.Size()),
+				Name:      filepath.Base(req.Path),
+			},
 		},
 	}); err != nil {
 		return fmt.Errorf("send init: %w", err)
 	}
 
-	f, err := os.Open(req.Path)
+	f, err := os.Open(source)
 	if err != nil {
-		return fmt.Errorf("open %s: %w", req.Path, err)
+		return fmt.Errorf("open %s: %w", source, err)
 	}
 	defer f.Close()
 
@@ -582,6 +612,65 @@ func (s *SandboxServer) CopyOut(req *pb.CopyOutRequest, stream pb.SandboxContext
 	return nil
 }
 
+func copyContainerPath(name string) string {
+	return copyPathInRoot(name, rootfsMounted())
+}
+
+func copyPathInRoot(name string, mounted bool) string {
+	if !mounted || !filepath.IsAbs(name) {
+		return name
+	}
+	clean := filepath.Clean(name)
+	if clean == string(filepath.Separator) {
+		return "/rootfs"
+	}
+	return filepath.Join("/rootfs", strings.TrimPrefix(clean, string(filepath.Separator)))
+}
+
+func rootfsMounted() bool {
+	if _, err := os.Stat("/rootfs/bin"); err != nil {
+		return false
+	}
+	return true
+}
+
+type copyInReader struct {
+	stream pb.SandboxContext_CopyInServer
+	buf    []byte
+}
+
+func (r *copyInReader) Read(p []byte) (int, error) {
+	for len(r.buf) == 0 {
+		chunk, err := r.stream.Recv()
+		if err == io.EOF {
+			return 0, io.EOF
+		}
+		if err != nil {
+			return 0, fmt.Errorf("recv data: %w", err)
+		}
+		r.buf = chunk.GetData()
+	}
+	n := copy(p, r.buf)
+	r.buf = r.buf[n:]
+	return n, nil
+}
+
+type copyOutWriter struct {
+	stream pb.SandboxContext_CopyOutServer
+}
+
+func (w *copyOutWriter) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if err := w.stream.Send(&pb.CopyOutChunk{
+		Content: &pb.CopyOutChunk_Data{Data: p},
+	}); err != nil {
+		return 0, fmt.Errorf("send data: %w", err)
+	}
+	return len(p), nil
+}
+
 // ContainerStatistics returns resource usage statistics for containers.
 func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.ContainerStatisticsRequest) (*pb.ContainerStatisticsResponse, error) {
 	log.Printf("ContainerStatistics: containers=%v categories=%v", req.ContainerIds, req.Categories)
@@ -604,20 +693,28 @@ func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.Contain
 
 	var results []*pb.ContainerStats
 	for _, id := range req.ContainerIds {
+		cs := &pb.ContainerStats{ContainerId: id}
+		if want(pb.StatCategory_STAT_CATEGORY_PROCESS) {
+			cs.Process = &pb.ProcessStats{
+				Current: s.supervisor.CountProcesses(id),
+			}
+		}
+
 		cgPath := "container/" + id
 		mgr, err := cgroup.Open(cgPath)
 		if err != nil {
-			log.Printf("ContainerStatistics: skip %s: %v", id, err)
+			log.Printf("ContainerStatistics: cgroup unavailable for %s: %v", id, err)
+			results = append(results, cs)
 			continue
 		}
 
-		cs := &pb.ContainerStats{ContainerId: id}
-
 		if want(pb.StatCategory_STAT_CATEGORY_PROCESS) {
 			ps, _ := mgr.ReadProcessStats()
-			cs.Process = &pb.ProcessStats{
-				Current: ps.Current,
-				Limit:   ps.Limit,
+			if ps.Current != 0 || ps.Limit != 0 {
+				cs.Process = &pb.ProcessStats{
+					Current: ps.Current,
+					Limit:   ps.Limit,
+				}
 			}
 		}
 

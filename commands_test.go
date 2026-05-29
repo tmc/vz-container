@@ -3,8 +3,12 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/tmc/apple/x/vzkit"
+	pb "github.com/tmc/vz-container/proto"
 )
 
 func TestParseImageRef(t *testing.T) {
@@ -220,5 +224,337 @@ func TestFindContainer(t *testing.T) {
 	}
 	if _, err := findContainer("aaaa"); err == nil {
 		t.Fatalf("findContainer(ambiguous prefix) expected error")
+	}
+}
+
+func TestSaveContainerStateAndStatus(t *testing.T) {
+	oldDataDir := dataDir
+	dataDir = t.TempDir()
+	t.Cleanup(func() { dataDir = oldDataDir })
+
+	cvm := &ContainerVM{
+		ID: "cccccccccccccccccccccccccccccccc",
+		Config: &ContainerConfig{
+			Image:   "alpine",
+			Command: []string{"/bin/sh"},
+		},
+		StateDir: filepath.Join(dataDir, "containers", "cccccccccccccccccccccccccccccccc"),
+	}
+	if err := saveContainerState(cvm); err != nil {
+		t.Fatalf("saveContainerState: %v", err)
+	}
+
+	state := readContainerState(cvm.StateDir)
+	if state.Status != "created" {
+		t.Fatalf("Status = %q, want created", state.Status)
+	}
+	if state.Name != cvm.ID {
+		t.Fatalf("Name = %q, want ID", state.Name)
+	}
+	if state.PID != os.Getpid() {
+		t.Fatalf("PID = %d, want %d", state.PID, os.Getpid())
+	}
+
+	if err := saveContainerRunning(cvm, "/tmp/agent.sock", "/tmp/control.sock"); err != nil {
+		t.Fatalf("saveContainerRunning: %v", err)
+	}
+	state = readContainerState(cvm.StateDir)
+	if state.Status != "running" {
+		t.Fatalf("Status = %q, want running", state.Status)
+	}
+	if state.AgentSocket != "/tmp/agent.sock" {
+		t.Fatalf("AgentSocket = %q, want /tmp/agent.sock", state.AgentSocket)
+	}
+	if state.ControlSocket != "/tmp/control.sock" {
+		t.Fatalf("ControlSocket = %q, want /tmp/control.sock", state.ControlSocket)
+	}
+	if state.StartedAt.IsZero() {
+		t.Fatalf("StartedAt is zero")
+	}
+
+	if err := saveContainerStatus(cvm, "stopped"); err != nil {
+		t.Fatalf("saveContainerStatus: %v", err)
+	}
+	state = readContainerState(cvm.StateDir)
+	if state.Status != "stopped" {
+		t.Fatalf("Status = %q, want stopped", state.Status)
+	}
+	if state.ControlSocket != "" {
+		t.Fatalf("ControlSocket = %q, want empty", state.ControlSocket)
+	}
+	if state.AgentSocket != "" {
+		t.Fatalf("AgentSocket = %q, want empty", state.AgentSocket)
+	}
+}
+
+func TestParseStatCategories(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    []pb.StatCategory
+		wantErr bool
+	}{
+		{
+			name:  "empty means all",
+			input: "",
+		},
+		{
+			name:  "all means all",
+			input: "all",
+		},
+		{
+			name:  "selected categories",
+			input: "process,memory,cpu",
+			want: []pb.StatCategory{
+				pb.StatCategory_STAT_CATEGORY_PROCESS,
+				pb.StatCategory_STAT_CATEGORY_MEMORY,
+				pb.StatCategory_STAT_CATEGORY_CPU,
+			},
+		},
+		{
+			name:  "aliases and dedupe",
+			input: "block-io,block_io,memory-events,memory_events",
+			want: []pb.StatCategory{
+				pb.StatCategory_STAT_CATEGORY_BLOCK_IO,
+				pb.StatCategory_STAT_CATEGORY_MEMORY_EVENTS,
+			},
+		},
+		{
+			name:    "unknown",
+			input:   "memory,gpu",
+			wantErr: true,
+		},
+		{
+			name:    "empty member",
+			input:   "memory,,cpu",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseStatCategories(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("parseStatCategories(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if tt.wantErr {
+				return
+			}
+			if len(got) != len(tt.want) {
+				t.Fatalf("parseStatCategories(%q) length = %d, want %d", tt.input, len(got), len(tt.want))
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Fatalf("parseStatCategories(%q)[%d] = %v, want %v", tt.input, i, got[i], tt.want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestParseCpSpec(t *testing.T) {
+	tests := []struct {
+		name    string
+		src     string
+		dst     string
+		want    cpSpec
+		wantErr bool
+	}{
+		{
+			name: "to container",
+			src:  "/tmp/file",
+			dst:  "alpha:/etc/file",
+			want: cpSpec{
+				Direction:     cpToContainer,
+				Container:     "alpha",
+				HostPath:      "/tmp/file",
+				ContainerPath: "/etc/file",
+			},
+		},
+		{
+			name: "from container",
+			src:  "alpha:/etc/file",
+			dst:  "/tmp/file",
+			want: cpSpec{
+				Direction:     cpFromContainer,
+				Container:     "alpha",
+				HostPath:      "/tmp/file",
+				ContainerPath: "/etc/file",
+			},
+		},
+		{
+			name:    "two containers",
+			src:     "alpha:/etc/file",
+			dst:     "beta:/tmp/file",
+			wantErr: true,
+		},
+		{
+			name:    "host only",
+			src:     "/tmp/a",
+			dst:     "/tmp/b",
+			wantErr: true,
+		},
+		{
+			name:    "empty container",
+			src:     ":/tmp/a",
+			dst:     "/tmp/b",
+			wantErr: true,
+		},
+		{
+			name:    "empty container path",
+			src:     "alpha:",
+			dst:     "/tmp/b",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseCpSpec(tt.src, tt.dst)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("parseCpSpec(%q, %q) error = %v, wantErr %v", tt.src, tt.dst, err, tt.wantErr)
+			}
+			if tt.wantErr {
+				return
+			}
+			if *got != tt.want {
+				t.Fatalf("parseCpSpec(%q, %q) = %+v, want %+v", tt.src, tt.dst, *got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseDNSNameservers(t *testing.T) {
+	if _, err := parseDNSNameservers([]string{"1.1.1.1", "2606:4700:4700::1111"}); err != nil {
+		t.Fatalf("parseDNSNameservers valid: %v", err)
+	}
+	if _, err := parseDNSNameservers([]string{"not-an-ip"}); err == nil {
+		t.Fatalf("parseDNSNameservers invalid succeeded")
+	}
+}
+
+func TestParseHostEntries(t *testing.T) {
+	got, err := parseHostEntries([]string{"db:10.0.0.2", "v6:fd00::1"})
+	if err != nil {
+		t.Fatalf("parseHostEntries valid: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2", len(got))
+	}
+	if got[0].IpAddress != "10.0.0.2" || got[0].Hostnames[0] != "db" {
+		t.Fatalf("first entry = %+v", got[0])
+	}
+	if got[1].IpAddress != "fd00::1" || got[1].Hostnames[0] != "v6" {
+		t.Fatalf("second entry = %+v", got[1])
+	}
+	if _, err := parseHostEntries([]string{"missing-ip:"}); err == nil {
+		t.Fatalf("parseHostEntries invalid succeeded")
+	}
+}
+
+func TestParseSysctls(t *testing.T) {
+	got, err := parseSysctls([]string{"net.ipv4.ip_forward=1", "kernel.domainname="})
+	if err != nil {
+		t.Fatalf("parseSysctls valid: %v", err)
+	}
+	if got["net.ipv4.ip_forward"] != "1" {
+		t.Fatalf("ip_forward = %q, want 1", got["net.ipv4.ip_forward"])
+	}
+	if _, ok := got["kernel.domainname"]; !ok {
+		t.Fatalf("kernel.domainname missing")
+	}
+	if _, err := parseSysctls([]string{"broken"}); err == nil {
+		t.Fatalf("parseSysctls invalid succeeded")
+	}
+}
+
+func TestValidateHostname(t *testing.T) {
+	for _, name := range []string{"container", "web-1", "web-1.example.test"} {
+		if err := validateHostname(name); err != nil {
+			t.Fatalf("validateHostname(%q): %v", name, err)
+		}
+	}
+	for _, name := range []string{"-bad", "bad-", "bad_name", "" + strings.Repeat("a", 64)} {
+		if err := validateHostname(name); err == nil {
+			t.Fatalf("validateHostname(%q) succeeded", name)
+		}
+	}
+}
+
+func TestParseRunNetwork(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    vzkit.NetworkMode
+		wantErr bool
+	}{
+		{name: "default", input: "", want: vzkit.NetworkModeNAT},
+		{name: "nat", input: "nat", want: vzkit.NetworkModeNAT},
+		{name: "none", input: "none", want: vzkit.NetworkModeNone},
+		{name: "host only", input: "host-only", want: vzkit.NetworkModeHostOnly},
+		{name: "bridged", input: "bridged:en0", want: vzkit.NetworkModeBridged},
+		{name: "invalid", input: "bogus", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseRunNetwork(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("parseRunNetwork(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if tt.wantErr {
+				return
+			}
+			if got.Mode != tt.want {
+				t.Fatalf("parseRunNetwork(%q).Mode = %q, want %q", tt.input, got.Mode, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseOCIPlatform(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    OCIPlatform
+		wantErr bool
+	}{
+		{name: "default", input: "", want: OCIPlatform{OS: "linux", Architecture: "arm64"}},
+		{name: "arm64", input: "linux/arm64", want: OCIPlatform{OS: "linux", Architecture: "arm64"}},
+		{name: "amd64", input: "linux/amd64", want: OCIPlatform{OS: "linux", Architecture: "amd64"}},
+		{name: "bad os", input: "darwin/arm64", wantErr: true},
+		{name: "bad arch", input: "linux/386", wantErr: true},
+		{name: "bad shape", input: "linux", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseOCIPlatform(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("parseOCIPlatform(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if tt.wantErr {
+				return
+			}
+			if got != tt.want {
+				t.Fatalf("parseOCIPlatform(%q) = %+v, want %+v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSelectPlatformManifest(t *testing.T) {
+	index := &OCIIndex{Manifests: []OCIIndexManifest{
+		{Digest: "sha256:arm", Platform: &OCIPlatform{OS: "linux", Architecture: "arm64"}},
+		{Digest: "sha256:amd", Platform: &OCIPlatform{OS: "linux", Architecture: "amd64"}},
+	}}
+
+	client := NewOCIClient(t.TempDir())
+	client.SetPlatform(OCIPlatform{OS: "linux", Architecture: "amd64"})
+	if got := client.selectPlatformManifest(index); got != "sha256:amd" {
+		t.Fatalf("selectPlatformManifest amd64 = %q", got)
+	}
+
+	client.SetPlatform(OCIPlatform{OS: "linux", Architecture: "arm64"})
+	if got := client.selectPlatformManifest(index); got != "sha256:arm" {
+		t.Fatalf("selectPlatformManifest arm64 = %q", got)
 	}
 }

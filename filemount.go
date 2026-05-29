@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,22 +10,19 @@ import (
 
 // FileMountContext manages single file mounts for a container.
 // VirtioFS only supports sharing directories, so individual file mounts
-// require a workaround: create a temporary directory containing a hardlink
-// to the file, share the directory via virtiofs, then bind-mount the file
-// inside the guest.
+// share the file's resolved parent directory via virtiofs, then bind-mount
+// the resolved filename inside the guest.
 type FileMountContext struct {
-	// tempDirs tracks temporary directories to clean up.
-	tempDirs []string
 	// fileMounts maps original mount index to file mount info.
 	fileMounts []fileMountInfo
+	// sharedParents maps resolved host parent directories to virtiofs tags.
+	sharedParents map[string]string
 }
 
 type fileMountInfo struct {
 	// OriginalIndex is the index in the original mount list.
 	OriginalIndex int
-	// HostDir is the temporary directory containing the hardlink.
-	HostDir string
-	// FileName is the name of the file (hardlink) in HostDir.
+	// FileName is the resolved file name inside the shared parent directory.
 	FileName string
 	// GuestTarget is the final destination in the guest.
 	GuestTarget string
@@ -43,53 +42,50 @@ func NewFileMountContext() *FileMountContext {
 // Returns the modified mount list suitable for VM configuration.
 func (c *FileMountContext) Prepare(mounts []Mount) ([]Mount, error) {
 	result := make([]Mount, 0, len(mounts))
+	if c.sharedParents == nil {
+		c.sharedParents = make(map[string]string)
+	}
 
 	for i, m := range mounts {
-		info, err := os.Stat(m.Source)
+		resolved, err := filepath.EvalSymlinks(m.Source)
 		if err != nil {
-			return nil, fmt.Errorf("stat %s: %w", m.Source, err)
+			return nil, fmt.Errorf("resolve %s: %w", m.Source, err)
+		}
+		info, err := os.Stat(resolved)
+		if err != nil {
+			return nil, fmt.Errorf("stat %s: %w", resolved, err)
 		}
 
 		if info.IsDir() {
-			// Directory mount — pass through unchanged
-			result = append(result, m)
+			result = append(result, Mount{
+				Source:   resolved,
+				Target:   m.Target,
+				ReadOnly: m.ReadOnly,
+				Tag:      m.Tag,
+			})
 			continue
 		}
 
-		// File mount — create temp dir with hardlink
-		tempDir, err := os.MkdirTemp("", "vz-filemount-*")
-		if err != nil {
-			return nil, fmt.Errorf("create temp dir: %w", err)
-		}
-		c.tempDirs = append(c.tempDirs, tempDir)
-
-		fileName := filepath.Base(m.Source)
-		linkPath := filepath.Join(tempDir, fileName)
-
-		// Try hardlink first (same filesystem), fall back to copy
-		if err := os.Link(m.Source, linkPath); err != nil {
-			// Fall back to copy for cross-filesystem mounts
-			if err := copyFile(m.Source, linkPath); err != nil {
-				return nil, fmt.Errorf("link/copy %s: %w", m.Source, err)
-			}
+		parent := filepath.Dir(resolved)
+		fileName := filepath.Base(resolved)
+		tag := c.sharedParents[parent]
+		if tag == "" {
+			tag = stableFileMountTag(parent)
+			c.sharedParents[parent] = tag
+			result = append(result, Mount{
+				Source:   parent,
+				Target:   fmt.Sprintf("/run/file-mounts/%s", tag),
+				ReadOnly: m.ReadOnly,
+				Tag:      tag,
+			})
 		}
 
-		tag := fmt.Sprintf("filemount%d", i)
 		c.fileMounts = append(c.fileMounts, fileMountInfo{
 			OriginalIndex: i,
-			HostDir:       tempDir,
 			FileName:      fileName,
 			GuestTarget:   m.Target,
 			ReadOnly:      m.ReadOnly,
 			Tag:           tag,
-		})
-
-		// Replace the file mount with a directory mount of the temp dir
-		result = append(result, Mount{
-			Source:   tempDir,
-			Target:   fmt.Sprintf("/run/file-mounts/%s", tag),
-			ReadOnly: m.ReadOnly,
-			Tag:      tag,
 		})
 	}
 
@@ -117,11 +113,8 @@ func (c *FileMountContext) HasFileMounts() bool {
 
 // CleanUp removes temporary directories created for file mounts.
 func (c *FileMountContext) CleanUp() {
-	for _, dir := range c.tempDirs {
-		os.RemoveAll(dir)
-	}
-	c.tempDirs = nil
 	c.fileMounts = nil
+	c.sharedParents = nil
 }
 
 // GuestBindMount describes a bind mount to execute inside the guest.
@@ -131,15 +124,7 @@ type GuestBindMount struct {
 	ReadOnly bool
 }
 
-// copyFile copies a file from src to dst.
-func copyFile(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, data, info.Mode())
+func stableFileMountTag(parent string) string {
+	sum := sha256.Sum256([]byte(parent))
+	return "filemount" + hex.EncodeToString(sum[:])[:12]
 }

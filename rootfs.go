@@ -1,8 +1,7 @@
-// rootfs.go - EXT4 rootfs creation from OCI layers.
+// rootfs.go - rootfs creation from OCI layers.
 //
-// Creates bootable EXT4 disk images from OCI container layers.
+// Creates unpacked rootfs directories from OCI container layers.
 // Handles layer unpacking with whiteout file processing.
-// Uses pure Go EXT4 formatter - no external dependencies.
 package main
 
 import (
@@ -16,7 +15,7 @@ import (
 	"strings"
 )
 
-// RootfsBuilder creates EXT4 disk images from OCI layers.
+// RootfsBuilder creates rootfs directories from OCI layers.
 type RootfsBuilder struct {
 	workDir string // temporary work directory
 	rootfs  string // unpacked rootfs path

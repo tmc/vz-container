@@ -87,6 +87,10 @@ func main() {
 		err = cmdRemove(ctx, args[1:])
 	case "exec":
 		err = cmdExec(ctx, args[1:])
+	case "stats":
+		err = cmdStats(ctx, args[1:])
+	case "cp":
+		err = cmdCopy(ctx, args[1:])
 	case "version":
 		fmt.Println(versionInfo())
 	case "help":
@@ -116,6 +120,9 @@ Commands:
   ps                 List running containers
   stop CONTAINER     Stop a running container
   rm CONTAINER       Remove a container
+  exec CONTAINER CMD Run a command in a running container
+  stats CONTAINER    Show container resource statistics
+  cp SRC DEST        Copy files between host and container
   version            Show version
   help               Show this help
 
