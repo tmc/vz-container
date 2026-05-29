@@ -136,6 +136,10 @@ func mountEssentialFS() error {
 		{"sysfs", "/sys", "sysfs", 0, ""},
 		{"tmpfs", "/run", "tmpfs", 0, "mode=0755"},
 		{"devpts", "/dev/pts", "devpts", 0, "gid=5,mode=620,ptmxmode=666"},
+		// cgroup2 backs per-container resource accounting and limits. Mounting it
+		// here lets the supervisor create per-container cgroups so ContainerStatistics
+		// reports real cpu/memory/io usage rather than only a process count.
+		{"cgroup2", "/sys/fs/cgroup", "cgroup2", 0, "nsdelegate"},
 	}
 
 	for _, m := range mounts {

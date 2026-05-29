@@ -17,6 +17,8 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/mdlayher/vsock"
+
+	"github.com/tmc/vz-container/internal/cgroup"
 )
 
 const (
@@ -59,6 +61,8 @@ type ManagedProcess struct {
 // ProcessSupervisor manages container processes and reaps zombies.
 type ProcessSupervisor struct {
 	processes map[string]*ManagedProcess // key: containerID/processID
+	cgroups   map[string]*cgroup.Manager // key: containerID
+	ownedPIDs map[int]struct{}           // pids reaped by their own exec.Cmd
 	mu        sync.Mutex
 }
 
@@ -66,6 +70,77 @@ type ProcessSupervisor struct {
 func NewProcessSupervisor() *ProcessSupervisor {
 	return &ProcessSupervisor{
 		processes: make(map[string]*ManagedProcess),
+		cgroups:   make(map[string]*cgroup.Manager),
+		ownedPIDs: make(map[int]struct{}),
+	}
+}
+
+// cgroupPath returns the cgroup path for a container, relative to the cgroup2
+// mount root. It matches the path ContainerStatistics reads from.
+func cgroupPath(containerID string) string {
+	return "container/" + containerID
+}
+
+// ensureCgroup returns the per-container cgroup, creating it on first use. The
+// cgroup is created lazily when a container's first process starts so that
+// resource statistics (cpu, memory, io, pids) are reported by the kernel.
+// A failure to set up the cgroup is not fatal: the process still runs, stats
+// simply fall back to the supervisor's process count.
+func (s *ProcessSupervisor) ensureCgroup(containerID string) *cgroup.Manager {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if mgr, ok := s.cgroups[containerID]; ok {
+		return mgr
+	}
+	mgr, err := cgroup.New(cgroupPath(containerID))
+	if err != nil {
+		log.Printf("cgroup: create %s: %v (stats will fall back)", containerID, err)
+		return nil
+	}
+	// Enable controllers on the parent hierarchy so the leaf can account them.
+	if err := mgr.EnableControllers("cpu", "memory", "pids", "io"); err != nil {
+		log.Printf("cgroup: enable controllers for %s: %v", containerID, err)
+	}
+	s.cgroups[containerID] = mgr
+	return mgr
+}
+
+// placeInCgroup adds a started process to its container cgroup. Errors are
+// logged but not returned: cgroup placement is best-effort accounting, not a
+// gate on running the process.
+func (s *ProcessSupervisor) placeInCgroup(containerID string, pid int) {
+	mgr := s.ensureCgroup(containerID)
+	if mgr == nil {
+		return
+	}
+	if err := mgr.AddProcess(pid); err != nil {
+		log.Printf("cgroup: add pid %d to %s: %v", pid, containerID, err)
+	}
+}
+
+// removeCgroup deletes a container's cgroup once it has no more tracked
+// processes. Called from DeleteProcess.
+func (s *ProcessSupervisor) removeCgroup(containerID string) {
+	s.mu.Lock()
+	mgr, ok := s.cgroups[containerID]
+	if !ok {
+		s.mu.Unlock()
+		return
+	}
+	// Only remove once no tracked processes remain for the container.
+	prefix := containerID + "/"
+	for key := range s.processes {
+		if strings.HasPrefix(key, prefix) {
+			s.mu.Unlock()
+			return
+		}
+	}
+	delete(s.cgroups, containerID)
+	s.mu.Unlock()
+
+	if err := mgr.Delete(); err != nil {
+		log.Printf("cgroup: delete %s: %v", containerID, err)
 	}
 }
 
@@ -99,13 +174,38 @@ func (s *ProcessSupervisor) GetProcess(containerID, processID string) (*ManagedP
 	return proc, nil
 }
 
-// DeleteProcess removes a process from tracking.
+// DeleteProcess removes a process from tracking after ensuring it is no longer
+// running and its stdio connections are closed. If the process is still alive
+// it is sent SIGKILL. Once a container has no remaining tracked processes its
+// cgroup is removed.
 func (s *ProcessSupervisor) DeleteProcess(containerID, processID string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	key := processKey(containerID, processID)
+
+	s.mu.Lock()
+	proc, ok := s.processes[key]
+	if !ok {
+		s.mu.Unlock()
+		return
+	}
 	delete(s.processes, key)
+	s.mu.Unlock()
+
+	// Kill the process if it is still running, then release its stdio.
+	proc.mu.Lock()
+	running := proc.cmd != nil && proc.cmd.Process != nil && !proc.exited
+	pid := 0
+	if proc.cmd != nil && proc.cmd.Process != nil {
+		pid = proc.cmd.Process.Pid
+	}
+	proc.mu.Unlock()
+
+	if running && pid > 0 {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+	}
+	proc.closeStdioConns()
+
+	// Tear down the container cgroup once nothing references it anymore.
+	s.removeCgroup(containerID)
 }
 
 // CountProcesses returns the number of tracked processes for a container.
@@ -201,8 +301,11 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 	proc.cmd = exec.Command(cmdPath, cmdArgs...)
 	proc.cmd.Env = proc.Spec.Env
 
-	// Initialize SysProcAttr
-	proc.cmd.SysProcAttr = &syscall.SysProcAttr{}
+	// Initialize SysProcAttr. Start the process in its own process group so a
+	// signal can be delivered to the whole group (the process and any children
+	// it forks), not just the leader. The TTY branch below additionally sets
+	// Setsid for controlling-terminal semantics.
+	proc.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	// Set chroot if using rootfs
 	if useRootfs {
@@ -239,7 +342,11 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 		proc.cmd.Stdin = tty
 		proc.cmd.Stdout = tty
 		proc.cmd.Stderr = tty
-		// SysProcAttr was already initialized above
+		// SysProcAttr was already initialized above. Setsid creates a new
+		// session and process group (pgid == pid), which is incompatible with
+		// Setpgid and already gives the whole-group signalling KillProcess
+		// relies on, so clear Setpgid here.
+		proc.cmd.SysProcAttr.Setpgid = false
 		proc.cmd.SysProcAttr.Setctty = true
 		proc.cmd.SysProcAttr.Setsid = true
 
@@ -449,52 +556,89 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 			return 0, fmt.Errorf("start: %w", err)
 		}
 
-		// Relay stdio in background
-		if proc.stdinConn != nil {
+		// Relay stdio in background. Capture each connection into a local so the
+		// relay does not race with closeStdioConns (which nils the fields once
+		// the process exits).
+		if c := proc.stdinConn; c != nil {
 			go func() {
-				io.Copy(stdin, proc.stdinConn)
+				io.Copy(stdin, c)
 				stdin.Close()
-				proc.stdinConn.Close()
+				c.Close()
 			}()
 		}
-		if proc.stdoutConn != nil {
+		if c := proc.stdoutConn; c != nil {
 			go func() {
-				io.Copy(proc.stdoutConn, stdout)
-				proc.stdoutConn.Close()
+				io.Copy(c, stdout)
+				c.Close()
 			}()
 		}
-		if proc.stderrConn != nil {
+		if c := proc.stderrConn; c != nil {
 			go func() {
-				io.Copy(proc.stderrConn, stderr)
-				proc.stderrConn.Close()
+				io.Copy(c, stderr)
+				c.Close()
 			}()
 		}
 	}
 
-	// Wait for exit in background
+	// Account the process in its container cgroup so stats report real usage,
+	// and mark its pid as exec.Cmd-owned so the orphan reaper leaves it alone.
+	pid := proc.cmd.Process.Pid
+	s.placeInCgroup(proc.ContainerID, pid)
+	s.trackPID(pid)
+
+	// Wait for exit in background, then close stdio connections so the host
+	// relay observes EOF instead of a half-open connection.
 	go func() {
 		err := proc.cmd.Wait()
-		proc.mu.Lock()
-		proc.exited = true
-		if err != nil {
-			if exitErr, ok := err.(*exec.ExitError); ok {
-				proc.exitCode = exitErr.ExitCode()
-			} else {
-				proc.exitCode = -1
-			}
-		} else {
-			proc.exitCode = 0
-		}
-		proc.mu.Unlock()
-
-		select {
-		case proc.exitCh <- proc.exitCode:
-		default:
-		}
+		s.untrackPID(pid)
+		proc.recordExit(err)
+		proc.closeStdioConns()
 		log.Printf("Process %s/%s exited with code %d", proc.ContainerID, proc.ID, proc.exitCode)
 	}()
 
-	return proc.cmd.Process.Pid, nil
+	return pid, nil
+}
+
+// recordExit stores the process exit code from cmd.Wait's error and signals
+// waiters. Safe to call once per process.
+func (p *ManagedProcess) recordExit(waitErr error) {
+	p.mu.Lock()
+	p.exited = true
+	if waitErr != nil {
+		if exitErr, ok := waitErr.(*exec.ExitError); ok {
+			p.exitCode = exitErr.ExitCode()
+		} else {
+			p.exitCode = -1
+		}
+	} else {
+		p.exitCode = 0
+	}
+	p.mu.Unlock()
+
+	select {
+	case p.exitCh <- p.exitCode:
+	default:
+	}
+}
+
+// closeStdioConns closes any vsock stdio connections established for the
+// process. Closing is idempotent at the net.Conn level.
+func (p *ManagedProcess) closeStdioConns() {
+	p.mu.Lock()
+	conns := []net.Conn{p.stdinConn, p.stdoutConn, p.stderrConn}
+	p.stdinConn, p.stdoutConn, p.stderrConn = nil, nil, nil
+	pty := p.pty
+	p.pty = nil
+	p.mu.Unlock()
+
+	for _, c := range conns {
+		if c != nil {
+			c.Close()
+		}
+	}
+	if pty != nil {
+		pty.Close()
+	}
 }
 
 // startViaVMExec launches a process via the vmexec OCI runtime binary.
@@ -658,45 +802,23 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 	// Signal vmexec to start (close sync pipe)
 	syncW.Close()
 
-	// Wait for exit in background
+	// Account the process in its container cgroup. vmexec re-execs the workload,
+	// but the cgroup is inherited across exec, so the leader pid is sufficient.
+	pid := proc.cmd.Process.Pid
+	s.placeInCgroup(proc.ContainerID, pid)
+	s.trackPID(pid)
+
+	// Wait for exit in background.
 	go func() {
 		err := proc.cmd.Wait()
-		proc.mu.Lock()
-		proc.exited = true
-		if err != nil {
-			if exitErr, ok := err.(*exec.ExitError); ok {
-				proc.exitCode = exitErr.ExitCode()
-			} else {
-				proc.exitCode = -1
-			}
-		} else {
-			proc.exitCode = 0
-		}
-		proc.mu.Unlock()
-
-		select {
-		case proc.exitCh <- proc.exitCode:
-		default:
-		}
-
-		// Clean up stdio connections
-		if proc.stdinConn != nil {
-			proc.stdinConn.Close()
-		}
-		if proc.stdoutConn != nil {
-			proc.stdoutConn.Close()
-		}
-		if proc.stderrConn != nil {
-			proc.stderrConn.Close()
-		}
-
-		// Clean up bundle directory
+		s.untrackPID(pid)
+		proc.recordExit(err)
+		proc.closeStdioConns()
 		os.RemoveAll(bundlePath)
-
 		log.Printf("vmexec %s/%s exited with code %d", proc.ContainerID, proc.ID, proc.exitCode)
 	}()
 
-	return proc.cmd.Process.Pid, nil
+	return pid, nil
 }
 
 // WaitProcess waits for a process to exit.
@@ -727,7 +849,10 @@ func (s *ProcessSupervisor) WaitProcess(containerID, processID string, timeoutSe
 	return code, nil
 }
 
-// KillProcess sends a signal to a process.
+// KillProcess sends a signal to a process. Because processes are started in
+// their own process group (Setpgid), the signal is delivered to the whole group
+// so children forked by the process are signalled too. If group delivery fails
+// (e.g. the process already exited), it falls back to signalling the leader.
 func (s *ProcessSupervisor) KillProcess(containerID, processID string, sig syscall.Signal) (int, error) {
 	proc, err := s.GetProcess(containerID, processID)
 	if err != nil {
@@ -741,8 +866,12 @@ func (s *ProcessSupervisor) KillProcess(containerID, processID string, sig sysca
 		return 0, fmt.Errorf("process not started")
 	}
 
-	if err := proc.cmd.Process.Signal(sig); err != nil {
-		return -1, err
+	pid := proc.cmd.Process.Pid
+	if err := syscall.Kill(-pid, sig); err != nil {
+		// Fall back to the leader if the group is gone (e.g. ESRCH).
+		if err := proc.cmd.Process.Signal(sig); err != nil {
+			return -1, err
+		}
 	}
 	return 0, nil
 }
@@ -767,7 +896,11 @@ func (s *ProcessSupervisor) ResizeProcess(containerID, processID string, rows, c
 	})
 }
 
-// CloseProcessStdin closes stdin for a process.
+// CloseProcessStdin closes stdin for a process. For pipe-based (non-TTY)
+// processes this closes the stdin pipe; for TTY processes there is no separate
+// stdin handle, so the host's stdin relay goroutine closing the vsock
+// connection is what signals EOF. Closing the stdin vsock connection here makes
+// that explicit and works for both modes.
 func (s *ProcessSupervisor) CloseProcessStdin(containerID, processID string) error {
 	proc, err := s.GetProcess(containerID, processID)
 	if err != nil {
@@ -778,28 +911,68 @@ func (s *ProcessSupervisor) CloseProcessStdin(containerID, processID string) err
 	defer proc.mu.Unlock()
 
 	if proc.stdin != nil {
-		return proc.stdin.Close()
+		if err := proc.stdin.Close(); err != nil {
+			return err
+		}
+		proc.stdin = nil
+	}
+	if proc.stdinConn != nil {
+		proc.stdinConn.Close()
+		proc.stdinConn = nil
 	}
 	return nil
 }
 
-// ReapChildren handles SIGCHLD and reaps zombie processes.
+// trackPID records a pid as owned by an exec.Cmd so the orphan reaper leaves it
+// for cmd.Wait. untrackPID is the inverse, called once the process has been
+// waited on.
+func (s *ProcessSupervisor) trackPID(pid int) {
+	s.mu.Lock()
+	s.ownedPIDs[pid] = struct{}{}
+	s.mu.Unlock()
+}
+
+func (s *ProcessSupervisor) untrackPID(pid int) {
+	s.mu.Lock()
+	delete(s.ownedPIDs, pid)
+	s.mu.Unlock()
+}
+
+func (s *ProcessSupervisor) ownsPID(pid int) bool {
+	s.mu.Lock()
+	_, ok := s.ownedPIDs[pid]
+	s.mu.Unlock()
+	return ok
+}
+
+// ReapChildren reaps orphaned zombie processes re-parented to vminitd (PID 1).
+//
+// It must NOT reap processes owned by an exec.Cmd: Go's os/exec relies on its
+// own wait4 in cmd.Wait, and a competing wait4(-1) that wins the race makes
+// cmd.Wait fail with "no child processes" and yields a bogus exit code. To
+// avoid that, each ready child is first inspected with WNOWAIT (which leaves it
+// reapable); only children NOT tracked as exec.Cmd-owned are actually reaped.
 func (s *ProcessSupervisor) ReapChildren() {
-	sigCh := make(chan os.Signal, 32)
-	// Note: signal.Notify for SIGCHLD doesn't work well in Go
-	// Instead, we poll for zombies periodically
-	go func() {
-		for {
-			var status syscall.WaitStatus
-			pid, err := syscall.Wait4(-1, &status, syscall.WNOHANG, nil)
-			if err != nil || pid <= 0 {
-				time.Sleep(100 * time.Millisecond)
-				continue
-			}
-			log.Printf("Reaped zombie process: pid=%d status=%d", pid, status.ExitStatus())
+	for {
+		var status syscall.WaitStatus
+		// Peek at the next exited child without consuming it.
+		pid, err := syscall.Wait4(-1, &status, syscall.WNOHANG|syscall.WNOWAIT, nil)
+		if err != nil || pid <= 0 {
+			time.Sleep(100 * time.Millisecond)
+			continue
 		}
-	}()
-	<-sigCh // Block forever (never receives)
+		if s.ownsPID(pid) {
+			// Owned by an exec.Cmd; let cmd.Wait reap it. Yield briefly so we
+			// don't spin while cmd.Wait runs.
+			time.Sleep(10 * time.Millisecond)
+			continue
+		}
+		// Orphan: actually reap it now.
+		var reaped syscall.WaitStatus
+		if _, err := syscall.Wait4(pid, &reaped, syscall.WNOHANG, nil); err == nil {
+			log.Printf("Reaped orphan process: pid=%d status=%d", pid, reaped.ExitStatus())
+		}
+	}
 }
 
 // getEnv retrieves the value of an environment variable from a slice.

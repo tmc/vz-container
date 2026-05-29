@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -50,15 +52,81 @@ func (m *Manager) AddProcess(pid int) error {
 	return m.write("cgroup.procs", strconv.Itoa(pid))
 }
 
-// EnableControllers enables the specified controllers on this cgroup's parent
-// subtree_control so they're available to children.
+// EnableControllers enables controllers for this cgroup's children by writing to
+// cgroup.subtree_control on the root and every ancestor up to (but not including)
+// this cgroup. In cgroup v2 a controller must be enabled on a parent's
+// subtree_control before a child may use it, and a cgroup with the controller
+// enabled in its own subtree_control cannot hold processes in cgroup.procs.
+// Enabling stops at the leaf so this cgroup can still accept processes.
+//
+// Only controllers that the kernel actually exposes (listed in the root
+// cgroup.controllers) are enabled; unavailable controllers are skipped to avoid
+// ENOENT/EINVAL. If controllers is empty, all available controllers are enabled.
 func (m *Manager) EnableControllers(controllers ...string) error {
-	for _, c := range controllers {
-		if err := m.write("cgroup.subtree_control", "+"+c); err != nil {
-			return fmt.Errorf("enable controller %s: %w", c, err)
+	available, err := readControllers(filepath.Join(cgroupRoot, "cgroup.controllers"))
+	if err != nil {
+		return fmt.Errorf("read available controllers: %w", err)
+	}
+	want := controllers
+	if len(want) == 0 {
+		want = available
+	}
+	var enable []string
+	for _, c := range want {
+		if slices.Contains(available, c) {
+			enable = append(enable, "+"+c)
+		}
+	}
+	if len(enable) == 0 {
+		return nil
+	}
+	value := strings.Join(enable, " ")
+
+	dirs, err := subtreeControlDirs(cgroupRoot, m.path)
+	if err != nil {
+		return err
+	}
+	for _, dir := range dirs {
+		if err := writeFile(filepath.Join(dir, "cgroup.subtree_control"), value); err != nil {
+			return fmt.Errorf("enable controllers at %s: %w", dir, err)
 		}
 	}
 	return nil
+}
+
+// subtreeControlDirs returns the cgroup directories whose cgroup.subtree_control
+// must be written to so that the leaf cgroup at path can use controllers: the
+// root and every ancestor up to, but not including, the leaf. In cgroup v2 a
+// cgroup that enables a controller in its own subtree_control cannot also hold
+// processes, so the leaf is intentionally excluded.
+func subtreeControlDirs(root, path string) ([]string, error) {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return nil, fmt.Errorf("relative cgroup path: %w", err)
+	}
+	dirs := []string{root}
+	cur := root
+	for _, p := range strings.Split(filepath.Dir(rel), string(filepath.Separator)) {
+		if p == "" || p == "." {
+			continue
+		}
+		cur = filepath.Join(cur, p)
+		dirs = append(dirs, cur)
+	}
+	return dirs, nil
+}
+
+// readControllers reads a space-separated controller list from a cgroup file.
+func readControllers(path string) ([]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Fields(string(data)), nil
+}
+
+func writeFile(path, value string) error {
+	return os.WriteFile(path, []byte(value), 0644)
 }
 
 // SetMemoryMax sets the memory.max limit in bytes. Zero means unlimited.
@@ -106,8 +174,9 @@ func (m *Manager) Kill() error {
 	return m.write("cgroup.kill", "1")
 }
 
-// Delete removes the cgroup. It must be empty (no processes).
-// Child cgroups are removed recursively first.
+// Delete removes the cgroup and any child cgroups. Children are removed first.
+// A cgroup whose processes have only just exited can briefly report EBUSY or
+// EAGAIN on rmdir, so each removal is retried a few times.
 func (m *Manager) Delete() error {
 	return deleteRecursive(m.path)
 }
@@ -116,10 +185,13 @@ func (m *Manager) Delete() error {
 func deleteRecursive(path string) error {
 	entries, err := os.ReadDir(path)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
 		return err
 	}
 
-	// Remove children first
+	// Remove children first.
 	for _, entry := range entries {
 		if entry.IsDir() {
 			child := filepath.Join(path, entry.Name())
@@ -129,8 +201,27 @@ func deleteRecursive(path string) error {
 		}
 	}
 
-	// Use rmdir directly (more reliable on cgroupfs than os.Remove)
-	return unix.Rmdir(path)
+	// Use rmdir directly (more reliable on cgroupfs than os.Remove), retrying
+	// while the cgroup is still being torn down by the kernel.
+	return rmdirRetry(path)
+}
+
+// rmdirRetry removes a directory, retrying on EBUSY/EAGAIN which the kernel may
+// return briefly after a cgroup's last process exits.
+func rmdirRetry(path string) error {
+	const maxRetries = 5
+	var err error
+	for i := 0; i < maxRetries; i++ {
+		err = unix.Rmdir(path)
+		if err == nil || err == unix.ENOENT {
+			return nil
+		}
+		if err != unix.EBUSY && err != unix.EAGAIN {
+			return err
+		}
+		time.Sleep(time.Duration(i+1) * 10 * time.Millisecond)
+	}
+	return fmt.Errorf("rmdir %s after %d retries: %w", path, maxRetries, err)
 }
 
 func (m *Manager) write(file, value string) error {
