@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -238,12 +240,85 @@ func (b *RootfsBuilder) RootfsPath() string {
 	return b.rootfs
 }
 
-// CreateEXT4ImagePureGo creates an EXT4 disk image using pure Go (no mke2fs).
-// TODO: Implement pure Go EXT4 formatter (23B6 working on this)
-// func (b *RootfsBuilder) CreateEXT4ImagePureGo(outputPath string, sizeMB int64) error {
-// 	formatter, err := NewEXT4Formatter(outputPath, sizeMB)
-// 	...
-// }
+// BuildRootfsExt4 produces an ext4 disk image at imagePath populated from an
+// already-unpacked rootfs directory. It is the opt-in alternative to the
+// default virtiofs-shared directory rootfs, giving the guest a block device
+// (mounted at /dev/vda) with conventional writable-layer semantics.
+//
+// The image is built with mkfs.ext4 -d, which copies a directory tree into a
+// fresh filesystem without mounting it and without root, so it works in an
+// unprivileged build step. Because macOS ships no mkfs.ext4, this path requires
+// a Linux mke2fs/mkfs.ext4 on PATH (or alongside the binary); when none is
+// found it fails with an actionable error rather than silently degrading.
+func BuildRootfsExt4(ctx context.Context, rootfsDir, imagePath string) error {
+	tool, err := findMkfsExt4()
+	if err != nil {
+		return err
+	}
+
+	size, err := dirSize(rootfsDir)
+	if err != nil {
+		return fmt.Errorf("size rootfs: %w", err)
+	}
+	// Add 40% headroom plus a 64 MiB floor for filesystem metadata and writes.
+	const floorBytes = 64 << 20
+	imageBytes := size + size*2/5
+	if imageBytes < floorBytes {
+		imageBytes = floorBytes
+	}
+	blocks := (imageBytes + 4095) / 4096 // 4 KiB blocks
+
+	// mkfs.ext4 -F -q -d <dir> -b 4096 <image> <blocks>
+	cmd := exec.CommandContext(ctx, tool, "-F", "-q",
+		"-d", rootfsDir,
+		"-b", "4096",
+		imagePath, strconv.FormatInt(blocks, 10))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s: %v: %s", filepath.Base(tool), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// findMkfsExt4 locates a usable mkfs.ext4 (or mke2fs), checking the directory of
+// the running binary first (for a bundled static tool) then PATH.
+func findMkfsExt4() (string, error) {
+	candidates := []string{"mkfs.ext4", "mke2fs"}
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		for _, name := range candidates {
+			p := filepath.Join(dir, name)
+			if info, err := os.Stat(p); err == nil && !info.IsDir() {
+				return p, nil
+			}
+		}
+	}
+	for _, name := range candidates {
+		if p, err := exec.LookPath(name); err == nil {
+			return p, nil
+		}
+	}
+	return "", fmt.Errorf("ext4 rootfs requested but no mkfs.ext4 or mke2fs found on PATH; install e2fsprogs (Linux) or place a static mkfs.ext4 next to the binary, see scripts/get_mkfs.sh")
+}
+
+// dirSize returns the total size in bytes of the regular files under dir.
+func dirSize(dir string) (int64, error) {
+	var total int64
+	err := filepath.WalkDir(dir, func(_ string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.Type().IsRegular() {
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			total += info.Size()
+		}
+		return nil
+	})
+	return total, err
+}
 
 // BuildRootfs unpacks layers to the output path (directory).
 func BuildRootfs(ctx context.Context, layers []string, outputPath string) error {

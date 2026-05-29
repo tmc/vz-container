@@ -73,6 +73,21 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 		return fmt.Errorf("rootfs not found: %s", rootfsPath)
 	}
 
+	// Optionally materialize an ext4 block-device image from the directory
+	// rootfs. The directory (virtiofs) path remains the default; ext4 is opt-in
+	// via -rootfs ext4 and gives the guest /dev/vda with block semantics. The
+	// image is cached next to the rootfs directory and reused across runs.
+	if cfg.RootFSMode == "ext4" {
+		ext4Path := filepath.Join(imageDir, "rootfs.ext4")
+		if _, err := os.Stat(ext4Path); os.IsNotExist(err) {
+			fmt.Println("Building ext4 rootfs image...")
+			if err := BuildRootfsExt4(ctx, rootfsPath, ext4Path); err != nil {
+				return fmt.Errorf("build ext4 rootfs: %w", err)
+			}
+		}
+		rootfsPath = ext4Path
+	}
+
 	// Find kernel (using bundled microvm kernel)
 	kernelPath := findKernel()
 	if kernelPath == "" {

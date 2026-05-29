@@ -1,6 +1,10 @@
 package main
 
-import "github.com/tmc/apple/x/vzkit"
+import (
+	"fmt"
+
+	"github.com/tmc/apple/x/vzkit"
+)
 
 // ContainerConfig is the validated runtime configuration for a container.
 type ContainerConfig struct {
@@ -22,6 +26,7 @@ type ContainerConfig struct {
 	Detach      bool
 	TTY         bool
 	Interactive bool
+	RootFSMode  string // "dir" (default, virtiofs) or "ext4" (block device)
 }
 
 func newContainerConfig(cfg *RunConfig) (*ContainerConfig, error) {
@@ -46,6 +51,15 @@ func newContainerConfig(cfg *RunConfig) (*ContainerConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	rootfsMode := cfg.RootFS
+	if rootfsMode == "" {
+		rootfsMode = "dir"
+	}
+	switch rootfsMode {
+	case "dir", "ext4":
+	default:
+		return nil, fmt.Errorf("invalid rootfs mode %q (expected dir or ext4)", rootfsMode)
+	}
 
 	return &ContainerConfig{
 		Image:       cfg.Image,
@@ -66,5 +80,6 @@ func newContainerConfig(cfg *RunConfig) (*ContainerConfig, error) {
 		Detach:      cfg.Detach,
 		TTY:         cfg.TTY,
 		Interactive: cfg.Interactive,
+		RootFSMode:  rootfsMode,
 	}, nil
 }

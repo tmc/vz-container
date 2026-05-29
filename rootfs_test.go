@@ -4,7 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,6 +17,51 @@ func TestSecureTarPathRejectsTraversal(t *testing.T) {
 	}
 	if _, err := secureTarPath(root, "safe/file"); err != nil {
 		t.Fatalf("secureTarPath rejected safe path: %v", err)
+	}
+}
+
+func TestDirSize(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "a/b"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(rel string, n int) {
+		if err := os.WriteFile(filepath.Join(root, rel), make([]byte, n), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("f1", 100)
+	write("a/f2", 200)
+	write("a/b/f3", 300)
+	// A symlink must not be counted as a regular file.
+	if err := os.Symlink("f1", filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := dirSize(root)
+	if err != nil {
+		t.Fatalf("dirSize: %v", err)
+	}
+	if want := int64(600); got != want {
+		t.Errorf("dirSize = %d, want %d", got, want)
+	}
+}
+
+func TestFindMkfsExt4MissingIsActionable(t *testing.T) {
+	// On a host without mkfs.ext4/mke2fs the lookup must fail with a message
+	// that tells the user how to proceed rather than degrading silently.
+	if _, err := exec.LookPath("mkfs.ext4"); err == nil {
+		t.Skip("mkfs.ext4 present on host")
+	}
+	if _, err := exec.LookPath("mke2fs"); err == nil {
+		t.Skip("mke2fs present on host")
+	}
+	_, err := findMkfsExt4()
+	if err == nil {
+		t.Fatal("expected error when no mkfs tool is available")
+	}
+	if !strings.Contains(err.Error(), "e2fsprogs") {
+		t.Errorf("error not actionable: %v", err)
 	}
 }
 
