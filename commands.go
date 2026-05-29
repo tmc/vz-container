@@ -60,6 +60,7 @@ func cmdRun(ctx context.Context, args []string) error {
 	fs.StringVar(&cfg.Name, "name", "", "container name")
 	fs.StringVar(&cfg.Hostname, "hostname", "", "container hostname")
 	fs.StringVar(&cfg.Network, "net", "nat", "network mode (nat,bridged:IFACE,host-only,vmnet,none)")
+	fs.StringVar(&cfg.Network, "network", "nat", "network mode (alias for -net)")
 	fs.StringVar(&cfg.Platform, "platform", "linux/arm64", "image platform (linux/arm64 or linux/amd64)")
 	fs.StringVar(&cfg.RootFS, "rootfs", "dir", "rootfs mode: dir (virtiofs share) or ext4 (block device; requires mkfs.ext4)")
 	fs.BoolVar(&cfg.Detach, "d", false, "run in background")

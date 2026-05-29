@@ -38,6 +38,12 @@ func newContainerConfig(cfg *RunConfig) (*ContainerConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Port forwarding only applies to the shared NAT network. The
+	// dedicated-address modes give the container its own reachable IP, so reject
+	// -p up front rather than after the VM starts.
+	if len(cfg.Ports) > 0 && network.Mode != vzkit.NetworkModeNAT {
+		return nil, fmt.Errorf("port forwarding (-p) requires nat networking; %q assigns the container its own address", network.Mode)
+	}
 	if _, err := parseDNSNameservers(cfg.DNS); err != nil {
 		return nil, err
 	}
