@@ -125,6 +125,25 @@ func TestCommandFlagSetParseErrorsReturn(t *testing.T) {
 	}
 }
 
+func TestCmdBootMissingInitrdErrors(t *testing.T) {
+	tmp := t.TempDir()
+	kernel := filepath.Join(tmp, "vmlinuz")
+	if err := os.WriteFile(kernel, []byte("kernel"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	missingInitrd := filepath.Join(tmp, "missing-initrd.img")
+	err := cmdBoot(context.Background(), []string{
+		"-kernel", kernel,
+		"-initrd", missingInitrd,
+	})
+	if err == nil {
+		t.Fatal("cmdBoot succeeded with missing initrd")
+	}
+	if !strings.Contains(err.Error(), "initrd not found") {
+		t.Fatalf("cmdBoot error = %v, want initrd not found", err)
+	}
+}
+
 func TestParseVolumeMount(t *testing.T) {
 	tmp := t.TempDir()
 	src := filepath.Join(tmp, "source")

@@ -1146,6 +1146,11 @@ func cmdBoot(ctx context.Context, args []string) error {
 	if _, err := os.Stat(kernelPath); err != nil {
 		return fmt.Errorf("kernel not found: %s", kernelPath)
 	}
+	if initrdPath != "" {
+		if _, err := os.Stat(initrdPath); err != nil {
+			return fmt.Errorf("initrd not found: %s", initrdPath)
+		}
+	}
 
 	// Default cmdline for initrd boot
 	if cmdline == "" {

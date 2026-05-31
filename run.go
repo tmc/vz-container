@@ -257,8 +257,8 @@ func generateID() string {
 func findKernel() string {
 	// Search paths for kernel - prefer kata-vmlinux which is known to work
 	paths := []string{
-		"vmlinuz",
 		filepath.Join(dataDir, "kernel", "kata-vmlinux"),
+		"vmlinuz",
 		filepath.Join(dataDir, "kernel", "vmlinuz"),
 		filepath.Join(dataDir, "kernel", "bzImage"),
 		"/boot/vmlinuz",
