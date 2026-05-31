@@ -29,7 +29,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 		containerID = generateID()
 	}
 	daemonOwner := os.Getenv("VZ_CONTAINER_DAEMON") == "1"
-	logf("Creating container %s from image %s", containerID[:12], cfg.Image)
+	logf("Creating container %s from image %s", shortContainerID(containerID), cfg.Image)
 
 	// Parse image reference
 	ref, err := parseImageRef(cfg.Image)
@@ -143,7 +143,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 		logf("Warning: could not save state: %v", err)
 	}
 
-	fmt.Printf("Container %s created\n", containerID[:12])
+	fmt.Printf("Container %s created\n", shortContainerID(containerID))
 
 	// Start VM
 	fmt.Println("Starting container...")
@@ -175,7 +175,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 		logf("Warning: could not save state: %v", err)
 	}
 
-	fmt.Printf("Container %s running\n", containerID[:12])
+	fmt.Printf("Container %s running\n", shortContainerID(containerID))
 
 	if cfg.Detach && !daemonOwner {
 		// Background mode - just return
@@ -185,10 +185,9 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 
 	// Wait for vminitd to be ready
 	fmt.Println("Waiting for vminitd...")
-	time.Sleep(2 * time.Second)
 
 	// Connect to vminitd agent via GRPC over vsock
-	agent, err := ConnectAgent(ctx, cvm.VM, cvm.Queue)
+	agent, err := ConnectAgentReady(ctx, cvm.VM, cvm.Queue, 15*time.Second)
 	if err != nil {
 		return fmt.Errorf("connect to agent: %w", err)
 	}

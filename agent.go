@@ -94,6 +94,33 @@ func ConnectAgent(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatch
 	return agent, nil
 }
 
+func ConnectAgentReady(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatchQueue, timeout time.Duration) (*AgentClient, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	var lastErr error
+	delay := 200 * time.Millisecond
+	for {
+		agent, err := ConnectAgent(ctx, vm, queue)
+		if err == nil {
+			return agent, nil
+		}
+		lastErr = err
+
+		select {
+		case <-ctx.Done():
+			if lastErr != nil {
+				return nil, fmt.Errorf("connect agent: %w", lastErr)
+			}
+			return nil, ctx.Err()
+		case <-time.After(delay):
+		}
+		if delay < time.Second {
+			delay *= 2
+		}
+	}
+}
+
 // DialAgentSocket connects to an agent relay Unix socket.
 func DialAgentSocket(ctx context.Context, socketPath string) (*AgentClient, error) {
 	grpcConn, err := grpc.DialContext(ctx, "unix:"+socketPath,

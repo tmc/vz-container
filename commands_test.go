@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -339,6 +340,48 @@ func TestSaveContainerStateAndStatus(t *testing.T) {
 	if state.AgentSocket != "" {
 		t.Fatalf("AgentSocket = %q, want empty", state.AgentSocket)
 	}
+}
+
+func TestCmdPSAllowsShortContainerID(t *testing.T) {
+	oldDataDir := dataDir
+	dataDir = t.TempDir()
+	t.Cleanup(func() { dataDir = oldDataDir })
+
+	if err := os.MkdirAll(filepath.Join(dataDir, "containers", "boot-test"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	out := captureStdout(t, func() {
+		if err := cmdPS(context.Background(), []string{"-a"}); err != nil {
+			t.Fatalf("cmdPS: %v", err)
+		}
+	})
+	if !strings.Contains(out, "boot-test") {
+		t.Fatalf("cmdPS output = %q, want boot-test", out)
+	}
+}
+
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	defer func() { os.Stdout = old }()
+
+	fn()
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
 
 func TestContainerSocketPathUsesShortTempPath(t *testing.T) {

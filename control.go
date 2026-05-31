@@ -128,14 +128,18 @@ type ContainerControl struct {
 }
 
 type execControlRequest struct {
-	Op          string   `json:"op"`
-	ContainerID string   `json:"container_id"`
-	Command     []string `json:"command"`
-	Env         []string `json:"env,omitempty"`
-	TTY         bool     `json:"tty,omitempty"`
-	Interactive bool     `json:"interactive,omitempty"`
-	Rows        uint16   `json:"rows,omitempty"`
-	Cols        uint16   `json:"cols,omitempty"`
+	Op            string   `json:"op"`
+	ContainerID   string   `json:"container_id"`
+	Command       []string `json:"command,omitempty"`
+	Env           []string `json:"env,omitempty"`
+	TTY           bool     `json:"tty,omitempty"`
+	Interactive   bool     `json:"interactive,omitempty"`
+	Rows          uint16   `json:"rows,omitempty"`
+	Cols          uint16   `json:"cols,omitempty"`
+	Path          string   `json:"path,omitempty"`
+	Mode          uint32   `json:"mode,omitempty"`
+	CreateParents bool     `json:"create_parents,omitempty"`
+	Archive       bool     `json:"archive,omitempty"`
 }
 
 type resizeFrame struct {
@@ -151,6 +155,7 @@ const (
 	execFrameExit
 	execFrameError
 	execFrameCloseStdin
+	execFrameCopyInfo
 )
 
 func runExecControl(ctx context.Context, state *ContainerState, command, env []string, tty, interactive bool) error {
@@ -316,28 +321,81 @@ func (c *ContainerControl) serve(ctx context.Context, conn net.Conn) {
 		writeExecFrame(conn, execFrameError, []byte(fmt.Sprintf("parse request: %v", err)))
 		return
 	}
-	if req.Op != "exec" {
-		writeExecFrame(conn, execFrameError, []byte("unknown control operation"))
-		return
-	}
 	if req.ContainerID != c.containerID {
 		writeExecFrame(conn, execFrameError, []byte("container id mismatch"))
 		return
 	}
-	if len(req.Command) == 0 {
-		writeExecFrame(conn, execFrameError, []byte("empty command"))
-		return
-	}
 
 	writer := &lockedExecFrameWriter{w: conn}
-	exitCode, err := c.exec(ctx, br, writer, &req)
-	if err != nil {
-		writer.Write(execFrameError, []byte(err.Error()))
+	switch req.Op {
+	case "exec":
+		if len(req.Command) == 0 {
+			writeExecFrame(conn, execFrameError, []byte("empty command"))
+			return
+		}
+		exitCode, err := c.exec(ctx, br, writer, &req)
+		if err != nil {
+			writer.Write(execFrameError, []byte(err.Error()))
+			return
+		}
+		data := make([]byte, 4)
+		binary.BigEndian.PutUint32(data, uint32(exitCode))
+		writer.Write(execFrameExit, data)
+	case "copy-in":
+		if err := c.copyIn(ctx, br, &req); err != nil {
+			writer.Write(execFrameError, []byte(err.Error()))
+			return
+		}
+		writer.Write(execFrameExit, nil)
+	case "copy-out":
+		if err := c.copyOut(ctx, writer, &req); err != nil {
+			writer.Write(execFrameError, []byte(err.Error()))
+			return
+		}
+		writer.Write(execFrameExit, nil)
+	default:
+		writeExecFrame(conn, execFrameError, []byte("unknown control operation"))
 		return
 	}
-	data := make([]byte, 4)
-	binary.BigEndian.PutUint32(data, uint32(exitCode))
-	writer.Write(execFrameExit, data)
+}
+
+func (c *ContainerControl) copyIn(ctx context.Context, r io.Reader, req *execControlRequest) error {
+	if req.Path == "" {
+		return fmt.Errorf("empty copy path")
+	}
+	return c.agent.CopyInWith(ctx, req.Path, CopyInOptions{
+		Mode:          req.Mode,
+		CreateParents: req.CreateParents,
+		Archive:       req.Archive,
+	}, r)
+}
+
+func (c *ContainerControl) copyOut(ctx context.Context, writer *lockedExecFrameWriter, req *execControlRequest) error {
+	if req.Path == "" {
+		return fmt.Errorf("empty copy path")
+	}
+	return c.agent.CopyOutTo(ctx, req.Path, func(info CopyOutInfo, r io.Reader) error {
+		data, err := json.Marshal(info)
+		if err != nil {
+			return err
+		}
+		if err := writer.Write(execFrameCopyInfo, data); err != nil {
+			return err
+		}
+		_, err = io.Copy(controlFrameWriter{writer: writer}, r)
+		return err
+	})
+}
+
+type controlFrameWriter struct {
+	writer *lockedExecFrameWriter
+}
+
+func (w controlFrameWriter) Write(p []byte) (int, error) {
+	if err := w.writer.Write(execFrameStdout, p); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 func (c *ContainerControl) exec(ctx context.Context, reader io.Reader, writer *lockedExecFrameWriter, req *execControlRequest) (int32, error) {

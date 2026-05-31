@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/netip"
 	"os"
 	osexec "os/exec"
@@ -349,7 +351,7 @@ func cmdPS(ctx context.Context, args []string) error {
 		}
 
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
-			entry.Name()[:12],
+			shortContainerID(state.ID),
 			state.Image,
 			truncate(strings.Join(state.Command, " "), 20),
 			state.Status,
@@ -381,7 +383,7 @@ func cmdStop(ctx context.Context, args []string) error {
 		return err
 	}
 
-	fmt.Printf("Stopping container %s...\n", container.ID[:12])
+	fmt.Printf("Stopping container %s...\n", shortContainerID(container.ID))
 
 	// Update state
 	container.Status = "stopping"
@@ -419,7 +421,7 @@ func cmdStop(ctx context.Context, args []string) error {
 		logf("Warning: could not save state: %v", err)
 	}
 
-	fmt.Printf("Container %s stopped\n", container.ID[:12])
+	fmt.Printf("Container %s stopped\n", shortContainerID(container.ID))
 	return nil
 }
 
@@ -446,7 +448,7 @@ func cmdRemove(ctx context.Context, args []string) error {
 	// Check if running
 	if container.Status == "running" {
 		if !*force {
-			return fmt.Errorf("container %s is running; use -f to force remove", container.ID[:12])
+			return fmt.Errorf("container %s is running; use -f to force remove", shortContainerID(container.ID))
 		}
 		// Force stop
 		if container.PID > 0 {
@@ -456,7 +458,7 @@ func cmdRemove(ctx context.Context, args []string) error {
 		}
 	}
 
-	fmt.Printf("Removing container %s...\n", container.ID[:12])
+	fmt.Printf("Removing container %s...\n", shortContainerID(container.ID))
 
 	// Remove container directory
 	containerDir := filepath.Join(dataDir, "containers", container.ID)
@@ -464,7 +466,7 @@ func cmdRemove(ctx context.Context, args []string) error {
 		return fmt.Errorf("remove container directory: %w", err)
 	}
 
-	fmt.Printf("Container %s removed\n", container.ID[:12])
+	fmt.Printf("Container %s removed\n", shortContainerID(container.ID))
 	return nil
 }
 
@@ -975,8 +977,11 @@ func cmdCopy(ctx context.Context, args []string) error {
 
 	switch spec.Direction {
 	case cpToContainer:
-		return copyIntoContainer(ctx, agent, spec)
+		return copyIntoContainer(ctx, agent, container, spec)
 	case cpFromContainer:
+		if container.ControlSocket != "" {
+			return copyFromContainerControl(ctx, container, spec)
+		}
 		return copyFromContainer(ctx, agent, spec)
 	default:
 		return fmt.Errorf("unknown copy direction")
@@ -1028,7 +1033,7 @@ func formatBytes(n uint64) string {
 	return fmt.Sprintf("%.1fPiB", value/unit)
 }
 
-func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
+func copyIntoContainer(ctx context.Context, agent *AgentClient, state *ContainerState, spec *cpSpec) error {
 	info, err := os.Stat(spec.HostPath)
 	if err != nil {
 		return fmt.Errorf("stat source: %w", err)
@@ -1043,7 +1048,7 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) er
 		go func() {
 			pw.CloseWithError(tarcopy.WriteDir(pw, spec.HostPath))
 		}()
-		if err := agent.CopyInWith(ctx, target, CopyInOptions{Archive: true}, pr); err != nil {
+		if err := copyInToGuest(ctx, agent, state, target, CopyInOptions{Archive: true}, pr); err != nil {
 			pr.CloseWithError(err)
 			return fmt.Errorf("copy archive in: %w", err)
 		}
@@ -1056,10 +1061,17 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) er
 	}
 	defer f.Close()
 
-	return agent.CopyInWith(ctx, target, CopyInOptions{
+	return copyInToGuest(ctx, agent, state, target, CopyInOptions{
 		Mode:          uint32(info.Mode().Perm()),
 		CreateParents: true,
 	}, f)
+}
+
+func copyInToGuest(ctx context.Context, agent *AgentClient, state *ContainerState, target string, opts CopyInOptions, r io.Reader) error {
+	if state.ControlSocket != "" {
+		return copyInControl(ctx, state, target, opts, r)
+	}
+	return agent.CopyInWith(ctx, target, opts, r)
 }
 
 type guestStatter interface {
@@ -1105,36 +1117,124 @@ func isLinuxDir(mode uint32) bool {
 
 func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
 	handle := func(info CopyOutInfo, r io.Reader) error {
-		target := spec.HostPath
-		name := info.Name
-		if name == "" {
-			name = path.Base(spec.ContainerPath)
+		return writeCopyOut(spec, info, r)
+	}
+	return agent.CopyOutTo(ctx, spec.ContainerPath, handle)
+}
+
+func copyInControl(ctx context.Context, state *ContainerState, target string, opts CopyInOptions, r io.Reader) error {
+	var d net.Dialer
+	conn, err := d.DialContext(ctx, "unix", state.ControlSocket)
+	if err != nil {
+		return fmt.Errorf("dial cp control socket: %w", err)
+	}
+	defer conn.Close()
+
+	req := execControlRequest{
+		Op:            "copy-in",
+		ContainerID:   state.ID,
+		Path:          target,
+		Mode:          opts.Mode,
+		CreateParents: opts.CreateParents,
+		Archive:       opts.Archive,
+	}
+	if err := json.NewEncoder(conn).Encode(&req); err != nil {
+		return fmt.Errorf("send cp request: %w", err)
+	}
+	if _, err := io.Copy(conn, r); err != nil {
+		return fmt.Errorf("send cp data: %w", err)
+	}
+	if unixConn, ok := conn.(*net.UnixConn); ok {
+		if err := unixConn.CloseWrite(); err != nil {
+			return fmt.Errorf("close cp input: %w", err)
 		}
-		if dst, err := os.Stat(target); err == nil && dst.IsDir() {
-			target = filepath.Join(target, name)
+	}
+	return readControlDone(conn, "cp")
+}
+
+func copyFromContainerControl(ctx context.Context, state *ContainerState, spec *cpSpec) error {
+	var d net.Dialer
+	conn, err := d.DialContext(ctx, "unix", state.ControlSocket)
+	if err != nil {
+		return fmt.Errorf("dial cp control socket: %w", err)
+	}
+	defer conn.Close()
+
+	req := execControlRequest{
+		Op:          "copy-out",
+		ContainerID: state.ID,
+		Path:        spec.ContainerPath,
+	}
+	if err := json.NewEncoder(conn).Encode(&req); err != nil {
+		return fmt.Errorf("send cp request: %w", err)
+	}
+
+	var info CopyOutInfo
+	var data bytes.Buffer
+	for {
+		typ, frame, err := readExecFrame(conn)
+		if err != nil {
+			return fmt.Errorf("read cp frame: %w", err)
 		}
-		if info.Archive {
-			if err := tarcopy.ExtractDir(target, r); err != nil {
-				return fmt.Errorf("extract archive: %w", err)
+		switch typ {
+		case execFrameCopyInfo:
+			if err := json.Unmarshal(frame, &info); err != nil {
+				return fmt.Errorf("parse cp info: %w", err)
 			}
+		case execFrameStdout:
+			data.Write(frame)
+		case execFrameError:
+			return fmt.Errorf("cp: %s", string(frame))
+		case execFrameExit:
+			return writeCopyOut(spec, info, bytes.NewReader(data.Bytes()))
+		}
+	}
+}
+
+func readControlDone(r io.Reader, op string) error {
+	for {
+		typ, data, err := readExecFrame(r)
+		if err != nil {
+			return fmt.Errorf("read %s frame: %w", op, err)
+		}
+		switch typ {
+		case execFrameError:
+			return fmt.Errorf("%s: %s", op, string(data))
+		case execFrameExit:
 			return nil
 		}
+	}
+}
 
-		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
-		if err != nil {
-			return fmt.Errorf("open destination: %w", err)
-		}
-		_, copyErr := io.Copy(f, r)
-		closeErr := f.Close()
-		if copyErr != nil {
-			return fmt.Errorf("copy out: %w", copyErr)
-		}
-		if closeErr != nil {
-			return fmt.Errorf("close destination: %w", closeErr)
+func writeCopyOut(spec *cpSpec, info CopyOutInfo, r io.Reader) error {
+	target := spec.HostPath
+	name := info.Name
+	if name == "" {
+		name = path.Base(spec.ContainerPath)
+	}
+	if dst, err := os.Stat(target); err == nil && dst.IsDir() {
+		target = filepath.Join(target, name)
+	}
+	if info.Archive {
+		if err := tarcopy.ExtractDir(target, r); err != nil {
+			return fmt.Errorf("extract archive: %w", err)
 		}
 		return nil
 	}
-	return agent.CopyOutTo(ctx, spec.ContainerPath, handle)
+
+	f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+	if err != nil {
+		return fmt.Errorf("open destination: %w", err)
+	}
+	_, copyErr := io.Copy(f, r)
+	closeErr := f.Close()
+	if copyErr != nil {
+		return fmt.Errorf("copy out: %w", copyErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("close destination: %w", closeErr)
+	}
+	return nil
 }
 
 // cmdBoot boots a VM directly from kernel/initrd (for testing).
@@ -1280,11 +1380,10 @@ func cmdBoot(ctx context.Context, args []string) error {
 
 	// If test-grpc is enabled, test GRPC communication with vminitd
 	if testGrpc {
-		fmt.Println("\nWaiting 2 seconds for vminitd to start...")
-		time.Sleep(2 * time.Second)
+		fmt.Println("\nWaiting for vminitd to start...")
 
 		fmt.Println("\n--- Testing GRPC communication ---")
-		agent, err := ConnectAgent(ctx, cvm.VM, cvm.Queue)
+		agent, err := ConnectAgentReady(ctx, cvm.VM, cvm.Queue, 15*time.Second)
 		if err != nil {
 			fmt.Printf("GRPC connect failed: %v\n", err)
 		} else {
@@ -1313,11 +1412,10 @@ func cmdBoot(ctx context.Context, args []string) error {
 
 	// Mount volumes if specified
 	if len(mounts) > 0 {
-		fmt.Println("\nWaiting 2 seconds for vminitd to start...")
-		time.Sleep(2 * time.Second)
+		fmt.Println("\nWaiting for vminitd to start...")
 
 		fmt.Println("\n--- Mounting virtiofs volumes ---")
-		agent, err := ConnectAgent(ctx, cvm.VM, cvm.Queue)
+		agent, err := ConnectAgentReady(ctx, cvm.VM, cvm.Queue, 15*time.Second)
 		if err != nil {
 			fmt.Printf("GRPC connect failed: %v\n", err)
 		} else {
@@ -1345,12 +1443,11 @@ func cmdBoot(ctx context.Context, args []string) error {
 	if testExec != "" {
 		if len(mounts) == 0 {
 			// Only wait if we haven't already waited for mounts
-			fmt.Println("\nWaiting 2 seconds for vminitd to start...")
-			time.Sleep(2 * time.Second)
+			fmt.Println("\nWaiting for vminitd to start...")
 		}
 
 		fmt.Printf("\n--- Executing command: %s ---\n", testExec)
-		agent, err := ConnectAgent(ctx, cvm.VM, cvm.Queue)
+		agent, err := ConnectAgentReady(ctx, cvm.VM, cvm.Queue, 15*time.Second)
 		if err != nil {
 			fmt.Printf("GRPC connect failed: %v\n", err)
 		} else {
