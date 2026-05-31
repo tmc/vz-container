@@ -149,6 +149,9 @@ func cmdRunChild(args []string) error {
 			return fmt.Errorf("remount rootfs readonly: %w", err)
 		}
 	}
+	if err := reopenDevNull(); err != nil {
+		return fmt.Errorf("reopen dev null: %w", err)
+	}
 
 	if spec.Hostname != "" {
 		if err := unix.Sethostname([]byte(spec.Hostname)); err != nil {

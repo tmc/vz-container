@@ -235,6 +235,35 @@ func remountRootfsReadOnly() error {
 	return unix.Mount("", "/", "", unix.MS_BIND|unix.MS_REMOUNT|unix.MS_RDONLY, "")
 }
 
+func reopenDevNull() error {
+	f, err := os.OpenFile("/dev/null", os.O_RDWR, 0)
+	if err != nil {
+		return fmt.Errorf("open dev null: %w", err)
+	}
+	defer f.Close()
+	return reopenDevNullFDs(f, []int{0, 1, 2})
+}
+
+func reopenDevNullFDs(devNull *os.File, fds []int) error {
+	var nullStat unix.Stat_t
+	if err := unix.Fstat(int(devNull.Fd()), &nullStat); err != nil {
+		return fmt.Errorf("fstat dev null: %w", err)
+	}
+	for _, fd := range fds {
+		var st unix.Stat_t
+		if err := unix.Fstat(fd, &st); err != nil {
+			return fmt.Errorf("fstat fd %d: %w", fd, err)
+		}
+		if st.Rdev != nullStat.Rdev {
+			continue
+		}
+		if err := unix.Dup3(int(devNull.Fd()), fd, 0); err != nil {
+			return fmt.Errorf("dup dev null to fd %d: %w", fd, err)
+		}
+	}
+	return nil
+}
+
 // writeSysctl writes a value to /proc/sys.
 func writeSysctl(key, value string) error {
 	path := "/proc/sys/" + strings.ReplaceAll(key, ".", "/")
