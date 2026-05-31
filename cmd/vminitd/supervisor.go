@@ -777,15 +777,6 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 	proc.cmd = exec.Command(proc.OCIRuntimePath, "run", "--bundle-path="+bundlePath)
 	proc.cmd.ExtraFiles = []*os.File{syncR, ackW, errW} // fd 3, 4, 5
 
-	// Set up stdio (connect to host ports)
-	if proc.Terminal {
-		// For terminal mode, set up PTY before starting vmexec
-		// TODO: PTY relay for vmexec
-		proc.cmd.Stdin = os.Stdin
-		proc.cmd.Stdout = os.Stdout
-		proc.cmd.Stderr = os.Stderr
-	}
-
 	// Connect to host's listening ports for stdio
 	var connWg sync.WaitGroup
 	var connErr error
@@ -819,7 +810,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 			proc.stdoutConn = conn
 		}()
 	}
-	if proc.StderrPort != 0 {
+	if !proc.Terminal && proc.StderrPort != 0 {
 		connWg.Add(1)
 		go func() {
 			defer connWg.Done()
@@ -851,21 +842,48 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 	}
 	connErrMu.Unlock()
 
-	// Wire stdio to vsock connections
-	if proc.stdinConn != nil {
-		proc.cmd.Stdin = proc.stdinConn
-	}
-	if proc.stdoutConn != nil {
-		proc.cmd.Stdout = proc.stdoutConn
-	}
-	if proc.stderrConn != nil {
-		proc.cmd.Stderr = proc.stderrConn
+	var tty *os.File
+	if proc.Terminal {
+		ptmx, ttyFile, err := pty.Open()
+		if err != nil {
+			return 0, fmt.Errorf("open pty: %w", err)
+		}
+		proc.pty = ptmx
+		tty = ttyFile
+		proc.cmd.Stdin = tty
+		proc.cmd.Stdout = tty
+		proc.cmd.Stderr = tty
+		proc.cmd.SysProcAttr = &syscall.SysProcAttr{
+			Setctty: true,
+			Setsid:  true,
+		}
+	} else {
+		// Wire stdio to vsock connections.
+		if proc.stdinConn != nil {
+			proc.cmd.Stdin = proc.stdinConn
+		}
+		if proc.stdoutConn != nil {
+			proc.cmd.Stdout = proc.stdoutConn
+		}
+		if proc.stderrConn != nil {
+			proc.cmd.Stderr = proc.stderrConn
+		}
 	}
 
 	// Start vmexec
 	log.Printf("Starting vmexec: %s run --bundle-path=%s", proc.OCIRuntimePath, bundlePath)
 	if err := proc.cmd.Start(); err != nil {
+		if tty != nil {
+			tty.Close()
+		}
+		if proc.pty != nil {
+			proc.pty.Close()
+			proc.pty = nil
+		}
 		return 0, fmt.Errorf("start vmexec: %w", err)
+	}
+	if tty != nil {
+		tty.Close()
 	}
 
 	// Close child-side pipe ends
@@ -892,6 +910,22 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 
 	// Signal vmexec to start (close sync pipe)
 	syncW.Close()
+
+	if proc.Terminal {
+		ptmx := proc.pty
+		if c := proc.stdinConn; c != nil {
+			go func() {
+				io.Copy(ptmx, c)
+				c.Close()
+			}()
+		}
+		if c := proc.stdoutConn; c != nil {
+			go func() {
+				io.Copy(c, ptmx)
+				c.Close()
+			}()
+		}
+	}
 
 	// Account the process in its container cgroup. vmexec re-execs the workload,
 	// but the cgroup is inherited across exec, so the leader pid is sufficient.
