@@ -171,11 +171,16 @@ func finishCapabilities(caps *linuxCaps) error {
 		}
 	}
 
-	// Disable new privileges (no_new_privs)
+	return nil
+}
+
+func setNoNewPrivileges(enabled bool) error {
+	if !enabled {
+		return nil
+	}
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
 		return fmt.Errorf("set no_new_privs: %w", err)
 	}
-
 	return nil
 }
 

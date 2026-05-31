@@ -183,6 +183,9 @@ func cmdRunChild(args []string) error {
 	if err := finishCapabilities(caps); err != nil {
 		return fmt.Errorf("finish capabilities: %w", err)
 	}
+	if err := setNoNewPrivileges(spec.Process.NoNewPrivileges); err != nil {
+		return err
+	}
 
 	// Change to working directory
 	if spec.Process.Cwd != "" {
@@ -285,6 +288,9 @@ func cmdExecChild(args []string) error {
 	// Finish capabilities (phase 2)
 	if err := finishCapabilities(caps); err != nil {
 		return fmt.Errorf("finish capabilities: %w", err)
+	}
+	if err := setNoNewPrivileges(proc.NoNewPrivileges); err != nil {
+		return err
 	}
 
 	// Change directory

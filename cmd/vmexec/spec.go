@@ -19,13 +19,14 @@ type OCIRoot struct {
 
 // OCIProcess describes the process to run inside the container.
 type OCIProcess struct {
-	Terminal     bool             `json:"terminal"`
-	User         OCIUser          `json:"user"`
-	Args         []string         `json:"args"`
-	Env          []string         `json:"env"`
-	Cwd          string           `json:"cwd"`
-	Capabilities *OCICapabilities `json:"capabilities,omitempty"`
-	Rlimits      []OCIRlimit      `json:"rlimits,omitempty"`
+	Terminal        bool             `json:"terminal"`
+	User            OCIUser          `json:"user"`
+	Args            []string         `json:"args"`
+	Env             []string         `json:"env"`
+	Cwd             string           `json:"cwd"`
+	NoNewPrivileges bool             `json:"noNewPrivileges,omitempty"`
+	Capabilities    *OCICapabilities `json:"capabilities,omitempty"`
+	Rlimits         []OCIRlimit      `json:"rlimits,omitempty"`
 }
 
 // OCIUser describes the user identity for a process.
