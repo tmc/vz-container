@@ -35,9 +35,10 @@
 
 ## Proto Definition
 
-The current API is `sandbox.v3` in `proto/sandbox.proto`, with Go package
-`github.com/tmc/vz-container/proto`. Do not copy an older inline proto from
-this guide; edit `proto/sandbox.proto` and regenerate the Go files.
+The current API is `com.apple.containerization.sandbox.v3` in
+`proto/sandbox.proto`, with Go package `github.com/tmc/vz-container/proto`.
+Do not copy an older inline proto from this guide; edit `proto/sandbox.proto`
+and regenerate the Go files.
 
 The `SandboxContext` service currently covers:
 

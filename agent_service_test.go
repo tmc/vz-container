@@ -11,7 +11,7 @@ import (
 )
 
 func TestAgentClientUsesSandboxContextService(t *testing.T) {
-	if got, want := pb.SandboxContext_ServiceDesc.ServiceName, "sandbox.v3.SandboxContext"; got != want {
+	if got, want := pb.SandboxContext_ServiceDesc.ServiceName, "com.apple.containerization.sandbox.v3.SandboxContext"; got != want {
 		t.Fatalf("service name = %q, want %q", got, want)
 	}
 

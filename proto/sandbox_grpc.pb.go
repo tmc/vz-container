@@ -19,38 +19,38 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SandboxContext_Mount_FullMethodName                = "/sandbox.v3.SandboxContext/Mount"
-	SandboxContext_Umount_FullMethodName               = "/sandbox.v3.SandboxContext/Umount"
-	SandboxContext_Setenv_FullMethodName               = "/sandbox.v3.SandboxContext/Setenv"
-	SandboxContext_Getenv_FullMethodName               = "/sandbox.v3.SandboxContext/Getenv"
-	SandboxContext_Mkdir_FullMethodName                = "/sandbox.v3.SandboxContext/Mkdir"
-	SandboxContext_Sysctl_FullMethodName               = "/sandbox.v3.SandboxContext/Sysctl"
-	SandboxContext_SetTime_FullMethodName              = "/sandbox.v3.SandboxContext/SetTime"
-	SandboxContext_SetupEmulator_FullMethodName        = "/sandbox.v3.SandboxContext/SetupEmulator"
-	SandboxContext_WriteFile_FullMethodName            = "/sandbox.v3.SandboxContext/WriteFile"
-	SandboxContext_Copy_FullMethodName                 = "/sandbox.v3.SandboxContext/Copy"
-	SandboxContext_CopyIn_FullMethodName               = "/sandbox.v3.SandboxContext/CopyIn"
-	SandboxContext_CopyOut_FullMethodName              = "/sandbox.v3.SandboxContext/CopyOut"
-	SandboxContext_Stat_FullMethodName                 = "/sandbox.v3.SandboxContext/Stat"
-	SandboxContext_CreateProcess_FullMethodName        = "/sandbox.v3.SandboxContext/CreateProcess"
-	SandboxContext_DeleteProcess_FullMethodName        = "/sandbox.v3.SandboxContext/DeleteProcess"
-	SandboxContext_StartProcess_FullMethodName         = "/sandbox.v3.SandboxContext/StartProcess"
-	SandboxContext_KillProcess_FullMethodName          = "/sandbox.v3.SandboxContext/KillProcess"
-	SandboxContext_WaitProcess_FullMethodName          = "/sandbox.v3.SandboxContext/WaitProcess"
-	SandboxContext_ResizeProcess_FullMethodName        = "/sandbox.v3.SandboxContext/ResizeProcess"
-	SandboxContext_CloseProcessStdin_FullMethodName    = "/sandbox.v3.SandboxContext/CloseProcessStdin"
-	SandboxContext_ContainerStatistics_FullMethodName  = "/sandbox.v3.SandboxContext/ContainerStatistics"
-	SandboxContext_ProxyVsock_FullMethodName           = "/sandbox.v3.SandboxContext/ProxyVsock"
-	SandboxContext_StopVsockProxy_FullMethodName       = "/sandbox.v3.SandboxContext/StopVsockProxy"
-	SandboxContext_IpLinkSet_FullMethodName            = "/sandbox.v3.SandboxContext/IpLinkSet"
-	SandboxContext_IpAddrAdd_FullMethodName            = "/sandbox.v3.SandboxContext/IpAddrAdd"
-	SandboxContext_IpRouteAddLink_FullMethodName       = "/sandbox.v3.SandboxContext/IpRouteAddLink"
-	SandboxContext_IpRouteAddDefault_FullMethodName    = "/sandbox.v3.SandboxContext/IpRouteAddDefault"
-	SandboxContext_ConfigureDns_FullMethodName         = "/sandbox.v3.SandboxContext/ConfigureDns"
-	SandboxContext_ConfigureHosts_FullMethodName       = "/sandbox.v3.SandboxContext/ConfigureHosts"
-	SandboxContext_GetNetworkInterfaces_FullMethodName = "/sandbox.v3.SandboxContext/GetNetworkInterfaces"
-	SandboxContext_Sync_FullMethodName                 = "/sandbox.v3.SandboxContext/Sync"
-	SandboxContext_Kill_FullMethodName                 = "/sandbox.v3.SandboxContext/Kill"
+	SandboxContext_Mount_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Mount"
+	SandboxContext_Umount_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Umount"
+	SandboxContext_Setenv_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Setenv"
+	SandboxContext_Getenv_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Getenv"
+	SandboxContext_Mkdir_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Mkdir"
+	SandboxContext_Sysctl_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Sysctl"
+	SandboxContext_SetTime_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/SetTime"
+	SandboxContext_SetupEmulator_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/SetupEmulator"
+	SandboxContext_WriteFile_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/WriteFile"
+	SandboxContext_Copy_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Copy"
+	SandboxContext_CopyIn_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/CopyIn"
+	SandboxContext_CopyOut_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/CopyOut"
+	SandboxContext_Stat_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Stat"
+	SandboxContext_CreateProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/CreateProcess"
+	SandboxContext_DeleteProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/DeleteProcess"
+	SandboxContext_StartProcess_FullMethodName         = "/com.apple.containerization.sandbox.v3.SandboxContext/StartProcess"
+	SandboxContext_KillProcess_FullMethodName          = "/com.apple.containerization.sandbox.v3.SandboxContext/KillProcess"
+	SandboxContext_WaitProcess_FullMethodName          = "/com.apple.containerization.sandbox.v3.SandboxContext/WaitProcess"
+	SandboxContext_ResizeProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/ResizeProcess"
+	SandboxContext_CloseProcessStdin_FullMethodName    = "/com.apple.containerization.sandbox.v3.SandboxContext/CloseProcessStdin"
+	SandboxContext_ContainerStatistics_FullMethodName  = "/com.apple.containerization.sandbox.v3.SandboxContext/ContainerStatistics"
+	SandboxContext_ProxyVsock_FullMethodName           = "/com.apple.containerization.sandbox.v3.SandboxContext/ProxyVsock"
+	SandboxContext_StopVsockProxy_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/StopVsockProxy"
+	SandboxContext_IpLinkSet_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/IpLinkSet"
+	SandboxContext_IpAddrAdd_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/IpAddrAdd"
+	SandboxContext_IpRouteAddLink_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/IpRouteAddLink"
+	SandboxContext_IpRouteAddDefault_FullMethodName    = "/com.apple.containerization.sandbox.v3.SandboxContext/IpRouteAddDefault"
+	SandboxContext_ConfigureDns_FullMethodName         = "/com.apple.containerization.sandbox.v3.SandboxContext/ConfigureDns"
+	SandboxContext_ConfigureHosts_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/ConfigureHosts"
+	SandboxContext_GetNetworkInterfaces_FullMethodName = "/com.apple.containerization.sandbox.v3.SandboxContext/GetNetworkInterfaces"
+	SandboxContext_Sync_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Sync"
+	SandboxContext_Kill_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Kill"
 )
 
 // SandboxContextClient is the client API for SandboxContext service.
@@ -1232,7 +1232,7 @@ func _SandboxContext_Kill_Handler(srv interface{}, ctx context.Context, dec func
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var SandboxContext_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "sandbox.v3.SandboxContext",
+	ServiceName: "com.apple.containerization.sandbox.v3.SandboxContext",
 	HandlerType: (*SandboxContextServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{

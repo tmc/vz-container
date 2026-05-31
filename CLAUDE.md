@@ -106,7 +106,8 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
 
 ## Vsock Protocol
 
-Host-guest control traffic uses the `sandbox.v3` gRPC service in
+Host-guest control traffic uses the `com.apple.containerization.sandbox.v3`
+gRPC service in
 `proto/sandbox.proto` over vsock port 1024. The host-side client is in
 `agent.go`; the guest-side server runs in `cmd/vminitd`.
 

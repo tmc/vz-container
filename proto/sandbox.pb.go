@@ -1401,7 +1401,7 @@ func (*WriteFileResponse) Descriptor() ([]byte, []int) {
 type CopyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Direction of the copy operation.
-	Direction CopyRequest_Direction `protobuf:"varint,1,opt,name=direction,proto3,enum=sandbox.v3.CopyRequest_Direction" json:"direction,omitempty"`
+	Direction CopyRequest_Direction `protobuf:"varint,1,opt,name=direction,proto3,enum=com.apple.containerization.sandbox.v3.CopyRequest_Direction" json:"direction,omitempty"`
 	// Path in the guest (destination for COPY_IN, source for COPY_OUT).
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// File mode for single-file COPY_IN (defaults to 0644 if not set).
@@ -1491,7 +1491,7 @@ func (x *CopyRequest) GetIsArchive() bool {
 type CopyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What this response represents.
-	Status CopyResponse_Status `protobuf:"varint,1,opt,name=status,proto3,enum=sandbox.v3.CopyResponse_Status" json:"status,omitempty"`
+	Status CopyResponse_Status `protobuf:"varint,1,opt,name=status,proto3,enum=com.apple.containerization.sandbox.v3.CopyResponse_Status" json:"status,omitempty"`
 	// For COPY_OUT METADATA: indicates the data on vsock will be a tar+gzip archive.
 	IsArchive bool `protobuf:"varint,2,opt,name=is_archive,json=isArchive,proto3" json:"is_archive,omitempty"`
 	// For COPY_OUT METADATA: total size in bytes (0 if unknown, e.g. for archives).
@@ -2686,7 +2686,7 @@ type ProxyVsockRequest struct {
 	VsockPort              uint32                   `protobuf:"varint,2,opt,name=vsock_port,json=vsockPort,proto3" json:"vsock_port,omitempty"`
 	GuestPath              string                   `protobuf:"bytes,3,opt,name=guest_path,json=guestPath,proto3" json:"guest_path,omitempty"`
 	GuestSocketPermissions *uint32                  `protobuf:"varint,4,opt,name=guest_socket_permissions,json=guestSocketPermissions,proto3,oneof" json:"guest_socket_permissions,omitempty"`
-	Action                 ProxyVsockRequest_Action `protobuf:"varint,5,opt,name=action,proto3,enum=sandbox.v3.ProxyVsockRequest_Action" json:"action,omitempty"`
+	Action                 ProxyVsockRequest_Action `protobuf:"varint,5,opt,name=action,proto3,enum=com.apple.containerization.sandbox.v3.ProxyVsockRequest_Action" json:"action,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -3759,7 +3759,7 @@ func (*SyncResponse) Descriptor() ([]byte, []int) {
 type ContainerStatisticsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ContainerIds  []string               `protobuf:"bytes,1,rep,name=container_ids,json=containerIds,proto3" json:"container_ids,omitempty"`
-	Categories    []StatCategory         `protobuf:"varint,2,rep,packed,name=categories,proto3,enum=sandbox.v3.StatCategory" json:"categories,omitempty"`
+	Categories    []StatCategory         `protobuf:"varint,2,rep,packed,name=categories,proto3,enum=com.apple.containerization.sandbox.v3.StatCategory" json:"categories,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4617,8 +4617,7 @@ var File_sandbox_proto protoreflect.FileDescriptor
 
 const file_sandbox_proto_rawDesc = "" +
 	"\n" +
-	"\rsandbox.proto\x12\n" +
-	"sandbox.v3\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x01\n" +
+	"\rsandbox.proto\x12%com.apple.containerization.sandbox.v3\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x01\n" +
 	"\x05Stdio\x12\"\n" +
 	"\n" +
 	"stdin_port\x18\x01 \x01(\x05H\x00R\tstdinPort\x88\x01\x01\x12$\n" +
@@ -4697,19 +4696,19 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x10\n" +
 	"\x03all\x18\x02 \x01(\bR\x03all\x12\x14\n" +
 	"\x05perms\x18\x03 \x01(\rR\x05perms\"\x0f\n" +
-	"\rMkdirResponse\"\x96\x02\n" +
+	"\rMkdirResponse\"\xb1\x02\n" +
 	"\x10WriteFileRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x12\n" +
-	"\x04mode\x18\x03 \x01(\rR\x04mode\x12A\n" +
-	"\x05flags\x18\x04 \x01(\v2+.sandbox.v3.WriteFileRequest.WriteFileFlagsR\x05flags\x1a\x82\x01\n" +
+	"\x04mode\x18\x03 \x01(\rR\x04mode\x12\\\n" +
+	"\x05flags\x18\x04 \x01(\v2F.com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlagsR\x05flags\x1a\x82\x01\n" +
 	"\x0eWriteFileFlags\x12,\n" +
 	"\x12create_parent_dirs\x18\x01 \x01(\bR\x10createParentDirs\x12\x16\n" +
 	"\x06append\x18\x02 \x01(\bR\x06append\x12*\n" +
 	"\x11create_if_missing\x18\x03 \x01(\bR\x0fcreateIfMissing\"\x13\n" +
-	"\x11WriteFileResponse\"\x83\x02\n" +
-	"\vCopyRequest\x12?\n" +
-	"\tdirection\x18\x01 \x01(\x0e2!.sandbox.v3.CopyRequest.DirectionR\tdirection\x12\x12\n" +
+	"\x11WriteFileResponse\"\x9e\x02\n" +
+	"\vCopyRequest\x12Z\n" +
+	"\tdirection\x18\x01 \x01(\x0e2<.com.apple.containerization.sandbox.v3.CopyRequest.DirectionR\tdirection\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04mode\x18\x03 \x01(\rR\x04mode\x12%\n" +
 	"\x0ecreate_parents\x18\x04 \x01(\bR\rcreateParents\x12\x1d\n" +
@@ -4719,9 +4718,9 @@ const file_sandbox_proto_rawDesc = "" +
 	"is_archive\x18\x06 \x01(\bR\tisArchive\"&\n" +
 	"\tDirection\x12\v\n" +
 	"\aCOPY_IN\x10\x00\x12\f\n" +
-	"\bCOPY_OUT\x10\x01\"\xc1\x01\n" +
-	"\fCopyResponse\x127\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x1f.sandbox.v3.CopyResponse.StatusR\x06status\x12\x1d\n" +
+	"\bCOPY_OUT\x10\x01\"\xdc\x01\n" +
+	"\fCopyResponse\x12R\n" +
+	"\x06status\x18\x01 \x01(\x0e2:.com.apple.containerization.sandbox.v3.CopyResponse.StatusR\x06status\x12\x1d\n" +
 	"\n" +
 	"is_archive\x18\x02 \x01(\bR\tisArchive\x12\x1d\n" +
 	"\n" +
@@ -4729,9 +4728,9 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x05error\x18\x04 \x01(\tR\x05error\"$\n" +
 	"\x06Status\x12\f\n" +
 	"\bMETADATA\x10\x00\x12\f\n" +
-	"\bCOMPLETE\x10\x01\"\\\n" +
-	"\vCopyInChunk\x12,\n" +
-	"\x04init\x18\x01 \x01(\v2\x16.sandbox.v3.CopyInInitH\x00R\x04init\x12\x14\n" +
+	"\bCOMPLETE\x10\x01\"w\n" +
+	"\vCopyInChunk\x12G\n" +
+	"\x04init\x18\x01 \x01(\v21.com.apple.containerization.sandbox.v3.CopyInInitH\x00R\x04init\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\t\n" +
 	"\acontent\"\x95\x01\n" +
 	"\n" +
@@ -4748,9 +4747,9 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1e\n" +
 	"\n" +
 	"compressed\x18\x02 \x01(\bR\n" +
-	"compressed\"^\n" +
-	"\fCopyOutChunk\x12-\n" +
-	"\x04init\x18\x01 \x01(\v2\x17.sandbox.v3.CopyOutInitH\x00R\x04init\x12\x14\n" +
+	"compressed\"y\n" +
+	"\fCopyOutChunk\x12H\n" +
+	"\x04init\x18\x01 \x01(\v22.com.apple.containerization.sandbox.v3.CopyOutInitH\x00R\x04init\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\t\n" +
 	"\acontent\"z\n" +
 	"\vCopyOutInit\x12\x1d\n" +
@@ -4777,9 +4776,9 @@ const file_sandbox_proto_rawDesc = "" +
 	" \x01(\x03R\x06blocks\x120\n" +
 	"\x05atime\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x05atime\x120\n" +
 	"\x05mtime\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x05mtime\x120\n" +
-	"\x05ctime\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x05ctime\"J\n" +
-	"\fStatResponse\x12$\n" +
-	"\x04stat\x18\x01 \x01(\v2\x10.sandbox.v3.StatR\x04stat\x12\x14\n" +
+	"\x05ctime\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x05ctime\"e\n" +
+	"\fStatResponse\x12?\n" +
+	"\x04stat\x18\x01 \x01(\v2+.com.apple.containerization.sandbox.v3.StatR\x04stat\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\"F\n" +
 	"\rSetenvRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x19\n" +
@@ -4790,9 +4789,9 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\"5\n" +
 	"\x0eGetenvResponse\x12\x19\n" +
 	"\x05value\x18\x01 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
-	"\x06_value\"\x91\x01\n" +
-	"\rSysctlRequest\x12C\n" +
-	"\bsettings\x18\x01 \x03(\v2'.sandbox.v3.SysctlRequest.SettingsEntryR\bsettings\x1a;\n" +
+	"\x06_value\"\xac\x01\n" +
+	"\rSysctlRequest\x12^\n" +
+	"\bsettings\x18\x01 \x03(\v2B.com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntryR\bsettings\x1a;\n" +
 	"\rSettingsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x10\n" +
@@ -4810,15 +4809,15 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x05magic\x18\x05 \x01(\tR\x05magic\x12\x12\n" +
 	"\x04mask\x18\x06 \x01(\tR\x04mask\x12\x14\n" +
 	"\x05flags\x18\a \x01(\tR\x05flags\"\x17\n" +
-	"\x15SetupEmulatorResponse\"\x9b\x02\n" +
+	"\x15SetupEmulatorResponse\"\xb6\x02\n" +
 	"\x11ProxyVsockRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"vsock_port\x18\x02 \x01(\rR\tvsockPort\x12\x1d\n" +
 	"\n" +
 	"guest_path\x18\x03 \x01(\tR\tguestPath\x12=\n" +
-	"\x18guest_socket_permissions\x18\x04 \x01(\rH\x00R\x16guestSocketPermissions\x88\x01\x01\x12<\n" +
-	"\x06action\x18\x05 \x01(\x0e2$.sandbox.v3.ProxyVsockRequest.ActionR\x06action\"\x1e\n" +
+	"\x18guest_socket_permissions\x18\x04 \x01(\rH\x00R\x16guestSocketPermissions\x88\x01\x01\x12W\n" +
+	"\x06action\x18\x05 \x01(\x0e2?.com.apple.containerization.sandbox.v3.ProxyVsockRequest.ActionR\x06action\"\x1e\n" +
 	"\x06Action\x12\b\n" +
 	"\x04INTO\x10\x00\x12\n" +
 	"\n" +
@@ -4854,10 +4853,10 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x0esearch_domains\x18\x04 \x03(\tR\rsearchDomains\x12\x18\n" +
 	"\aoptions\x18\x05 \x03(\tR\aoptionsB\t\n" +
 	"\a_domain\"\x16\n" +
-	"\x14ConfigureDnsResponse\"\x9c\x02\n" +
+	"\x14ConfigureDnsResponse\"\xb7\x02\n" +
 	"\x15ConfigureHostsRequest\x12\x1a\n" +
-	"\blocation\x18\x01 \x01(\tR\blocation\x12F\n" +
-	"\aentries\x18\x02 \x03(\v2,.sandbox.v3.ConfigureHostsRequest.HostsEntryR\aentries\x12\x1d\n" +
+	"\blocation\x18\x01 \x01(\tR\blocation\x12a\n" +
+	"\aentries\x18\x02 \x03(\v2G.com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntryR\aentries\x12\x1d\n" +
 	"\acomment\x18\x03 \x01(\tH\x00R\acomment\x88\x01\x01\x1at\n" +
 	"\n" +
 	"HostsEntry\x12\x1d\n" +
@@ -4874,10 +4873,10 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x10NetworkInterface\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12\x1c\n" +
-	"\taddresses\x18\x03 \x03(\tR\taddresses\"\\\n" +
-	"\x1cGetNetworkInterfacesResponse\x12<\n" +
+	"\taddresses\x18\x03 \x03(\tR\taddresses\"w\n" +
+	"\x1cGetNetworkInterfacesResponse\x12W\n" +
 	"\n" +
-	"interfaces\x18\x01 \x03(\v2\x1c.sandbox.v3.NetworkInterfaceR\n" +
+	"interfaces\x18\x01 \x03(\v27.com.apple.containerization.sandbox.v3.NetworkInterfaceR\n" +
 	"interfaces\"7\n" +
 	"\vKillRequest\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x05R\x03pid\x12\x16\n" +
@@ -4885,24 +4884,24 @@ const file_sandbox_proto_rawDesc = "" +
 	"\fKillResponse\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\"\r\n" +
 	"\vSyncRequest\"\x0e\n" +
-	"\fSyncResponse\"{\n" +
+	"\fSyncResponse\"\x96\x01\n" +
 	"\x1aContainerStatisticsRequest\x12#\n" +
-	"\rcontainer_ids\x18\x01 \x03(\tR\fcontainerIds\x128\n" +
+	"\rcontainer_ids\x18\x01 \x03(\tR\fcontainerIds\x12S\n" +
 	"\n" +
-	"categories\x18\x02 \x03(\x0e2\x18.sandbox.v3.StatCategoryR\n" +
-	"categories\"Y\n" +
-	"\x1bContainerStatisticsResponse\x12:\n" +
+	"categories\x18\x02 \x03(\x0e23.com.apple.containerization.sandbox.v3.StatCategoryR\n" +
+	"categories\"t\n" +
+	"\x1bContainerStatisticsResponse\x12U\n" +
 	"\n" +
-	"containers\x18\x01 \x03(\v2\x1a.sandbox.v3.ContainerStatsR\n" +
-	"containers\"\xee\x02\n" +
+	"containers\x18\x01 \x03(\v25.com.apple.containerization.sandbox.v3.ContainerStatsR\n" +
+	"containers\"\x90\x04\n" +
 	"\x0eContainerStats\x12!\n" +
-	"\fcontainer_id\x18\x01 \x01(\tR\vcontainerId\x122\n" +
-	"\aprocess\x18\x02 \x01(\v2\x18.sandbox.v3.ProcessStatsR\aprocess\x12/\n" +
-	"\x06memory\x18\x03 \x01(\v2\x17.sandbox.v3.MemoryStatsR\x06memory\x12&\n" +
-	"\x03cpu\x18\x04 \x01(\v2\x14.sandbox.v3.CPUStatsR\x03cpu\x123\n" +
-	"\bblock_io\x18\x05 \x01(\v2\x18.sandbox.v3.BlockIOStatsR\ablockIo\x124\n" +
-	"\bnetworks\x18\x06 \x03(\v2\x18.sandbox.v3.NetworkStatsR\bnetworks\x12A\n" +
-	"\rmemory_events\x18\a \x01(\v2\x1c.sandbox.v3.MemoryEventStatsR\fmemoryEvents\">\n" +
+	"\fcontainer_id\x18\x01 \x01(\tR\vcontainerId\x12M\n" +
+	"\aprocess\x18\x02 \x01(\v23.com.apple.containerization.sandbox.v3.ProcessStatsR\aprocess\x12J\n" +
+	"\x06memory\x18\x03 \x01(\v22.com.apple.containerization.sandbox.v3.MemoryStatsR\x06memory\x12A\n" +
+	"\x03cpu\x18\x04 \x01(\v2/.com.apple.containerization.sandbox.v3.CPUStatsR\x03cpu\x12N\n" +
+	"\bblock_io\x18\x05 \x01(\v23.com.apple.containerization.sandbox.v3.BlockIOStatsR\ablockIo\x12O\n" +
+	"\bnetworks\x18\x06 \x03(\v23.com.apple.containerization.sandbox.v3.NetworkStatsR\bnetworks\x12\\\n" +
+	"\rmemory_events\x18\a \x01(\v27.com.apple.containerization.sandbox.v3.MemoryEventStatsR\fmemoryEvents\">\n" +
 	"\fProcessStats\x12\x18\n" +
 	"\acurrent\x18\x01 \x01(\x04R\acurrent\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x04R\x05limit\"\xde\x02\n" +
@@ -4929,9 +4928,9 @@ const file_sandbox_proto_rawDesc = "" +
 	"systemUsec\x12-\n" +
 	"\x12throttling_periods\x18\x04 \x01(\x04R\x11throttlingPeriods\x12+\n" +
 	"\x11throttled_periods\x18\x05 \x01(\x04R\x10throttledPeriods\x12.\n" +
-	"\x13throttled_time_usec\x18\x06 \x01(\x04R\x11throttledTimeUsec\"B\n" +
-	"\fBlockIOStats\x122\n" +
-	"\adevices\x18\x01 \x03(\v2\x18.sandbox.v3.BlockIOEntryR\adevices\"\xce\x01\n" +
+	"\x13throttled_time_usec\x18\x06 \x01(\x04R\x11throttledTimeUsec\"]\n" +
+	"\fBlockIOStats\x12M\n" +
+	"\adevices\x18\x01 \x03(\v23.com.apple.containerization.sandbox.v3.BlockIOEntryR\adevices\"\xce\x01\n" +
 	"\fBlockIOEntry\x12\x14\n" +
 	"\x05major\x18\x01 \x01(\x04R\x05major\x12\x14\n" +
 	"\x05minor\x18\x02 \x01(\x04R\x05minor\x12\x1d\n" +
@@ -4963,41 +4962,41 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x11STAT_CATEGORY_CPU\x10\x03\x12\x1a\n" +
 	"\x16STAT_CATEGORY_BLOCK_IO\x10\x04\x12\x19\n" +
 	"\x15STAT_CATEGORY_NETWORK\x10\x05\x12\x1f\n" +
-	"\x1bSTAT_CATEGORY_MEMORY_EVENTS\x10\x062\xb1\x13\n" +
-	"\x0eSandboxContext\x12<\n" +
-	"\x05Mount\x12\x18.sandbox.v3.MountRequest\x1a\x19.sandbox.v3.MountResponse\x12?\n" +
-	"\x06Umount\x12\x19.sandbox.v3.UmountRequest\x1a\x1a.sandbox.v3.UmountResponse\x12?\n" +
-	"\x06Setenv\x12\x19.sandbox.v3.SetenvRequest\x1a\x1a.sandbox.v3.SetenvResponse\x12?\n" +
-	"\x06Getenv\x12\x19.sandbox.v3.GetenvRequest\x1a\x1a.sandbox.v3.GetenvResponse\x12<\n" +
-	"\x05Mkdir\x12\x18.sandbox.v3.MkdirRequest\x1a\x19.sandbox.v3.MkdirResponse\x12?\n" +
-	"\x06Sysctl\x12\x19.sandbox.v3.SysctlRequest\x1a\x1a.sandbox.v3.SysctlResponse\x12B\n" +
-	"\aSetTime\x12\x1a.sandbox.v3.SetTimeRequest\x1a\x1b.sandbox.v3.SetTimeResponse\x12T\n" +
-	"\rSetupEmulator\x12 .sandbox.v3.SetupEmulatorRequest\x1a!.sandbox.v3.SetupEmulatorResponse\x12H\n" +
-	"\tWriteFile\x12\x1c.sandbox.v3.WriteFileRequest\x1a\x1d.sandbox.v3.WriteFileResponse\x12;\n" +
-	"\x04Copy\x12\x17.sandbox.v3.CopyRequest\x1a\x18.sandbox.v3.CopyResponse0\x01\x12?\n" +
-	"\x06CopyIn\x12\x17.sandbox.v3.CopyInChunk\x1a\x1a.sandbox.v3.CopyInResponse(\x01\x12A\n" +
-	"\aCopyOut\x12\x1a.sandbox.v3.CopyOutRequest\x1a\x18.sandbox.v3.CopyOutChunk0\x01\x129\n" +
-	"\x04Stat\x12\x17.sandbox.v3.StatRequest\x1a\x18.sandbox.v3.StatResponse\x12T\n" +
-	"\rCreateProcess\x12 .sandbox.v3.CreateProcessRequest\x1a!.sandbox.v3.CreateProcessResponse\x12T\n" +
-	"\rDeleteProcess\x12 .sandbox.v3.DeleteProcessRequest\x1a!.sandbox.v3.DeleteProcessResponse\x12Q\n" +
-	"\fStartProcess\x12\x1f.sandbox.v3.StartProcessRequest\x1a .sandbox.v3.StartProcessResponse\x12N\n" +
-	"\vKillProcess\x12\x1e.sandbox.v3.KillProcessRequest\x1a\x1f.sandbox.v3.KillProcessResponse\x12N\n" +
-	"\vWaitProcess\x12\x1e.sandbox.v3.WaitProcessRequest\x1a\x1f.sandbox.v3.WaitProcessResponse\x12T\n" +
-	"\rResizeProcess\x12 .sandbox.v3.ResizeProcessRequest\x1a!.sandbox.v3.ResizeProcessResponse\x12`\n" +
-	"\x11CloseProcessStdin\x12$.sandbox.v3.CloseProcessStdinRequest\x1a%.sandbox.v3.CloseProcessStdinResponse\x12f\n" +
-	"\x13ContainerStatistics\x12&.sandbox.v3.ContainerStatisticsRequest\x1a'.sandbox.v3.ContainerStatisticsResponse\x12K\n" +
+	"\x1bSTAT_CATEGORY_MEMORY_EVENTS\x10\x062\x81!\n" +
+	"\x0eSandboxContext\x12r\n" +
+	"\x05Mount\x123.com.apple.containerization.sandbox.v3.MountRequest\x1a4.com.apple.containerization.sandbox.v3.MountResponse\x12u\n" +
+	"\x06Umount\x124.com.apple.containerization.sandbox.v3.UmountRequest\x1a5.com.apple.containerization.sandbox.v3.UmountResponse\x12u\n" +
+	"\x06Setenv\x124.com.apple.containerization.sandbox.v3.SetenvRequest\x1a5.com.apple.containerization.sandbox.v3.SetenvResponse\x12u\n" +
+	"\x06Getenv\x124.com.apple.containerization.sandbox.v3.GetenvRequest\x1a5.com.apple.containerization.sandbox.v3.GetenvResponse\x12r\n" +
+	"\x05Mkdir\x123.com.apple.containerization.sandbox.v3.MkdirRequest\x1a4.com.apple.containerization.sandbox.v3.MkdirResponse\x12u\n" +
+	"\x06Sysctl\x124.com.apple.containerization.sandbox.v3.SysctlRequest\x1a5.com.apple.containerization.sandbox.v3.SysctlResponse\x12x\n" +
+	"\aSetTime\x125.com.apple.containerization.sandbox.v3.SetTimeRequest\x1a6.com.apple.containerization.sandbox.v3.SetTimeResponse\x12\x8a\x01\n" +
+	"\rSetupEmulator\x12;.com.apple.containerization.sandbox.v3.SetupEmulatorRequest\x1a<.com.apple.containerization.sandbox.v3.SetupEmulatorResponse\x12~\n" +
+	"\tWriteFile\x127.com.apple.containerization.sandbox.v3.WriteFileRequest\x1a8.com.apple.containerization.sandbox.v3.WriteFileResponse\x12q\n" +
+	"\x04Copy\x122.com.apple.containerization.sandbox.v3.CopyRequest\x1a3.com.apple.containerization.sandbox.v3.CopyResponse0\x01\x12u\n" +
+	"\x06CopyIn\x122.com.apple.containerization.sandbox.v3.CopyInChunk\x1a5.com.apple.containerization.sandbox.v3.CopyInResponse(\x01\x12w\n" +
+	"\aCopyOut\x125.com.apple.containerization.sandbox.v3.CopyOutRequest\x1a3.com.apple.containerization.sandbox.v3.CopyOutChunk0\x01\x12o\n" +
+	"\x04Stat\x122.com.apple.containerization.sandbox.v3.StatRequest\x1a3.com.apple.containerization.sandbox.v3.StatResponse\x12\x8a\x01\n" +
+	"\rCreateProcess\x12;.com.apple.containerization.sandbox.v3.CreateProcessRequest\x1a<.com.apple.containerization.sandbox.v3.CreateProcessResponse\x12\x8a\x01\n" +
+	"\rDeleteProcess\x12;.com.apple.containerization.sandbox.v3.DeleteProcessRequest\x1a<.com.apple.containerization.sandbox.v3.DeleteProcessResponse\x12\x87\x01\n" +
+	"\fStartProcess\x12:.com.apple.containerization.sandbox.v3.StartProcessRequest\x1a;.com.apple.containerization.sandbox.v3.StartProcessResponse\x12\x84\x01\n" +
+	"\vKillProcess\x129.com.apple.containerization.sandbox.v3.KillProcessRequest\x1a:.com.apple.containerization.sandbox.v3.KillProcessResponse\x12\x84\x01\n" +
+	"\vWaitProcess\x129.com.apple.containerization.sandbox.v3.WaitProcessRequest\x1a:.com.apple.containerization.sandbox.v3.WaitProcessResponse\x12\x8a\x01\n" +
+	"\rResizeProcess\x12;.com.apple.containerization.sandbox.v3.ResizeProcessRequest\x1a<.com.apple.containerization.sandbox.v3.ResizeProcessResponse\x12\x96\x01\n" +
+	"\x11CloseProcessStdin\x12?.com.apple.containerization.sandbox.v3.CloseProcessStdinRequest\x1a@.com.apple.containerization.sandbox.v3.CloseProcessStdinResponse\x12\x9c\x01\n" +
+	"\x13ContainerStatistics\x12A.com.apple.containerization.sandbox.v3.ContainerStatisticsRequest\x1aB.com.apple.containerization.sandbox.v3.ContainerStatisticsResponse\x12\x81\x01\n" +
 	"\n" +
-	"ProxyVsock\x12\x1d.sandbox.v3.ProxyVsockRequest\x1a\x1e.sandbox.v3.ProxyVsockResponse\x12W\n" +
-	"\x0eStopVsockProxy\x12!.sandbox.v3.StopVsockProxyRequest\x1a\".sandbox.v3.StopVsockProxyResponse\x12H\n" +
-	"\tIpLinkSet\x12\x1c.sandbox.v3.IpLinkSetRequest\x1a\x1d.sandbox.v3.IpLinkSetResponse\x12H\n" +
-	"\tIpAddrAdd\x12\x1c.sandbox.v3.IpAddrAddRequest\x1a\x1d.sandbox.v3.IpAddrAddResponse\x12W\n" +
-	"\x0eIpRouteAddLink\x12!.sandbox.v3.IpRouteAddLinkRequest\x1a\".sandbox.v3.IpRouteAddLinkResponse\x12`\n" +
-	"\x11IpRouteAddDefault\x12$.sandbox.v3.IpRouteAddDefaultRequest\x1a%.sandbox.v3.IpRouteAddDefaultResponse\x12Q\n" +
-	"\fConfigureDns\x12\x1f.sandbox.v3.ConfigureDnsRequest\x1a .sandbox.v3.ConfigureDnsResponse\x12W\n" +
-	"\x0eConfigureHosts\x12!.sandbox.v3.ConfigureHostsRequest\x1a\".sandbox.v3.ConfigureHostsResponse\x12i\n" +
-	"\x14GetNetworkInterfaces\x12'.sandbox.v3.GetNetworkInterfacesRequest\x1a(.sandbox.v3.GetNetworkInterfacesResponse\x129\n" +
-	"\x04Sync\x12\x17.sandbox.v3.SyncRequest\x1a\x18.sandbox.v3.SyncResponse\x129\n" +
-	"\x04Kill\x12\x17.sandbox.v3.KillRequest\x1a\x18.sandbox.v3.KillResponseB#Z!github.com/tmc/vz-container/protob\x06proto3"
+	"ProxyVsock\x128.com.apple.containerization.sandbox.v3.ProxyVsockRequest\x1a9.com.apple.containerization.sandbox.v3.ProxyVsockResponse\x12\x8d\x01\n" +
+	"\x0eStopVsockProxy\x12<.com.apple.containerization.sandbox.v3.StopVsockProxyRequest\x1a=.com.apple.containerization.sandbox.v3.StopVsockProxyResponse\x12~\n" +
+	"\tIpLinkSet\x127.com.apple.containerization.sandbox.v3.IpLinkSetRequest\x1a8.com.apple.containerization.sandbox.v3.IpLinkSetResponse\x12~\n" +
+	"\tIpAddrAdd\x127.com.apple.containerization.sandbox.v3.IpAddrAddRequest\x1a8.com.apple.containerization.sandbox.v3.IpAddrAddResponse\x12\x8d\x01\n" +
+	"\x0eIpRouteAddLink\x12<.com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest\x1a=.com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse\x12\x96\x01\n" +
+	"\x11IpRouteAddDefault\x12?.com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest\x1a@.com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse\x12\x87\x01\n" +
+	"\fConfigureDns\x12:.com.apple.containerization.sandbox.v3.ConfigureDnsRequest\x1a;.com.apple.containerization.sandbox.v3.ConfigureDnsResponse\x12\x8d\x01\n" +
+	"\x0eConfigureHosts\x12<.com.apple.containerization.sandbox.v3.ConfigureHostsRequest\x1a=.com.apple.containerization.sandbox.v3.ConfigureHostsResponse\x12\x9f\x01\n" +
+	"\x14GetNetworkInterfaces\x12B.com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest\x1aC.com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse\x12o\n" +
+	"\x04Sync\x122.com.apple.containerization.sandbox.v3.SyncRequest\x1a3.com.apple.containerization.sandbox.v3.SyncResponse\x12o\n" +
+	"\x04Kill\x122.com.apple.containerization.sandbox.v3.KillRequest\x1a3.com.apple.containerization.sandbox.v3.KillResponseB#Z!github.com/tmc/vz-container/protob\x06proto3"
 
 var (
 	file_sandbox_proto_rawDescOnce sync.Once
@@ -5014,180 +5013,180 @@ func file_sandbox_proto_rawDescGZIP() []byte {
 var file_sandbox_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_sandbox_proto_goTypes = []any{
-	(StatCategory)(0),                        // 0: sandbox.v3.StatCategory
-	(CopyRequest_Direction)(0),               // 1: sandbox.v3.CopyRequest.Direction
-	(CopyResponse_Status)(0),                 // 2: sandbox.v3.CopyResponse.Status
-	(ProxyVsockRequest_Action)(0),            // 3: sandbox.v3.ProxyVsockRequest.Action
-	(*Stdio)(nil),                            // 4: sandbox.v3.Stdio
-	(*CreateProcessRequest)(nil),             // 5: sandbox.v3.CreateProcessRequest
-	(*CreateProcessResponse)(nil),            // 6: sandbox.v3.CreateProcessResponse
-	(*StartProcessRequest)(nil),              // 7: sandbox.v3.StartProcessRequest
-	(*StartProcessResponse)(nil),             // 8: sandbox.v3.StartProcessResponse
-	(*WaitProcessRequest)(nil),               // 9: sandbox.v3.WaitProcessRequest
-	(*WaitProcessResponse)(nil),              // 10: sandbox.v3.WaitProcessResponse
-	(*KillProcessRequest)(nil),               // 11: sandbox.v3.KillProcessRequest
-	(*KillProcessResponse)(nil),              // 12: sandbox.v3.KillProcessResponse
-	(*DeleteProcessRequest)(nil),             // 13: sandbox.v3.DeleteProcessRequest
-	(*DeleteProcessResponse)(nil),            // 14: sandbox.v3.DeleteProcessResponse
-	(*ResizeProcessRequest)(nil),             // 15: sandbox.v3.ResizeProcessRequest
-	(*ResizeProcessResponse)(nil),            // 16: sandbox.v3.ResizeProcessResponse
-	(*CloseProcessStdinRequest)(nil),         // 17: sandbox.v3.CloseProcessStdinRequest
-	(*CloseProcessStdinResponse)(nil),        // 18: sandbox.v3.CloseProcessStdinResponse
-	(*MountRequest)(nil),                     // 19: sandbox.v3.MountRequest
-	(*MountResponse)(nil),                    // 20: sandbox.v3.MountResponse
-	(*UmountRequest)(nil),                    // 21: sandbox.v3.UmountRequest
-	(*UmountResponse)(nil),                   // 22: sandbox.v3.UmountResponse
-	(*MkdirRequest)(nil),                     // 23: sandbox.v3.MkdirRequest
-	(*MkdirResponse)(nil),                    // 24: sandbox.v3.MkdirResponse
-	(*WriteFileRequest)(nil),                 // 25: sandbox.v3.WriteFileRequest
-	(*WriteFileResponse)(nil),                // 26: sandbox.v3.WriteFileResponse
-	(*CopyRequest)(nil),                      // 27: sandbox.v3.CopyRequest
-	(*CopyResponse)(nil),                     // 28: sandbox.v3.CopyResponse
-	(*CopyInChunk)(nil),                      // 29: sandbox.v3.CopyInChunk
-	(*CopyInInit)(nil),                       // 30: sandbox.v3.CopyInInit
-	(*CopyInResponse)(nil),                   // 31: sandbox.v3.CopyInResponse
-	(*CopyOutRequest)(nil),                   // 32: sandbox.v3.CopyOutRequest
-	(*CopyOutChunk)(nil),                     // 33: sandbox.v3.CopyOutChunk
-	(*CopyOutInit)(nil),                      // 34: sandbox.v3.CopyOutInit
-	(*StatRequest)(nil),                      // 35: sandbox.v3.StatRequest
-	(*Stat)(nil),                             // 36: sandbox.v3.Stat
-	(*StatResponse)(nil),                     // 37: sandbox.v3.StatResponse
-	(*SetenvRequest)(nil),                    // 38: sandbox.v3.SetenvRequest
-	(*SetenvResponse)(nil),                   // 39: sandbox.v3.SetenvResponse
-	(*GetenvRequest)(nil),                    // 40: sandbox.v3.GetenvRequest
-	(*GetenvResponse)(nil),                   // 41: sandbox.v3.GetenvResponse
-	(*SysctlRequest)(nil),                    // 42: sandbox.v3.SysctlRequest
-	(*SysctlResponse)(nil),                   // 43: sandbox.v3.SysctlResponse
-	(*SetTimeRequest)(nil),                   // 44: sandbox.v3.SetTimeRequest
-	(*SetTimeResponse)(nil),                  // 45: sandbox.v3.SetTimeResponse
-	(*SetupEmulatorRequest)(nil),             // 46: sandbox.v3.SetupEmulatorRequest
-	(*SetupEmulatorResponse)(nil),            // 47: sandbox.v3.SetupEmulatorResponse
-	(*ProxyVsockRequest)(nil),                // 48: sandbox.v3.ProxyVsockRequest
-	(*ProxyVsockResponse)(nil),               // 49: sandbox.v3.ProxyVsockResponse
-	(*StopVsockProxyRequest)(nil),            // 50: sandbox.v3.StopVsockProxyRequest
-	(*StopVsockProxyResponse)(nil),           // 51: sandbox.v3.StopVsockProxyResponse
-	(*IpLinkSetRequest)(nil),                 // 52: sandbox.v3.IpLinkSetRequest
-	(*IpLinkSetResponse)(nil),                // 53: sandbox.v3.IpLinkSetResponse
-	(*IpAddrAddRequest)(nil),                 // 54: sandbox.v3.IpAddrAddRequest
-	(*IpAddrAddResponse)(nil),                // 55: sandbox.v3.IpAddrAddResponse
-	(*IpRouteAddLinkRequest)(nil),            // 56: sandbox.v3.IpRouteAddLinkRequest
-	(*IpRouteAddLinkResponse)(nil),           // 57: sandbox.v3.IpRouteAddLinkResponse
-	(*IpRouteAddDefaultRequest)(nil),         // 58: sandbox.v3.IpRouteAddDefaultRequest
-	(*IpRouteAddDefaultResponse)(nil),        // 59: sandbox.v3.IpRouteAddDefaultResponse
-	(*ConfigureDnsRequest)(nil),              // 60: sandbox.v3.ConfigureDnsRequest
-	(*ConfigureDnsResponse)(nil),             // 61: sandbox.v3.ConfigureDnsResponse
-	(*ConfigureHostsRequest)(nil),            // 62: sandbox.v3.ConfigureHostsRequest
-	(*ConfigureHostsResponse)(nil),           // 63: sandbox.v3.ConfigureHostsResponse
-	(*GetNetworkInterfacesRequest)(nil),      // 64: sandbox.v3.GetNetworkInterfacesRequest
-	(*NetworkInterface)(nil),                 // 65: sandbox.v3.NetworkInterface
-	(*GetNetworkInterfacesResponse)(nil),     // 66: sandbox.v3.GetNetworkInterfacesResponse
-	(*KillRequest)(nil),                      // 67: sandbox.v3.KillRequest
-	(*KillResponse)(nil),                     // 68: sandbox.v3.KillResponse
-	(*SyncRequest)(nil),                      // 69: sandbox.v3.SyncRequest
-	(*SyncResponse)(nil),                     // 70: sandbox.v3.SyncResponse
-	(*ContainerStatisticsRequest)(nil),       // 71: sandbox.v3.ContainerStatisticsRequest
-	(*ContainerStatisticsResponse)(nil),      // 72: sandbox.v3.ContainerStatisticsResponse
-	(*ContainerStats)(nil),                   // 73: sandbox.v3.ContainerStats
-	(*ProcessStats)(nil),                     // 74: sandbox.v3.ProcessStats
-	(*MemoryStats)(nil),                      // 75: sandbox.v3.MemoryStats
-	(*CPUStats)(nil),                         // 76: sandbox.v3.CPUStats
-	(*BlockIOStats)(nil),                     // 77: sandbox.v3.BlockIOStats
-	(*BlockIOEntry)(nil),                     // 78: sandbox.v3.BlockIOEntry
-	(*NetworkStats)(nil),                     // 79: sandbox.v3.NetworkStats
-	(*MemoryEventStats)(nil),                 // 80: sandbox.v3.MemoryEventStats
-	(*WriteFileRequest_WriteFileFlags)(nil),  // 81: sandbox.v3.WriteFileRequest.WriteFileFlags
-	nil,                                      // 82: sandbox.v3.SysctlRequest.SettingsEntry
-	(*ConfigureHostsRequest_HostsEntry)(nil), // 83: sandbox.v3.ConfigureHostsRequest.HostsEntry
+	(StatCategory)(0),                        // 0: com.apple.containerization.sandbox.v3.StatCategory
+	(CopyRequest_Direction)(0),               // 1: com.apple.containerization.sandbox.v3.CopyRequest.Direction
+	(CopyResponse_Status)(0),                 // 2: com.apple.containerization.sandbox.v3.CopyResponse.Status
+	(ProxyVsockRequest_Action)(0),            // 3: com.apple.containerization.sandbox.v3.ProxyVsockRequest.Action
+	(*Stdio)(nil),                            // 4: com.apple.containerization.sandbox.v3.Stdio
+	(*CreateProcessRequest)(nil),             // 5: com.apple.containerization.sandbox.v3.CreateProcessRequest
+	(*CreateProcessResponse)(nil),            // 6: com.apple.containerization.sandbox.v3.CreateProcessResponse
+	(*StartProcessRequest)(nil),              // 7: com.apple.containerization.sandbox.v3.StartProcessRequest
+	(*StartProcessResponse)(nil),             // 8: com.apple.containerization.sandbox.v3.StartProcessResponse
+	(*WaitProcessRequest)(nil),               // 9: com.apple.containerization.sandbox.v3.WaitProcessRequest
+	(*WaitProcessResponse)(nil),              // 10: com.apple.containerization.sandbox.v3.WaitProcessResponse
+	(*KillProcessRequest)(nil),               // 11: com.apple.containerization.sandbox.v3.KillProcessRequest
+	(*KillProcessResponse)(nil),              // 12: com.apple.containerization.sandbox.v3.KillProcessResponse
+	(*DeleteProcessRequest)(nil),             // 13: com.apple.containerization.sandbox.v3.DeleteProcessRequest
+	(*DeleteProcessResponse)(nil),            // 14: com.apple.containerization.sandbox.v3.DeleteProcessResponse
+	(*ResizeProcessRequest)(nil),             // 15: com.apple.containerization.sandbox.v3.ResizeProcessRequest
+	(*ResizeProcessResponse)(nil),            // 16: com.apple.containerization.sandbox.v3.ResizeProcessResponse
+	(*CloseProcessStdinRequest)(nil),         // 17: com.apple.containerization.sandbox.v3.CloseProcessStdinRequest
+	(*CloseProcessStdinResponse)(nil),        // 18: com.apple.containerization.sandbox.v3.CloseProcessStdinResponse
+	(*MountRequest)(nil),                     // 19: com.apple.containerization.sandbox.v3.MountRequest
+	(*MountResponse)(nil),                    // 20: com.apple.containerization.sandbox.v3.MountResponse
+	(*UmountRequest)(nil),                    // 21: com.apple.containerization.sandbox.v3.UmountRequest
+	(*UmountResponse)(nil),                   // 22: com.apple.containerization.sandbox.v3.UmountResponse
+	(*MkdirRequest)(nil),                     // 23: com.apple.containerization.sandbox.v3.MkdirRequest
+	(*MkdirResponse)(nil),                    // 24: com.apple.containerization.sandbox.v3.MkdirResponse
+	(*WriteFileRequest)(nil),                 // 25: com.apple.containerization.sandbox.v3.WriteFileRequest
+	(*WriteFileResponse)(nil),                // 26: com.apple.containerization.sandbox.v3.WriteFileResponse
+	(*CopyRequest)(nil),                      // 27: com.apple.containerization.sandbox.v3.CopyRequest
+	(*CopyResponse)(nil),                     // 28: com.apple.containerization.sandbox.v3.CopyResponse
+	(*CopyInChunk)(nil),                      // 29: com.apple.containerization.sandbox.v3.CopyInChunk
+	(*CopyInInit)(nil),                       // 30: com.apple.containerization.sandbox.v3.CopyInInit
+	(*CopyInResponse)(nil),                   // 31: com.apple.containerization.sandbox.v3.CopyInResponse
+	(*CopyOutRequest)(nil),                   // 32: com.apple.containerization.sandbox.v3.CopyOutRequest
+	(*CopyOutChunk)(nil),                     // 33: com.apple.containerization.sandbox.v3.CopyOutChunk
+	(*CopyOutInit)(nil),                      // 34: com.apple.containerization.sandbox.v3.CopyOutInit
+	(*StatRequest)(nil),                      // 35: com.apple.containerization.sandbox.v3.StatRequest
+	(*Stat)(nil),                             // 36: com.apple.containerization.sandbox.v3.Stat
+	(*StatResponse)(nil),                     // 37: com.apple.containerization.sandbox.v3.StatResponse
+	(*SetenvRequest)(nil),                    // 38: com.apple.containerization.sandbox.v3.SetenvRequest
+	(*SetenvResponse)(nil),                   // 39: com.apple.containerization.sandbox.v3.SetenvResponse
+	(*GetenvRequest)(nil),                    // 40: com.apple.containerization.sandbox.v3.GetenvRequest
+	(*GetenvResponse)(nil),                   // 41: com.apple.containerization.sandbox.v3.GetenvResponse
+	(*SysctlRequest)(nil),                    // 42: com.apple.containerization.sandbox.v3.SysctlRequest
+	(*SysctlResponse)(nil),                   // 43: com.apple.containerization.sandbox.v3.SysctlResponse
+	(*SetTimeRequest)(nil),                   // 44: com.apple.containerization.sandbox.v3.SetTimeRequest
+	(*SetTimeResponse)(nil),                  // 45: com.apple.containerization.sandbox.v3.SetTimeResponse
+	(*SetupEmulatorRequest)(nil),             // 46: com.apple.containerization.sandbox.v3.SetupEmulatorRequest
+	(*SetupEmulatorResponse)(nil),            // 47: com.apple.containerization.sandbox.v3.SetupEmulatorResponse
+	(*ProxyVsockRequest)(nil),                // 48: com.apple.containerization.sandbox.v3.ProxyVsockRequest
+	(*ProxyVsockResponse)(nil),               // 49: com.apple.containerization.sandbox.v3.ProxyVsockResponse
+	(*StopVsockProxyRequest)(nil),            // 50: com.apple.containerization.sandbox.v3.StopVsockProxyRequest
+	(*StopVsockProxyResponse)(nil),           // 51: com.apple.containerization.sandbox.v3.StopVsockProxyResponse
+	(*IpLinkSetRequest)(nil),                 // 52: com.apple.containerization.sandbox.v3.IpLinkSetRequest
+	(*IpLinkSetResponse)(nil),                // 53: com.apple.containerization.sandbox.v3.IpLinkSetResponse
+	(*IpAddrAddRequest)(nil),                 // 54: com.apple.containerization.sandbox.v3.IpAddrAddRequest
+	(*IpAddrAddResponse)(nil),                // 55: com.apple.containerization.sandbox.v3.IpAddrAddResponse
+	(*IpRouteAddLinkRequest)(nil),            // 56: com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest
+	(*IpRouteAddLinkResponse)(nil),           // 57: com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse
+	(*IpRouteAddDefaultRequest)(nil),         // 58: com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest
+	(*IpRouteAddDefaultResponse)(nil),        // 59: com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse
+	(*ConfigureDnsRequest)(nil),              // 60: com.apple.containerization.sandbox.v3.ConfigureDnsRequest
+	(*ConfigureDnsResponse)(nil),             // 61: com.apple.containerization.sandbox.v3.ConfigureDnsResponse
+	(*ConfigureHostsRequest)(nil),            // 62: com.apple.containerization.sandbox.v3.ConfigureHostsRequest
+	(*ConfigureHostsResponse)(nil),           // 63: com.apple.containerization.sandbox.v3.ConfigureHostsResponse
+	(*GetNetworkInterfacesRequest)(nil),      // 64: com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest
+	(*NetworkInterface)(nil),                 // 65: com.apple.containerization.sandbox.v3.NetworkInterface
+	(*GetNetworkInterfacesResponse)(nil),     // 66: com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse
+	(*KillRequest)(nil),                      // 67: com.apple.containerization.sandbox.v3.KillRequest
+	(*KillResponse)(nil),                     // 68: com.apple.containerization.sandbox.v3.KillResponse
+	(*SyncRequest)(nil),                      // 69: com.apple.containerization.sandbox.v3.SyncRequest
+	(*SyncResponse)(nil),                     // 70: com.apple.containerization.sandbox.v3.SyncResponse
+	(*ContainerStatisticsRequest)(nil),       // 71: com.apple.containerization.sandbox.v3.ContainerStatisticsRequest
+	(*ContainerStatisticsResponse)(nil),      // 72: com.apple.containerization.sandbox.v3.ContainerStatisticsResponse
+	(*ContainerStats)(nil),                   // 73: com.apple.containerization.sandbox.v3.ContainerStats
+	(*ProcessStats)(nil),                     // 74: com.apple.containerization.sandbox.v3.ProcessStats
+	(*MemoryStats)(nil),                      // 75: com.apple.containerization.sandbox.v3.MemoryStats
+	(*CPUStats)(nil),                         // 76: com.apple.containerization.sandbox.v3.CPUStats
+	(*BlockIOStats)(nil),                     // 77: com.apple.containerization.sandbox.v3.BlockIOStats
+	(*BlockIOEntry)(nil),                     // 78: com.apple.containerization.sandbox.v3.BlockIOEntry
+	(*NetworkStats)(nil),                     // 79: com.apple.containerization.sandbox.v3.NetworkStats
+	(*MemoryEventStats)(nil),                 // 80: com.apple.containerization.sandbox.v3.MemoryEventStats
+	(*WriteFileRequest_WriteFileFlags)(nil),  // 81: com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlags
+	nil,                                      // 82: com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntry
+	(*ConfigureHostsRequest_HostsEntry)(nil), // 83: com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntry
 	(*timestamppb.Timestamp)(nil),            // 84: google.protobuf.Timestamp
 }
 var file_sandbox_proto_depIdxs = []int32{
-	84, // 0: sandbox.v3.WaitProcessResponse.exited_at:type_name -> google.protobuf.Timestamp
-	81, // 1: sandbox.v3.WriteFileRequest.flags:type_name -> sandbox.v3.WriteFileRequest.WriteFileFlags
-	1,  // 2: sandbox.v3.CopyRequest.direction:type_name -> sandbox.v3.CopyRequest.Direction
-	2,  // 3: sandbox.v3.CopyResponse.status:type_name -> sandbox.v3.CopyResponse.Status
-	30, // 4: sandbox.v3.CopyInChunk.init:type_name -> sandbox.v3.CopyInInit
-	34, // 5: sandbox.v3.CopyOutChunk.init:type_name -> sandbox.v3.CopyOutInit
-	84, // 6: sandbox.v3.Stat.atime:type_name -> google.protobuf.Timestamp
-	84, // 7: sandbox.v3.Stat.mtime:type_name -> google.protobuf.Timestamp
-	84, // 8: sandbox.v3.Stat.ctime:type_name -> google.protobuf.Timestamp
-	36, // 9: sandbox.v3.StatResponse.stat:type_name -> sandbox.v3.Stat
-	82, // 10: sandbox.v3.SysctlRequest.settings:type_name -> sandbox.v3.SysctlRequest.SettingsEntry
-	3,  // 11: sandbox.v3.ProxyVsockRequest.action:type_name -> sandbox.v3.ProxyVsockRequest.Action
-	83, // 12: sandbox.v3.ConfigureHostsRequest.entries:type_name -> sandbox.v3.ConfigureHostsRequest.HostsEntry
-	65, // 13: sandbox.v3.GetNetworkInterfacesResponse.interfaces:type_name -> sandbox.v3.NetworkInterface
-	0,  // 14: sandbox.v3.ContainerStatisticsRequest.categories:type_name -> sandbox.v3.StatCategory
-	73, // 15: sandbox.v3.ContainerStatisticsResponse.containers:type_name -> sandbox.v3.ContainerStats
-	74, // 16: sandbox.v3.ContainerStats.process:type_name -> sandbox.v3.ProcessStats
-	75, // 17: sandbox.v3.ContainerStats.memory:type_name -> sandbox.v3.MemoryStats
-	76, // 18: sandbox.v3.ContainerStats.cpu:type_name -> sandbox.v3.CPUStats
-	77, // 19: sandbox.v3.ContainerStats.block_io:type_name -> sandbox.v3.BlockIOStats
-	79, // 20: sandbox.v3.ContainerStats.networks:type_name -> sandbox.v3.NetworkStats
-	80, // 21: sandbox.v3.ContainerStats.memory_events:type_name -> sandbox.v3.MemoryEventStats
-	78, // 22: sandbox.v3.BlockIOStats.devices:type_name -> sandbox.v3.BlockIOEntry
-	19, // 23: sandbox.v3.SandboxContext.Mount:input_type -> sandbox.v3.MountRequest
-	21, // 24: sandbox.v3.SandboxContext.Umount:input_type -> sandbox.v3.UmountRequest
-	38, // 25: sandbox.v3.SandboxContext.Setenv:input_type -> sandbox.v3.SetenvRequest
-	40, // 26: sandbox.v3.SandboxContext.Getenv:input_type -> sandbox.v3.GetenvRequest
-	23, // 27: sandbox.v3.SandboxContext.Mkdir:input_type -> sandbox.v3.MkdirRequest
-	42, // 28: sandbox.v3.SandboxContext.Sysctl:input_type -> sandbox.v3.SysctlRequest
-	44, // 29: sandbox.v3.SandboxContext.SetTime:input_type -> sandbox.v3.SetTimeRequest
-	46, // 30: sandbox.v3.SandboxContext.SetupEmulator:input_type -> sandbox.v3.SetupEmulatorRequest
-	25, // 31: sandbox.v3.SandboxContext.WriteFile:input_type -> sandbox.v3.WriteFileRequest
-	27, // 32: sandbox.v3.SandboxContext.Copy:input_type -> sandbox.v3.CopyRequest
-	29, // 33: sandbox.v3.SandboxContext.CopyIn:input_type -> sandbox.v3.CopyInChunk
-	32, // 34: sandbox.v3.SandboxContext.CopyOut:input_type -> sandbox.v3.CopyOutRequest
-	35, // 35: sandbox.v3.SandboxContext.Stat:input_type -> sandbox.v3.StatRequest
-	5,  // 36: sandbox.v3.SandboxContext.CreateProcess:input_type -> sandbox.v3.CreateProcessRequest
-	13, // 37: sandbox.v3.SandboxContext.DeleteProcess:input_type -> sandbox.v3.DeleteProcessRequest
-	7,  // 38: sandbox.v3.SandboxContext.StartProcess:input_type -> sandbox.v3.StartProcessRequest
-	11, // 39: sandbox.v3.SandboxContext.KillProcess:input_type -> sandbox.v3.KillProcessRequest
-	9,  // 40: sandbox.v3.SandboxContext.WaitProcess:input_type -> sandbox.v3.WaitProcessRequest
-	15, // 41: sandbox.v3.SandboxContext.ResizeProcess:input_type -> sandbox.v3.ResizeProcessRequest
-	17, // 42: sandbox.v3.SandboxContext.CloseProcessStdin:input_type -> sandbox.v3.CloseProcessStdinRequest
-	71, // 43: sandbox.v3.SandboxContext.ContainerStatistics:input_type -> sandbox.v3.ContainerStatisticsRequest
-	48, // 44: sandbox.v3.SandboxContext.ProxyVsock:input_type -> sandbox.v3.ProxyVsockRequest
-	50, // 45: sandbox.v3.SandboxContext.StopVsockProxy:input_type -> sandbox.v3.StopVsockProxyRequest
-	52, // 46: sandbox.v3.SandboxContext.IpLinkSet:input_type -> sandbox.v3.IpLinkSetRequest
-	54, // 47: sandbox.v3.SandboxContext.IpAddrAdd:input_type -> sandbox.v3.IpAddrAddRequest
-	56, // 48: sandbox.v3.SandboxContext.IpRouteAddLink:input_type -> sandbox.v3.IpRouteAddLinkRequest
-	58, // 49: sandbox.v3.SandboxContext.IpRouteAddDefault:input_type -> sandbox.v3.IpRouteAddDefaultRequest
-	60, // 50: sandbox.v3.SandboxContext.ConfigureDns:input_type -> sandbox.v3.ConfigureDnsRequest
-	62, // 51: sandbox.v3.SandboxContext.ConfigureHosts:input_type -> sandbox.v3.ConfigureHostsRequest
-	64, // 52: sandbox.v3.SandboxContext.GetNetworkInterfaces:input_type -> sandbox.v3.GetNetworkInterfacesRequest
-	69, // 53: sandbox.v3.SandboxContext.Sync:input_type -> sandbox.v3.SyncRequest
-	67, // 54: sandbox.v3.SandboxContext.Kill:input_type -> sandbox.v3.KillRequest
-	20, // 55: sandbox.v3.SandboxContext.Mount:output_type -> sandbox.v3.MountResponse
-	22, // 56: sandbox.v3.SandboxContext.Umount:output_type -> sandbox.v3.UmountResponse
-	39, // 57: sandbox.v3.SandboxContext.Setenv:output_type -> sandbox.v3.SetenvResponse
-	41, // 58: sandbox.v3.SandboxContext.Getenv:output_type -> sandbox.v3.GetenvResponse
-	24, // 59: sandbox.v3.SandboxContext.Mkdir:output_type -> sandbox.v3.MkdirResponse
-	43, // 60: sandbox.v3.SandboxContext.Sysctl:output_type -> sandbox.v3.SysctlResponse
-	45, // 61: sandbox.v3.SandboxContext.SetTime:output_type -> sandbox.v3.SetTimeResponse
-	47, // 62: sandbox.v3.SandboxContext.SetupEmulator:output_type -> sandbox.v3.SetupEmulatorResponse
-	26, // 63: sandbox.v3.SandboxContext.WriteFile:output_type -> sandbox.v3.WriteFileResponse
-	28, // 64: sandbox.v3.SandboxContext.Copy:output_type -> sandbox.v3.CopyResponse
-	31, // 65: sandbox.v3.SandboxContext.CopyIn:output_type -> sandbox.v3.CopyInResponse
-	33, // 66: sandbox.v3.SandboxContext.CopyOut:output_type -> sandbox.v3.CopyOutChunk
-	37, // 67: sandbox.v3.SandboxContext.Stat:output_type -> sandbox.v3.StatResponse
-	6,  // 68: sandbox.v3.SandboxContext.CreateProcess:output_type -> sandbox.v3.CreateProcessResponse
-	14, // 69: sandbox.v3.SandboxContext.DeleteProcess:output_type -> sandbox.v3.DeleteProcessResponse
-	8,  // 70: sandbox.v3.SandboxContext.StartProcess:output_type -> sandbox.v3.StartProcessResponse
-	12, // 71: sandbox.v3.SandboxContext.KillProcess:output_type -> sandbox.v3.KillProcessResponse
-	10, // 72: sandbox.v3.SandboxContext.WaitProcess:output_type -> sandbox.v3.WaitProcessResponse
-	16, // 73: sandbox.v3.SandboxContext.ResizeProcess:output_type -> sandbox.v3.ResizeProcessResponse
-	18, // 74: sandbox.v3.SandboxContext.CloseProcessStdin:output_type -> sandbox.v3.CloseProcessStdinResponse
-	72, // 75: sandbox.v3.SandboxContext.ContainerStatistics:output_type -> sandbox.v3.ContainerStatisticsResponse
-	49, // 76: sandbox.v3.SandboxContext.ProxyVsock:output_type -> sandbox.v3.ProxyVsockResponse
-	51, // 77: sandbox.v3.SandboxContext.StopVsockProxy:output_type -> sandbox.v3.StopVsockProxyResponse
-	53, // 78: sandbox.v3.SandboxContext.IpLinkSet:output_type -> sandbox.v3.IpLinkSetResponse
-	55, // 79: sandbox.v3.SandboxContext.IpAddrAdd:output_type -> sandbox.v3.IpAddrAddResponse
-	57, // 80: sandbox.v3.SandboxContext.IpRouteAddLink:output_type -> sandbox.v3.IpRouteAddLinkResponse
-	59, // 81: sandbox.v3.SandboxContext.IpRouteAddDefault:output_type -> sandbox.v3.IpRouteAddDefaultResponse
-	61, // 82: sandbox.v3.SandboxContext.ConfigureDns:output_type -> sandbox.v3.ConfigureDnsResponse
-	63, // 83: sandbox.v3.SandboxContext.ConfigureHosts:output_type -> sandbox.v3.ConfigureHostsResponse
-	66, // 84: sandbox.v3.SandboxContext.GetNetworkInterfaces:output_type -> sandbox.v3.GetNetworkInterfacesResponse
-	70, // 85: sandbox.v3.SandboxContext.Sync:output_type -> sandbox.v3.SyncResponse
-	68, // 86: sandbox.v3.SandboxContext.Kill:output_type -> sandbox.v3.KillResponse
+	84, // 0: com.apple.containerization.sandbox.v3.WaitProcessResponse.exited_at:type_name -> google.protobuf.Timestamp
+	81, // 1: com.apple.containerization.sandbox.v3.WriteFileRequest.flags:type_name -> com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlags
+	1,  // 2: com.apple.containerization.sandbox.v3.CopyRequest.direction:type_name -> com.apple.containerization.sandbox.v3.CopyRequest.Direction
+	2,  // 3: com.apple.containerization.sandbox.v3.CopyResponse.status:type_name -> com.apple.containerization.sandbox.v3.CopyResponse.Status
+	30, // 4: com.apple.containerization.sandbox.v3.CopyInChunk.init:type_name -> com.apple.containerization.sandbox.v3.CopyInInit
+	34, // 5: com.apple.containerization.sandbox.v3.CopyOutChunk.init:type_name -> com.apple.containerization.sandbox.v3.CopyOutInit
+	84, // 6: com.apple.containerization.sandbox.v3.Stat.atime:type_name -> google.protobuf.Timestamp
+	84, // 7: com.apple.containerization.sandbox.v3.Stat.mtime:type_name -> google.protobuf.Timestamp
+	84, // 8: com.apple.containerization.sandbox.v3.Stat.ctime:type_name -> google.protobuf.Timestamp
+	36, // 9: com.apple.containerization.sandbox.v3.StatResponse.stat:type_name -> com.apple.containerization.sandbox.v3.Stat
+	82, // 10: com.apple.containerization.sandbox.v3.SysctlRequest.settings:type_name -> com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntry
+	3,  // 11: com.apple.containerization.sandbox.v3.ProxyVsockRequest.action:type_name -> com.apple.containerization.sandbox.v3.ProxyVsockRequest.Action
+	83, // 12: com.apple.containerization.sandbox.v3.ConfigureHostsRequest.entries:type_name -> com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntry
+	65, // 13: com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse.interfaces:type_name -> com.apple.containerization.sandbox.v3.NetworkInterface
+	0,  // 14: com.apple.containerization.sandbox.v3.ContainerStatisticsRequest.categories:type_name -> com.apple.containerization.sandbox.v3.StatCategory
+	73, // 15: com.apple.containerization.sandbox.v3.ContainerStatisticsResponse.containers:type_name -> com.apple.containerization.sandbox.v3.ContainerStats
+	74, // 16: com.apple.containerization.sandbox.v3.ContainerStats.process:type_name -> com.apple.containerization.sandbox.v3.ProcessStats
+	75, // 17: com.apple.containerization.sandbox.v3.ContainerStats.memory:type_name -> com.apple.containerization.sandbox.v3.MemoryStats
+	76, // 18: com.apple.containerization.sandbox.v3.ContainerStats.cpu:type_name -> com.apple.containerization.sandbox.v3.CPUStats
+	77, // 19: com.apple.containerization.sandbox.v3.ContainerStats.block_io:type_name -> com.apple.containerization.sandbox.v3.BlockIOStats
+	79, // 20: com.apple.containerization.sandbox.v3.ContainerStats.networks:type_name -> com.apple.containerization.sandbox.v3.NetworkStats
+	80, // 21: com.apple.containerization.sandbox.v3.ContainerStats.memory_events:type_name -> com.apple.containerization.sandbox.v3.MemoryEventStats
+	78, // 22: com.apple.containerization.sandbox.v3.BlockIOStats.devices:type_name -> com.apple.containerization.sandbox.v3.BlockIOEntry
+	19, // 23: com.apple.containerization.sandbox.v3.SandboxContext.Mount:input_type -> com.apple.containerization.sandbox.v3.MountRequest
+	21, // 24: com.apple.containerization.sandbox.v3.SandboxContext.Umount:input_type -> com.apple.containerization.sandbox.v3.UmountRequest
+	38, // 25: com.apple.containerization.sandbox.v3.SandboxContext.Setenv:input_type -> com.apple.containerization.sandbox.v3.SetenvRequest
+	40, // 26: com.apple.containerization.sandbox.v3.SandboxContext.Getenv:input_type -> com.apple.containerization.sandbox.v3.GetenvRequest
+	23, // 27: com.apple.containerization.sandbox.v3.SandboxContext.Mkdir:input_type -> com.apple.containerization.sandbox.v3.MkdirRequest
+	42, // 28: com.apple.containerization.sandbox.v3.SandboxContext.Sysctl:input_type -> com.apple.containerization.sandbox.v3.SysctlRequest
+	44, // 29: com.apple.containerization.sandbox.v3.SandboxContext.SetTime:input_type -> com.apple.containerization.sandbox.v3.SetTimeRequest
+	46, // 30: com.apple.containerization.sandbox.v3.SandboxContext.SetupEmulator:input_type -> com.apple.containerization.sandbox.v3.SetupEmulatorRequest
+	25, // 31: com.apple.containerization.sandbox.v3.SandboxContext.WriteFile:input_type -> com.apple.containerization.sandbox.v3.WriteFileRequest
+	27, // 32: com.apple.containerization.sandbox.v3.SandboxContext.Copy:input_type -> com.apple.containerization.sandbox.v3.CopyRequest
+	29, // 33: com.apple.containerization.sandbox.v3.SandboxContext.CopyIn:input_type -> com.apple.containerization.sandbox.v3.CopyInChunk
+	32, // 34: com.apple.containerization.sandbox.v3.SandboxContext.CopyOut:input_type -> com.apple.containerization.sandbox.v3.CopyOutRequest
+	35, // 35: com.apple.containerization.sandbox.v3.SandboxContext.Stat:input_type -> com.apple.containerization.sandbox.v3.StatRequest
+	5,  // 36: com.apple.containerization.sandbox.v3.SandboxContext.CreateProcess:input_type -> com.apple.containerization.sandbox.v3.CreateProcessRequest
+	13, // 37: com.apple.containerization.sandbox.v3.SandboxContext.DeleteProcess:input_type -> com.apple.containerization.sandbox.v3.DeleteProcessRequest
+	7,  // 38: com.apple.containerization.sandbox.v3.SandboxContext.StartProcess:input_type -> com.apple.containerization.sandbox.v3.StartProcessRequest
+	11, // 39: com.apple.containerization.sandbox.v3.SandboxContext.KillProcess:input_type -> com.apple.containerization.sandbox.v3.KillProcessRequest
+	9,  // 40: com.apple.containerization.sandbox.v3.SandboxContext.WaitProcess:input_type -> com.apple.containerization.sandbox.v3.WaitProcessRequest
+	15, // 41: com.apple.containerization.sandbox.v3.SandboxContext.ResizeProcess:input_type -> com.apple.containerization.sandbox.v3.ResizeProcessRequest
+	17, // 42: com.apple.containerization.sandbox.v3.SandboxContext.CloseProcessStdin:input_type -> com.apple.containerization.sandbox.v3.CloseProcessStdinRequest
+	71, // 43: com.apple.containerization.sandbox.v3.SandboxContext.ContainerStatistics:input_type -> com.apple.containerization.sandbox.v3.ContainerStatisticsRequest
+	48, // 44: com.apple.containerization.sandbox.v3.SandboxContext.ProxyVsock:input_type -> com.apple.containerization.sandbox.v3.ProxyVsockRequest
+	50, // 45: com.apple.containerization.sandbox.v3.SandboxContext.StopVsockProxy:input_type -> com.apple.containerization.sandbox.v3.StopVsockProxyRequest
+	52, // 46: com.apple.containerization.sandbox.v3.SandboxContext.IpLinkSet:input_type -> com.apple.containerization.sandbox.v3.IpLinkSetRequest
+	54, // 47: com.apple.containerization.sandbox.v3.SandboxContext.IpAddrAdd:input_type -> com.apple.containerization.sandbox.v3.IpAddrAddRequest
+	56, // 48: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddLink:input_type -> com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest
+	58, // 49: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddDefault:input_type -> com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest
+	60, // 50: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureDns:input_type -> com.apple.containerization.sandbox.v3.ConfigureDnsRequest
+	62, // 51: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureHosts:input_type -> com.apple.containerization.sandbox.v3.ConfigureHostsRequest
+	64, // 52: com.apple.containerization.sandbox.v3.SandboxContext.GetNetworkInterfaces:input_type -> com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest
+	69, // 53: com.apple.containerization.sandbox.v3.SandboxContext.Sync:input_type -> com.apple.containerization.sandbox.v3.SyncRequest
+	67, // 54: com.apple.containerization.sandbox.v3.SandboxContext.Kill:input_type -> com.apple.containerization.sandbox.v3.KillRequest
+	20, // 55: com.apple.containerization.sandbox.v3.SandboxContext.Mount:output_type -> com.apple.containerization.sandbox.v3.MountResponse
+	22, // 56: com.apple.containerization.sandbox.v3.SandboxContext.Umount:output_type -> com.apple.containerization.sandbox.v3.UmountResponse
+	39, // 57: com.apple.containerization.sandbox.v3.SandboxContext.Setenv:output_type -> com.apple.containerization.sandbox.v3.SetenvResponse
+	41, // 58: com.apple.containerization.sandbox.v3.SandboxContext.Getenv:output_type -> com.apple.containerization.sandbox.v3.GetenvResponse
+	24, // 59: com.apple.containerization.sandbox.v3.SandboxContext.Mkdir:output_type -> com.apple.containerization.sandbox.v3.MkdirResponse
+	43, // 60: com.apple.containerization.sandbox.v3.SandboxContext.Sysctl:output_type -> com.apple.containerization.sandbox.v3.SysctlResponse
+	45, // 61: com.apple.containerization.sandbox.v3.SandboxContext.SetTime:output_type -> com.apple.containerization.sandbox.v3.SetTimeResponse
+	47, // 62: com.apple.containerization.sandbox.v3.SandboxContext.SetupEmulator:output_type -> com.apple.containerization.sandbox.v3.SetupEmulatorResponse
+	26, // 63: com.apple.containerization.sandbox.v3.SandboxContext.WriteFile:output_type -> com.apple.containerization.sandbox.v3.WriteFileResponse
+	28, // 64: com.apple.containerization.sandbox.v3.SandboxContext.Copy:output_type -> com.apple.containerization.sandbox.v3.CopyResponse
+	31, // 65: com.apple.containerization.sandbox.v3.SandboxContext.CopyIn:output_type -> com.apple.containerization.sandbox.v3.CopyInResponse
+	33, // 66: com.apple.containerization.sandbox.v3.SandboxContext.CopyOut:output_type -> com.apple.containerization.sandbox.v3.CopyOutChunk
+	37, // 67: com.apple.containerization.sandbox.v3.SandboxContext.Stat:output_type -> com.apple.containerization.sandbox.v3.StatResponse
+	6,  // 68: com.apple.containerization.sandbox.v3.SandboxContext.CreateProcess:output_type -> com.apple.containerization.sandbox.v3.CreateProcessResponse
+	14, // 69: com.apple.containerization.sandbox.v3.SandboxContext.DeleteProcess:output_type -> com.apple.containerization.sandbox.v3.DeleteProcessResponse
+	8,  // 70: com.apple.containerization.sandbox.v3.SandboxContext.StartProcess:output_type -> com.apple.containerization.sandbox.v3.StartProcessResponse
+	12, // 71: com.apple.containerization.sandbox.v3.SandboxContext.KillProcess:output_type -> com.apple.containerization.sandbox.v3.KillProcessResponse
+	10, // 72: com.apple.containerization.sandbox.v3.SandboxContext.WaitProcess:output_type -> com.apple.containerization.sandbox.v3.WaitProcessResponse
+	16, // 73: com.apple.containerization.sandbox.v3.SandboxContext.ResizeProcess:output_type -> com.apple.containerization.sandbox.v3.ResizeProcessResponse
+	18, // 74: com.apple.containerization.sandbox.v3.SandboxContext.CloseProcessStdin:output_type -> com.apple.containerization.sandbox.v3.CloseProcessStdinResponse
+	72, // 75: com.apple.containerization.sandbox.v3.SandboxContext.ContainerStatistics:output_type -> com.apple.containerization.sandbox.v3.ContainerStatisticsResponse
+	49, // 76: com.apple.containerization.sandbox.v3.SandboxContext.ProxyVsock:output_type -> com.apple.containerization.sandbox.v3.ProxyVsockResponse
+	51, // 77: com.apple.containerization.sandbox.v3.SandboxContext.StopVsockProxy:output_type -> com.apple.containerization.sandbox.v3.StopVsockProxyResponse
+	53, // 78: com.apple.containerization.sandbox.v3.SandboxContext.IpLinkSet:output_type -> com.apple.containerization.sandbox.v3.IpLinkSetResponse
+	55, // 79: com.apple.containerization.sandbox.v3.SandboxContext.IpAddrAdd:output_type -> com.apple.containerization.sandbox.v3.IpAddrAddResponse
+	57, // 80: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddLink:output_type -> com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse
+	59, // 81: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddDefault:output_type -> com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse
+	61, // 82: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureDns:output_type -> com.apple.containerization.sandbox.v3.ConfigureDnsResponse
+	63, // 83: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureHosts:output_type -> com.apple.containerization.sandbox.v3.ConfigureHostsResponse
+	66, // 84: com.apple.containerization.sandbox.v3.SandboxContext.GetNetworkInterfaces:output_type -> com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse
+	70, // 85: com.apple.containerization.sandbox.v3.SandboxContext.Sync:output_type -> com.apple.containerization.sandbox.v3.SyncResponse
+	68, // 86: com.apple.containerization.sandbox.v3.SandboxContext.Kill:output_type -> com.apple.containerization.sandbox.v3.KillResponse
 	55, // [55:87] is the sub-list for method output_type
 	23, // [23:55] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name

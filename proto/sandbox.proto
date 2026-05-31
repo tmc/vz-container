@@ -1,5 +1,5 @@
 syntax = "proto3";
-package sandbox.v3;
+package com.apple.containerization.sandbox.v3;
 option go_package = "github.com/tmc/vz-container/proto";
 
 import "google/protobuf/timestamp.proto";
