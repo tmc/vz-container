@@ -15,7 +15,7 @@
 //	ps                 List running containers
 //	exec CONTAINER CMD Run a command in a running container
 //	stats CONTAINER    Show container resource statistics
-//	cp SRC DEST        Copy a regular file between host and container
+//	cp SRC DEST        Copy files between host and container
 //	stop CONTAINER     Stop a running container
 //	rm CONTAINER       Remove a container
 //

@@ -5,9 +5,10 @@
 // vminitd runs as PID 1 in the guest Linux VM and provides:
 //   - GRPC server on vsock port 1024 for host communication
 //   - Process lifecycle management (create, start, wait, kill)
-//   - Filesystem operations (mount, mkdir)
-//   - Network configuration
+//   - Filesystem operations (mount, mkdir, write, copy)
+//   - Network configuration and statistics
 //   - Stdio relay via vsock
+//   - Vsock proxy setup for host and guest sockets
 //
 // Build:
 //

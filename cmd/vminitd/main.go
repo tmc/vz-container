@@ -123,8 +123,7 @@ func setRlimit() error {
 	return syscall.Setrlimit(syscall.RLIMIT_NOFILE, &rlim)
 }
 
-// mountEssentialFS mounts /proc, /sys, /run, /dev/pts and creates device nodes
-// mountEssentialFS mounts /proc, /sys, /run, /dev/pts
+// mountEssentialFS mounts the filesystems needed by the initrd environment.
 func mountEssentialFS() error {
 	mounts := []struct {
 		source string

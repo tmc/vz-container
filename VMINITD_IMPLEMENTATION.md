@@ -33,179 +33,25 @@
 - **Host CID**: 2 (VMADDR_CID_HOST)
 - **Stdio Ports**: Dynamically allocated starting from 0x10000000
 
-## Proto Definition: `proto/sandbox.proto`
+## Proto Definition
 
-```protobuf
-syntax = "proto3";
-package sandbox.v1;
-option go_package = "github.com/tmc/appledocs/examples/vz-container/proto";
+The current API is `sandbox.v3` in `proto/sandbox.proto`, with Go package
+`github.com/tmc/vz-container/proto`. Do not copy an older inline proto from
+this guide; edit `proto/sandbox.proto` and regenerate the Go files.
 
-service SandboxContext {
-  // Process lifecycle
-  rpc CreateProcess(CreateProcessRequest) returns (CreateProcessResponse);
-  rpc StartProcess(StartProcessRequest) returns (StartProcessResponse);
-  rpc WaitProcess(WaitProcessRequest) returns (WaitProcessResponse);
-  rpc KillProcess(KillProcessRequest) returns (KillProcessResponse);
-  rpc DeleteProcess(DeleteProcessRequest) returns (DeleteProcessResponse);
-  rpc ResizeProcess(ResizeProcessRequest) returns (ResizeProcessResponse);
-  rpc CloseProcessStdin(CloseProcessStdinRequest) returns (CloseProcessStdinResponse);
+The `SandboxContext` service currently covers:
 
-  // Filesystem
-  rpc Mount(MountRequest) returns (MountResponse);
-  rpc Umount(UmountRequest) returns (UmountResponse);
-  rpc Mkdir(MkdirRequest) returns (MkdirResponse);
-
-  // Environment
-  rpc Setenv(SetenvRequest) returns (SetenvResponse);
-  rpc Getenv(GetenvRequest) returns (GetenvResponse);
-  rpc Sysctl(SysctlRequest) returns (SysctlResponse);
-  rpc SetTime(SetTimeRequest) returns (SetTimeResponse);
-
-  // Networking
-  rpc IpLinkSet(IpLinkSetRequest) returns (IpLinkSetResponse);
-  rpc IpAddrAdd(IpAddrAddRequest) returns (IpAddrAddResponse);
-  rpc IpRouteAddDefault(IpRouteAddDefaultRequest) returns (IpRouteAddDefaultResponse);
-  rpc ConfigureDns(ConfigureDnsRequest) returns (ConfigureDnsResponse);
-
-  // Utility
-  rpc Kill(KillRequest) returns (KillResponse);
-  rpc Sync(SyncRequest) returns (SyncResponse);
-}
-
-message CreateProcessRequest {
-  string id = 1;
-  string container_id = 2;
-  uint32 stdin_port = 3;
-  uint32 stdout_port = 4;
-  uint32 stderr_port = 5;
-  bytes spec = 6;          // OCI process spec JSON
-  bool terminal = 7;
-}
-message CreateProcessResponse {}
-
-message StartProcessRequest {
-  string id = 1;
-  string container_id = 2;
-}
-message StartProcessResponse {
-  int32 pid = 1;
-}
-
-message WaitProcessRequest {
-  string id = 1;
-  string container_id = 2;
-  int32 timeout_seconds = 3;
-}
-message WaitProcessResponse {
-  int32 exit_code = 1;
-}
-
-message KillProcessRequest {
-  string id = 1;
-  string container_id = 2;
-  int32 signal = 3;
-}
-message KillProcessResponse {
-  int32 result = 1;
-}
-
-message DeleteProcessRequest {
-  string id = 1;
-  string container_id = 2;
-}
-message DeleteProcessResponse {}
-
-message ResizeProcessRequest {
-  string id = 1;
-  string container_id = 2;
-  uint32 rows = 3;
-  uint32 columns = 4;
-}
-message ResizeProcessResponse {}
-
-message CloseProcessStdinRequest {
-  string id = 1;
-  string container_id = 2;
-}
-message CloseProcessStdinResponse {}
-
-message MountRequest {
-  string source = 1;
-  string target = 2;
-  string fs_type = 3;
-  repeated string options = 4;
-}
-message MountResponse {}
-
-message UmountRequest {
-  string target = 1;
-}
-message UmountResponse {}
-
-message MkdirRequest {
-  string path = 1;
-  uint32 mode = 2;
-  bool recursive = 3;
-}
-message MkdirResponse {}
-
-message SetenvRequest {
-  string key = 1;
-  string value = 2;
-}
-message SetenvResponse {}
-
-message GetenvRequest {
-  string key = 1;
-}
-message GetenvResponse {
-  string value = 1;
-}
-
-message SysctlRequest {
-  map<string, string> settings = 1;
-}
-message SysctlResponse {}
-
-message SetTimeRequest {
-  int64 sec = 1;
-  int64 usec = 2;
-}
-message SetTimeResponse {}
-
-message IpLinkSetRequest {
-  string name = 1;
-  bool up = 2;
-  int32 mtu = 3;
-}
-message IpLinkSetResponse {}
-
-message IpAddrAddRequest {
-  string name = 1;
-  string address = 2;
-}
-message IpAddrAddResponse {}
-
-message IpRouteAddDefaultRequest {
-  string gateway = 1;
-}
-message IpRouteAddDefaultResponse {}
-
-message ConfigureDnsRequest {
-  repeated string nameservers = 1;
-  repeated string search = 2;
-}
-message ConfigureDnsResponse {}
-
-message KillRequest {
-  int32 pid = 1;
-  int32 signal = 2;
-}
-message KillResponse {}
-
-message SyncRequest {}
-message SyncResponse {}
-```
+- Process lifecycle: `CreateProcess`, `StartProcess`, `WaitProcess`,
+  `KillProcess`, `DeleteProcess`, `ResizeProcess`, `CloseProcessStdin`
+- Filesystem: `Mount`, `Umount`, `Mkdir`, `WriteFile`, `CopyIn`, `CopyOut`
+- Environment and guest setup: `Setenv`, `Getenv`, `Sysctl`, `SetTime`,
+  `SetupEmulator`
+- Runtime: `ContainerStatistics`
+- Vsock proxying: `ProxyVsock`, `StopVsockProxy`
+- Networking: `IpLinkSet`, `IpAddrAdd`, `IpRouteAddLink`,
+  `IpRouteAddDefault`, `ConfigureDns`, `ConfigureHosts`,
+  `GetNetworkInterfaces`
+- Utility: `Sync`, `Kill`
 
 ## File Structure
 
@@ -217,7 +63,13 @@ vz-container/
 │   └── vminitd/
 │       ├── main.go       # Init daemon entry point
 │       ├── server.go     # GRPC service implementation
-│       └── supervisor.go # Process management
+│       ├── supervisor.go # Process management
+│       ├── network.go    # Link, route, DNS, and hosts setup
+│       ├── netstats.go   # Guest network statistics
+│       ├── rosetta.go    # Emulator setup
+│       └── vsock_proxy.go # Vsock and Unix-socket proxying
+├── cmd/
+│   └── vmexec/           # Guest execution helper
 ├── agent.go              # Host-side GRPC client
 └── ...
 ```
@@ -279,9 +131,12 @@ The host listens on vsock ports before calling StartProcess.
 ```go
 require (
     github.com/creack/pty v1.1.21        // PTY support
+    github.com/insomniacslk/dhcp         // guest DHCP support
+    github.com/jsimonetti/rtnetlink      // netlink routing
     github.com/mdlayher/vsock v1.2.1     // vsock library
-    google.golang.org/grpc v1.59.0
-    google.golang.org/protobuf v1.31.0
+    golang.org/x/sys                     // low-level syscalls
+    google.golang.org/grpc v1.78.0
+    google.golang.org/protobuf v1.36.11
 )
 ```
 
@@ -289,21 +144,16 @@ require (
 
 ```bash
 # Generate protobuf
-protoc --go_out=. --go-grpc_out=. proto/sandbox.proto
+make proto
 
 # Build vminitd for Linux/arm64
-GOOS=linux GOARCH=arm64 go build -o vminitd ./cmd/vminitd
+make vminitd
 
 # Create initrd
-mkdir -p initrd/{bin,dev,proc,sys,run,etc,tmp}
-cp vminitd initrd/init
-chmod +x initrd/init
-mknod initrd/dev/console c 5 1
-mknod initrd/dev/null c 1 3
-cd initrd && find . | cpio -o -H newc | gzip > ../initrd.img
+make initrd
 
 # Boot test
-./vz-container boot -kernel vmlinuz -initrd initrd.img
+make boot-test
 ```
 
 ## Implementation Order

@@ -45,7 +45,8 @@ A pure Go container runtime using Apple's Virtualization.framework (VZ). Run Lin
 |-----------|----------|-------------|
 | **vz-container** | `*.go` | Host-side CLI and VM management |
 | **vminitd** | `cmd/vminitd/` | Guest init daemon (PID 1) |
-| **proto** | `proto/` | GRPC service definitions |
+| **vmexec** | `cmd/vmexec/` | Small guest-side helper for process execution setup |
+| **proto** | `proto/` | GRPC service definitions and generated Go code |
 
 ### VZ Framework Integration
 
@@ -91,7 +92,7 @@ vz-container/
 ├── run.go               # Container run logic
 ├── blocks.go            # Dispatch queue and runloop helpers
 ├── objc_helpers.go      # VZ API helpers (CreateVMWithQueue, etc.)
-├── filesystem.go        # Virtiofs directory sharing
+├── filemount.go         # Host directory mount handling
 ├── vsock.go             # Vsock communication helpers
 ├── doc.go               # Package documentation
 ├── entitlements.plist   # Code signing entitlements
@@ -102,6 +103,7 @@ vz-container/
 │   ├── server.go        # GRPC service implementation
 │   ├── supervisor.go    # Process management
 │   └── doc.go           # Package documentation
+├── cmd/vmexec/          # Guest execution helper
 │
 └── proto/               # GRPC definitions
     ├── sandbox.proto    # Service definition
@@ -258,17 +260,27 @@ vminitd exposes a GRPC service on vsock port 1024:
 - `Mount` - Mount filesystem
 - `Umount` - Unmount filesystem
 - `Mkdir` - Create directory
+- `WriteFile` - Write a file in the guest
+- `CopyIn` / `CopyOut` - Stream files or directories between host and guest
 
 ### Environment
 - `Setenv` / `Getenv` - Environment variables
 - `Sysctl` - Kernel parameters via /proc/sys
 - `SetTime` - Set system time
+- `SetupEmulator` - Configure a binary-format emulator such as Rosetta
 
 ### Networking
 - `IpLinkSet` - Configure interface (up/down, MTU)
 - `IpAddrAdd` - Add IP address
+- `IpRouteAddLink` - Add link-scoped route
 - `IpRouteAddDefault` - Set default gateway
 - `ConfigureDns` - Write /etc/resolv.conf
+- `ConfigureHosts` - Write /etc/hosts entries
+- `GetNetworkInterfaces` - Report guest network interfaces
+
+### Runtime
+- `ContainerStatistics` - Report cgroup-backed CPU, memory, I/O, and PID stats
+- `ProxyVsock` / `StopVsockProxy` - Bridge vsock ports and guest Unix sockets
 
 ### Utility
 - `Kill` - Send signal by PID
@@ -362,16 +374,13 @@ design (one VM per container, an init daemon as PID 1, gRPC over vsock,
 per-container cgroups). Intentional differences that remain, deferred as
 follow-ups:
 
-- **Copy compression.** Apple streams `cp` archives as gzip/pax over a dedicated
-  vsock data port; vz-container streams uncompressed tar over the existing gRPC
-  stream (which already negotiates HTTP/2 compression). Adding an optional
-  gzip/zstd codec would need a new `compressed` field on `CopyInInit`/`CopyOutInit`
-  and a proto regen; deferred until a measured need, to keep the transport
-  simple.
-- **Pure-Go ext4 formatter.** The `--rootfs ext4` path shells out to
-  `mkfs.ext4 -d` rather than embedding a formatter like Apple's Swift
-  `EXT4.Formatter`. A pure-Go formatter would remove the e2fsprogs dependency
-  but is a substantial component; deferred.
+- **Copy transport.** Apple streams copy archives over a dedicated vsock data
+  port. vz-container currently carries copy traffic over the existing gRPC
+  stream, with optional gzip compression for `cp`.
+- **Rootfs storage.** Apple centers block-image workflows. vz-container defaults
+  to unpacked OCI layers shared over virtiofs and offers `--rootfs ext4` as an
+  opt-in block-device mode built by the pure-Go formatter in `internal/ext4`,
+  with `mkfs.ext4`/`mke2fs` only as a fallback.
 
 ## Related Projects
 
