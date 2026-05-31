@@ -1297,9 +1297,9 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	errW.Close()
 
 	processPID, pidErr := readVMExecPID(syncR)
-	syncR.Close()
 	if pidErr != nil {
 		ackW.Close()
+		syncR.Close()
 		errR.Close()
 		return 0, pidErr
 	}
