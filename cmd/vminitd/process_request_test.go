@@ -1,8 +1,10 @@
 package main
 
 import (
-	"errors"
 	"testing"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func TestRequiredContainerID(t *testing.T) {
@@ -22,8 +24,11 @@ func TestRequiredContainerID(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := requiredContainerID(tt.id)
 			if tt.wantErr {
-				if !errors.Is(err, errRootProcessNotImplemented) {
-					t.Fatalf("requiredContainerID() error = %v, want %v", err, errRootProcessNotImplemented)
+				if code := status.Code(err); code != codes.InvalidArgument {
+					t.Fatalf("requiredContainerID() code = %v, want %v", code, codes.InvalidArgument)
+				}
+				if msg := status.Convert(err).Message(); msg != rootProcessNotImplemented {
+					t.Fatalf("requiredContainerID() message = %q, want %q", msg, rootProcessNotImplemented)
 				}
 				return
 			}

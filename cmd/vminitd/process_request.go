@@ -1,12 +1,15 @@
 package main
 
-import "errors"
+import (
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
 
-var errRootProcessNotImplemented = errors.New("processes in the root of the vm not implemented")
+const rootProcessNotImplemented = "processes in the root of the vm not implemented"
 
 func requiredContainerID(id *string) (string, error) {
 	if id == nil {
-		return "", errRootProcessNotImplemented
+		return "", status.Error(codes.InvalidArgument, rootProcessNotImplemented)
 	}
 	return *id, nil
 }
