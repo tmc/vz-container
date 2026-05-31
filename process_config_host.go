@@ -64,18 +64,26 @@ func initialProcessConfig(containerID string, cfg *ContainerConfig) ([]byte, err
 		Env:      append(defaultEnv(), cfg.Env...),
 		Cwd:      "/",
 	}
-	return processConfig(containerID, initialHostname(containerID, cfg.Hostname), process, ociResourcesForConfig(cfg))
+	mounts := []ociMount{}
+	if cfg.OCIRuntime != "" {
+		mounts = defaultOCIMounts()
+	}
+	return processConfig(containerID, initialHostname(containerID, cfg.Hostname), process, ociResourcesForConfig(cfg), mounts)
 }
 
-func execProcessConfig(containerID string, process OCIProcess) ([]byte, error) {
-	return processConfig(containerID, containerID, process, ociResources{})
+func execProcessConfig(containerID string, process OCIProcess, ociRuntime string) ([]byte, error) {
+	mounts := []ociMount{}
+	if ociRuntime != "" {
+		mounts = defaultOCIMounts()
+	}
+	return processConfig(containerID, containerID, process, ociResources{}, mounts)
 }
 
-func processConfig(containerID, hostname string, process OCIProcess, resources ociResources) ([]byte, error) {
+func processConfig(containerID, hostname string, process OCIProcess, resources ociResources, mounts []ociMount) ([]byte, error) {
 	spec := ociSpec{
 		Process:  process,
 		Hostname: hostname,
-		Mounts:   []ociMount{},
+		Mounts:   mounts,
 		Root: ociRoot{
 			Path: guestRootfsPath(containerID),
 		},
@@ -96,6 +104,19 @@ func processConfig(containerID, hostname string, process OCIProcess, resources o
 		return nil, fmt.Errorf("marshal oci spec: %w", err)
 	}
 	return data, nil
+}
+
+func defaultOCIMounts() []ociMount {
+	defaultOptions := []string{"nosuid", "noexec", "nodev"}
+	return []ociMount{
+		{Type: "proc", Source: "proc", Destination: "/proc"},
+		{Type: "tmpfs", Source: "tmpfs", Destination: "/dev", Options: []string{"nosuid", "mode=755", "size=65536k"}},
+		{Type: "devpts", Source: "devpts", Destination: "/dev/pts", Options: []string{"nosuid", "noexec", "newinstance", "gid=5", "mode=0620", "ptmxmode=0666"}},
+		{Type: "sysfs", Source: "sysfs", Destination: "/sys", Options: append([]string{}, defaultOptions...)},
+		{Type: "mqueue", Source: "mqueue", Destination: "/dev/mqueue", Options: append([]string{}, defaultOptions...)},
+		{Type: "tmpfs", Source: "tmpfs", Destination: "/dev/shm", Options: append(append([]string{}, defaultOptions...), "mode=1777", "size=65536k")},
+		{Type: "cgroup2", Source: "none", Destination: "/sys/fs/cgroup", Options: append([]string{}, defaultOptions...)},
+	}
 }
 
 func initialHostname(containerID, hostname string) string {

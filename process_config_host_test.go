@@ -94,7 +94,7 @@ func TestExecProcessConfigUsesRuntimeSpec(t *testing.T) {
 		Cwd:  "/",
 		User: OCIUser{UID: 0, GID: 0},
 	}
-	data, err := execProcessConfig("ctr123", process)
+	data, err := execProcessConfig("ctr123", process, "")
 	if err != nil {
 		t.Fatalf("execProcessConfig: %v", err)
 	}
@@ -116,5 +116,36 @@ func TestExecProcessConfigUsesRuntimeSpec(t *testing.T) {
 	}
 	if spec.Linux.Resources.Memory != nil || spec.Linux.Resources.CPU != nil {
 		t.Fatalf("resources = %+v, want empty", spec.Linux.Resources)
+	}
+}
+
+func TestProcessConfigIncludesDefaultOCIMountsWithRuntime(t *testing.T) {
+	cfg := &ContainerConfig{
+		Command:    []string{"/bin/sh"},
+		OCIRuntime: "/usr/bin/vmexec",
+	}
+	data, err := initialProcessConfig("ctr123", cfg)
+	if err != nil {
+		t.Fatalf("initialProcessConfig: %v", err)
+	}
+	var spec ociSpec
+	if err := json.Unmarshal(data, &spec); err != nil {
+		t.Fatalf("unmarshal config: %v", err)
+	}
+	want := defaultOCIMounts()
+	if !reflect.DeepEqual(spec.Mounts, want) {
+		t.Fatalf("mounts = %#v, want %#v", spec.Mounts, want)
+	}
+
+	execData, err := execProcessConfig("ctr123", OCIProcess{Args: []string{"/bin/date"}}, cfg.OCIRuntime)
+	if err != nil {
+		t.Fatalf("execProcessConfig: %v", err)
+	}
+	var execSpec ociSpec
+	if err := json.Unmarshal(execData, &execSpec); err != nil {
+		t.Fatalf("unmarshal exec config: %v", err)
+	}
+	if !reflect.DeepEqual(execSpec.Mounts, want) {
+		t.Fatalf("exec mounts = %#v, want %#v", execSpec.Mounts, want)
 	}
 }

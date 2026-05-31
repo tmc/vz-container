@@ -27,6 +27,7 @@ type ContainerConfig struct {
 	TTY         bool
 	Interactive bool
 	RootFSMode  string // "dir" (default, virtiofs) or "ext4" (block device)
+	OCIRuntime  string
 }
 
 func newContainerConfig(cfg *RunConfig) (*ContainerConfig, error) {
@@ -87,5 +88,6 @@ func newContainerConfig(cfg *RunConfig) (*ContainerConfig, error) {
 		TTY:         cfg.TTY,
 		Interactive: cfg.Interactive,
 		RootFSMode:  rootfsMode,
+		OCIRuntime:  cfg.OCIRuntime,
 	}, nil
 }

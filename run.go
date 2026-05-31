@@ -199,7 +199,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 	var control *ContainerControl
 	if ownsVM {
 		controlPath := containerSocketPath(containerID, "control")
-		control, err = StartContainerControl(ctx, cvm.VM, cvm.Queue, agent, containerID, controlPath)
+		control, err = StartContainerControl(ctx, cvm.VM, cvm.Queue, agent, containerID, controlPath, cfg.OCIRuntime)
 		if err != nil {
 			return fmt.Errorf("start container control: %w", err)
 		}
@@ -499,14 +499,18 @@ func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMac
 	stdinPort := ports.Stdin
 	stdoutPort := ports.Stdout
 	stderrPort := ports.Stderr
-	if err := agent.CreateProcess(ctx, &pb.CreateProcessRequest{
+	req := &pb.CreateProcessRequest{
 		Id:            processID,
 		ContainerID:   &containerID,
 		Stdin:         &stdinPort,
 		Stdout:        &stdoutPort,
 		Stderr:        &stderrPort,
 		Configuration: specBytes,
-	}); err != nil {
+	}
+	if cfg.OCIRuntime != "" {
+		req.OciRuntimePath = &cfg.OCIRuntime
+	}
+	if err := agent.CreateProcess(ctx, req); err != nil {
 		return -1, fmt.Errorf("create process: %w", err)
 	}
 

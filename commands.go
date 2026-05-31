@@ -39,6 +39,7 @@ type RunConfig struct {
 	Network     string   // VZ network mode
 	Platform    string   // image platform (linux/arm64 or linux/amd64)
 	RootFS      string   // rootfs mode: dir (default) or ext4
+	OCIRuntime  string   // OCI runtime path inside the guest
 	Detach      bool     // run in background
 	TTY         bool     // allocate pseudo-TTY
 	Interactive bool     // keep stdin open
@@ -70,6 +71,7 @@ func cmdRun(ctx context.Context, args []string) error {
 	fs.StringVar(&cfg.Network, "network", "nat", "network mode (alias for -net)")
 	fs.StringVar(&cfg.Platform, "platform", "linux/arm64", "image platform (linux/arm64 or linux/amd64)")
 	fs.StringVar(&cfg.RootFS, "rootfs", "dir", "rootfs mode: dir (virtiofs share) or ext4 (block device)")
+	fs.StringVar(&cfg.OCIRuntime, "oci-runtime-path", "", "OCI runtime path inside the guest")
 	fs.BoolVar(&cfg.Detach, "d", false, "run in background")
 	fs.BoolVar(&cfg.TTY, "t", false, "allocate pseudo-TTY")
 	fs.BoolVar(&cfg.Interactive, "i", false, "keep stdin open")

@@ -714,6 +714,22 @@ func TestParseOCIPlatform(t *testing.T) {
 	}
 }
 
+func TestNewContainerConfigKeepsOCIRuntimePath(t *testing.T) {
+	cfg, err := newContainerConfig(&RunConfig{
+		Image:      "alpine",
+		Platform:   "linux/arm64",
+		Network:    "nat",
+		RootFS:     "dir",
+		OCIRuntime: "/usr/bin/vmexec",
+	})
+	if err != nil {
+		t.Fatalf("newContainerConfig: %v", err)
+	}
+	if got, want := cfg.OCIRuntime, "/usr/bin/vmexec"; got != want {
+		t.Fatalf("OCIRuntime = %q, want %q", got, want)
+	}
+}
+
 func TestSelectPlatformManifest(t *testing.T) {
 	index := &OCIIndex{Manifests: []OCIIndexManifest{
 		{Digest: "sha256:arm", Platform: &OCIPlatform{OS: "linux", Architecture: "arm64"}},

@@ -122,6 +122,7 @@ type ContainerControl struct {
 	queue       *VMDispatchQueue
 	agent       *AgentClient
 	containerID string
+	ociRuntime  string
 	once        sync.Once
 }
 
@@ -258,7 +259,7 @@ func copyExecStdin(ctx context.Context, writer *lockedExecFrameWriter, r io.Read
 }
 
 // StartContainerControl starts a VM-owner control socket.
-func StartContainerControl(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatchQueue, agent *AgentClient, containerID, path string) (*ContainerControl, error) {
+func StartContainerControl(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatchQueue, agent *AgentClient, containerID, path, ociRuntime string) (*ContainerControl, error) {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("remove stale socket: %w", err)
 	}
@@ -278,6 +279,7 @@ func StartContainerControl(ctx context.Context, vm vz.VZVirtualMachine, queue *V
 		queue:       queue,
 		agent:       agent,
 		containerID: containerID,
+		ociRuntime:  ociRuntime,
 	}
 	go c.accept(ctx)
 	return c, nil
@@ -347,7 +349,7 @@ func (c *ContainerControl) exec(ctx context.Context, reader io.Reader, writer *l
 		Env:      append(defaultEnv(), req.Env...),
 		Cwd:      "/",
 	}
-	specBytes, err := execProcessConfig(c.containerID, process)
+	specBytes, err := execProcessConfig(c.containerID, process, c.ociRuntime)
 	if err != nil {
 		return -1, err
 	}
@@ -355,14 +357,18 @@ func (c *ContainerControl) exec(ctx context.Context, reader io.Reader, writer *l
 	stdinPort := ports.Stdin
 	stdoutPort := ports.Stdout
 	stderrPort := ports.Stderr
-	if err := c.agent.CreateProcess(ctx, &pb.CreateProcessRequest{
+	createReq := &pb.CreateProcessRequest{
 		Id:            processID,
 		ContainerID:   &c.containerID,
 		Stdin:         &stdinPort,
 		Stdout:        &stdoutPort,
 		Stderr:        &stderrPort,
 		Configuration: specBytes,
-	}); err != nil {
+	}
+	if c.ociRuntime != "" {
+		createReq.OciRuntimePath = &c.ociRuntime
+	}
+	if err := c.agent.CreateProcess(ctx, createReq); err != nil {
 		return -1, fmt.Errorf("create process: %w", err)
 	}
 	defer c.agent.DeleteProcess(context.Background(), processID, c.containerID)
