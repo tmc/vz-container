@@ -1214,6 +1214,13 @@ func cmdBoot(ctx context.Context, args []string) error {
 	if err := cvm.Start(ctx); err != nil {
 		return fmt.Errorf("start VM: %w", err)
 	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := cvm.Stop(stopCtx); err != nil {
+			logf("stop VM: %v", err)
+		}
+	}()
 
 	fmt.Println("VM started! Serial output should appear below.")
 	fmt.Println("Press Ctrl+C to stop.")
