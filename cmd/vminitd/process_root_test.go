@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestProcessRootfsPath(t *testing.T) {
 	tests := []struct {
@@ -24,5 +28,27 @@ func TestProcessRootfsPath(t *testing.T) {
 				t.Fatalf("processRootfsPath(%q) = %q, want %q", tt.root, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestProcessDefaultsRootfsPathFallsBackToMountedRoot(t *testing.T) {
+	mounted := t.TempDir()
+	root := filepath.Join(t.TempDir(), "run", "container", "ctr", "rootfs")
+	if got, want := processDefaultsRootfsPathFrom(root, mounted), mounted; got != want {
+		t.Fatalf("processDefaultsRootfsPath(%q) = %q, want %q", root, got, want)
+	}
+}
+
+func TestEnsureProcessRootfsPath(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "run", "container", "ctr", "rootfs")
+	if err := ensureProcessRootfsPath(root); err != nil {
+		t.Fatalf("ensureProcessRootfsPath: %v", err)
+	}
+	target, err := os.Readlink(root)
+	if err != nil {
+		t.Fatalf("readlink: %v", err)
+	}
+	if target != defaultProcessRootfs {
+		t.Fatalf("rootfs link = %q, want %q", target, defaultProcessRootfs)
 	}
 }

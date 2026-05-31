@@ -96,7 +96,7 @@ func parseProcessConfig(data []byte) (parsedProcessConfig, error) {
 		}
 		cfg.Resources = linux.Resources
 	}
-	if err := applyOCIProcessDefaults(&cfg.Spec, root.Path); err != nil {
+	if err := applyOCIProcessDefaults(&cfg.Spec, processDefaultsRootfsPath(root.Path)); err != nil {
 		return cfg, err
 	}
 	cfg.FullOCI = true

@@ -38,7 +38,7 @@ func TestInitialProcessConfigUsesRuntimeSpec(t *testing.T) {
 	if got, want := spec.Hostname, "guest"; got != want {
 		t.Fatalf("hostname = %q, want %q", got, want)
 	}
-	if got, want := spec.Root.Path, guestRootfsPath; got != want {
+	if got, want := spec.Root.Path, guestRootfsPath("ctr123"); got != want {
 		t.Fatalf("root path = %q, want %q", got, want)
 	}
 	if got, want := spec.Linux.CgroupsPath, "/container/ctr123"; got != want {
@@ -105,7 +105,7 @@ func TestExecProcessConfigUsesRuntimeSpec(t *testing.T) {
 	if got, want := spec.Hostname, "ctr123"; got != want {
 		t.Fatalf("hostname = %q, want %q", got, want)
 	}
-	if got, want := spec.Root.Path, guestRootfsPath; got != want {
+	if got, want := spec.Root.Path, guestRootfsPath("ctr123"); got != want {
 		t.Fatalf("root path = %q, want %q", got, want)
 	}
 	if got, want := spec.Linux.CgroupsPath, "/container/ctr123"; got != want {

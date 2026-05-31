@@ -6,7 +6,9 @@ import (
 	"math"
 )
 
-const guestRootfsPath = "/rootfs"
+func guestRootfsPath(containerID string) string {
+	return "/run/container/" + containerID + "/rootfs"
+}
 
 type ociSpec struct {
 	Version    string       `json:"ociVersion"`
@@ -75,7 +77,7 @@ func processConfig(containerID, hostname string, process OCIProcess, resources o
 		Hostname: hostname,
 		Mounts:   []ociMount{},
 		Root: ociRoot{
-			Path: guestRootfsPath,
+			Path: guestRootfsPath(containerID),
 		},
 		Linux: ociLinuxSpec{
 			Resources:   resources,

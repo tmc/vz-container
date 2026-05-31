@@ -78,6 +78,9 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 		return nil, status.Error(codes.InvalidArgument, "init process id must match container id")
 	}
 	if newOCIContainer {
+		if err := ensureProcessRootfsPath(config.RootPath); err != nil {
+			return nil, status.Errorf(codes.Internal, "createProcess: failed to prepare rootfs path: %v", err)
+		}
 		if err := applyOCIHostname("/proc/sys", config.RootPath, config.Hostname); err != nil {
 			return nil, status.Errorf(codes.Internal, "createProcess: failed to set hostname: %v", err)
 		}
