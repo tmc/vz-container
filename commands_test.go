@@ -486,6 +486,102 @@ func TestParseCpSpec(t *testing.T) {
 	}
 }
 
+func TestResolveCopyInContainerPath(t *testing.T) {
+	tests := []struct {
+		name        string
+		hostPath    string
+		target      string
+		sourceIsDir bool
+		stat        *pb.Stat
+		statErr     error
+		want        string
+		wantErr     string
+	}{
+		{
+			name:     "file into existing directory",
+			hostPath: "/host/file.txt",
+			target:   "/tmp/dst",
+			stat:     &pb.Stat{Mode: linuxSIFDIR | 0755},
+			want:     "/tmp/dst/file.txt",
+		},
+		{
+			name:        "directory into existing directory",
+			hostPath:    "/host/tree",
+			target:      "/tmp/dst",
+			sourceIsDir: true,
+			stat:        &pb.Stat{Mode: linuxSIFDIR | 0755},
+			want:        "/tmp/dst/tree",
+		},
+		{
+			name:     "file to missing non-directory path",
+			hostPath: "/host/file.txt",
+			target:   "/tmp/file.txt",
+			statErr:  os.ErrNotExist,
+			want:     "/tmp/file.txt",
+		},
+		{
+			name:        "directory to missing directory path",
+			hostPath:    "/host/tree",
+			target:      "/tmp/new-tree/",
+			sourceIsDir: true,
+			statErr:     os.ErrNotExist,
+			want:        "/tmp/new-tree/",
+		},
+		{
+			name:     "file to missing directory path",
+			hostPath: "/host/file.txt",
+			target:   "/tmp/missing/",
+			statErr:  os.ErrNotExist,
+			wantErr:  "destination directory does not exist",
+		},
+		{
+			name:        "directory over existing file",
+			hostPath:    "/host/tree",
+			target:      "/tmp/file",
+			sourceIsDir: true,
+			stat:        &pb.Stat{Mode: 0100644},
+			wantErr:     "cannot copy directory over existing file",
+		},
+		{
+			name:     "stat permission error",
+			hostPath: "/host/file.txt",
+			target:   "/tmp/file.txt",
+			statErr:  os.ErrPermission,
+			wantErr:  "stat destination",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolveCopyInContainerPath(context.Background(), fakeGuestStatter{
+				stat: tt.stat,
+				err:  tt.statErr,
+			}, tt.hostPath, tt.target, tt.sourceIsDir)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("resolveCopyInContainerPath error = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("resolveCopyInContainerPath: %v", err)
+			}
+			if got != tt.want {
+				t.Fatalf("resolveCopyInContainerPath = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+type fakeGuestStatter struct {
+	stat *pb.Stat
+	err  error
+}
+
+func (s fakeGuestStatter) Stat(context.Context, string) (*pb.Stat, error) {
+	return s.stat, s.err
+}
+
 func TestParseDNSNameservers(t *testing.T) {
 	if _, err := parseDNSNameservers([]string{"1.1.1.1", "2606:4700:4700::1111"}); err != nil {
 		t.Fatalf("parseDNSNameservers valid: %v", err)

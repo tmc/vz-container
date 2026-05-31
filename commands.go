@@ -1035,9 +1035,9 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, co
 		return fmt.Errorf("stat source: %w", err)
 	}
 
-	target := spec.ContainerPath
-	if strings.HasSuffix(target, "/") {
-		target = path.Join(target, filepath.Base(spec.HostPath))
+	target, err := resolveCopyInContainerPath(ctx, agent, spec.HostPath, spec.ContainerPath, info.IsDir())
+	if err != nil {
+		return err
 	}
 	if info.IsDir() {
 		pr, pw := io.Pipe()
@@ -1062,6 +1062,47 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, co
 		CreateParents: true,
 		Compress:      compress,
 	}, f)
+}
+
+type guestStatter interface {
+	Stat(context.Context, string) (*pb.Stat, error)
+}
+
+func resolveCopyInContainerPath(ctx context.Context, statter guestStatter, hostPath, target string, sourceIsDir bool) (string, error) {
+	st, err := statter.Stat(ctx, target)
+	if err != nil {
+		if !isGuestNotFound(err) {
+			return "", fmt.Errorf("stat destination: %w", err)
+		}
+		if strings.HasSuffix(target, "/") && !sourceIsDir {
+			return "", fmt.Errorf("destination directory does not exist: %s", target)
+		}
+		return target, nil
+	}
+
+	if isLinuxDir(st.GetMode()) {
+		return path.Join(target, filepath.Base(hostPath)), nil
+	}
+	if sourceIsDir {
+		return "", fmt.Errorf("cannot copy directory over existing file: %s", target)
+	}
+	return target, nil
+}
+
+func isGuestNotFound(err error) bool {
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "no such file") ||
+		strings.Contains(msg, "does not exist") ||
+		strings.Contains(msg, "not found")
+}
+
+const (
+	linuxSIFMT  = 0170000
+	linuxSIFDIR = 0040000
+)
+
+func isLinuxDir(mode uint32) bool {
+	return mode&linuxSIFMT == linuxSIFDIR
 }
 
 func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, compress bool) error {
