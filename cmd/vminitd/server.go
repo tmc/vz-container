@@ -236,35 +236,8 @@ func (s *SandboxServer) Mkdir(ctx context.Context, req *pb.MkdirRequest) (*pb.Mk
 func (s *SandboxServer) WriteFile(ctx context.Context, req *pb.WriteFileRequest) (*pb.WriteFileResponse, error) {
 	log.Printf("WriteFile: %s (mode=%o)", req.Path, req.Mode)
 
-	if req.Flags != nil && req.Flags.CreateParentDirs {
-		if err := os.MkdirAll(filepath.Dir(req.Path), 0755); err != nil {
-			return nil, fmt.Errorf("mkdir parent: %w", err)
-		}
-	}
-
-	flag := os.O_WRONLY
-	if req.Flags != nil && req.Flags.CreateIfMissing {
-		flag |= os.O_CREATE
-	}
-	if req.Flags != nil && req.Flags.Append {
-		flag |= os.O_APPEND
-	} else {
-		flag |= os.O_TRUNC
-	}
-
-	mode := os.FileMode(req.Mode)
-	if mode == 0 {
-		mode = 0644
-	}
-
-	f, err := os.OpenFile(req.Path, flag, mode)
-	if err != nil {
-		return nil, fmt.Errorf("open: %w", err)
-	}
-	defer f.Close()
-
-	if _, err := f.Write(req.Data); err != nil {
-		return nil, fmt.Errorf("write: %w", err)
+	if err := writeGuestFile(req); err != nil {
+		return nil, err
 	}
 
 	return &pb.WriteFileResponse{}, nil
@@ -284,8 +257,7 @@ func (s *SandboxServer) Setenv(ctx context.Context, req *pb.SetenvRequest) (*pb.
 
 // Getenv gets an environment variable.
 func (s *SandboxServer) Getenv(ctx context.Context, req *pb.GetenvRequest) (*pb.GetenvResponse, error) {
-	val := os.Getenv(req.Key)
-	return &pb.GetenvResponse{Value: &val}, nil
+	return getenvResponse(req.Key), nil
 }
 
 // Sysctl sets kernel parameters via /proc/sys.
