@@ -45,6 +45,7 @@ type ManagedProcess struct {
 	// Configuration is the raw OCI process spec JSON bytes.
 	Configuration []byte
 	FullOCI       bool
+	RootPath      string
 	Resources     *ResourceSpec
 
 	cmd      *exec.Cmd
@@ -342,9 +343,8 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 		return 0, fmt.Errorf("no command specified")
 	}
 
-	// Check if rootfs is mounted and adjust paths
-	// When running OCI containers, /dev/vda is mounted to /rootfs
-	rootfsPath := "/rootfs"
+	// Check if the configured rootfs is mounted and adjust paths.
+	rootfsPath := processRootfsPath(proc.RootPath)
 	useRootfs := false
 	if _, err := os.Stat(rootfsPath); err == nil {
 		// Check if it's actually a mount point with content
