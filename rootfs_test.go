@@ -112,6 +112,34 @@ func TestRootfsBuilderLinks(t *testing.T) {
 	}
 }
 
+func TestRootfsBuilderRejectsSymlinkAncestor(t *testing.T) {
+	b := newTestRootfsBuilder(t)
+	outside := t.TempDir()
+	writeLayer(t, b, []tarEntry{
+		{name: "dir", symlink: outside},
+	})
+
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	body := []byte("escape")
+	if err := tw.WriteHeader(&tar.Header{Name: "dir/file", Mode: 0644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatalf("WriteHeader: %v", err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatalf("Close tar: %v", err)
+	}
+
+	if err := b.UnpackLayerReader(bytes.NewReader(buf.Bytes()), false); err == nil {
+		t.Fatal("UnpackLayerReader succeeded, want symlink ancestor error")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "file")); !os.IsNotExist(err) {
+		t.Fatalf("outside file was created: %v", err)
+	}
+}
+
 type tarEntry struct {
 	name    string
 	body    string

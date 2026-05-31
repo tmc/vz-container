@@ -572,12 +572,12 @@ func extractTar(r io.Reader, dest string) error {
 
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0755); err != nil {
+			if err := mkdirTarDir(dest, header.Name, 0755); err != nil {
 				return err
 			}
 		case tar.TypeReg:
 			// Ensure parent dir exists
-			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			if err := mkdirTarParent(dest, header.Name); err != nil {
 				return err
 			}
 			f, err := os.Create(target)
@@ -592,7 +592,7 @@ func extractTar(r io.Reader, dest string) error {
 			// Apply permissions
 			os.Chmod(target, os.FileMode(header.Mode))
 		case tar.TypeSymlink:
-			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			if err := mkdirTarParent(dest, header.Name); err != nil {
 				return err
 			}
 			// Remove if exists
@@ -601,7 +601,7 @@ func extractTar(r io.Reader, dest string) error {
 				return err
 			}
 		case tar.TypeLink:
-			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			if err := mkdirTarParent(dest, header.Name); err != nil {
 				return err
 			}
 			os.Remove(target)

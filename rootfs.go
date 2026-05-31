@@ -154,13 +154,13 @@ func (b *RootfsBuilder) unpackTar(tr *tar.Reader) error {
 // extractEntry extracts a single tar entry.
 func (b *RootfsBuilder) extractEntry(tr *tar.Reader, hdr *tar.Header, targetPath string) error {
 	// Ensure parent directory exists
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+	if err := mkdirTarParent(b.rootfs, hdr.Name); err != nil {
 		return err
 	}
 
 	switch hdr.Typeflag {
 	case tar.TypeDir:
-		if err := os.MkdirAll(targetPath, os.FileMode(hdr.Mode)); err != nil {
+		if err := mkdirTarDir(b.rootfs, hdr.Name, os.FileMode(hdr.Mode)); err != nil {
 			return err
 		}
 
