@@ -101,6 +101,7 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 		FullOCI:        config.FullOCI,
 		RootPath:       config.RootPath,
 		Resources:      config.Resources,
+		CgroupsPath:    config.CgroupsPath,
 	}
 
 	if err := s.supervisor.AddProcess(proc); err != nil {
@@ -819,7 +820,7 @@ func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.Contain
 			}
 		}
 
-		cgPath := "container/" + id
+		cgPath := s.supervisor.cgroupPath(id)
 		mgr, err := cgroup.Open(cgPath)
 		if err != nil {
 			log.Printf("ContainerStatistics: cgroup unavailable for %s: %v", id, err)

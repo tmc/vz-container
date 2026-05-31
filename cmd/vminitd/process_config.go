@@ -16,11 +16,12 @@ import (
 const linuxDefaultPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 type parsedProcessConfig struct {
-	Spec      ProcessSpec
-	FullOCI   bool
-	RootPath  string
-	Hostname  string
-	Resources *ResourceSpec
+	Spec        ProcessSpec
+	FullOCI     bool
+	RootPath    string
+	Hostname    string
+	Resources   *ResourceSpec
+	CgroupsPath string
 }
 
 type ociRootSpec struct {
@@ -28,7 +29,8 @@ type ociRootSpec struct {
 }
 
 type ociLinuxSpec struct {
-	Resources *ResourceSpec `json:"resources,omitempty"`
+	Resources   *ResourceSpec `json:"resources,omitempty"`
+	CgroupsPath string        `json:"cgroupsPath,omitempty"`
 }
 
 type ResourceSpec struct {
@@ -95,6 +97,7 @@ func parseProcessConfig(data []byte) (parsedProcessConfig, error) {
 			return cfg, fmt.Errorf("parse oci linux: %w", err)
 		}
 		cfg.Resources = linux.Resources
+		cfg.CgroupsPath = linux.CgroupsPath
 	}
 	if err := applyOCIProcessDefaults(&cfg.Spec, processDefaultsRootfsPath(root.Path)); err != nil {
 		return cfg, err

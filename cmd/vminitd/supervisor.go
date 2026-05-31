@@ -59,6 +59,7 @@ type ManagedProcess struct {
 	FullOCI       bool
 	RootPath      string
 	Resources     *ResourceSpec
+	CgroupsPath   string
 
 	cmd      *exec.Cmd
 	pty      *os.File
@@ -78,18 +79,20 @@ type ManagedProcess struct {
 
 // ProcessSupervisor manages container processes and reaps zombies.
 type ProcessSupervisor struct {
-	processes map[string]*ManagedProcess // key: containerID/processID
-	cgroups   map[string]*cgroup.Manager // key: containerID
-	ownedPIDs map[int]struct{}           // pids reaped by their own exec.Cmd
-	mu        sync.Mutex
+	processes   map[string]*ManagedProcess // key: containerID/processID
+	cgroups     map[string]*cgroup.Manager // key: containerID
+	cgroupPaths map[string]string          // key: containerID
+	ownedPIDs   map[int]struct{}           // pids reaped by their own exec.Cmd
+	mu          sync.Mutex
 }
 
 // NewProcessSupervisor creates a new process supervisor.
 func NewProcessSupervisor() *ProcessSupervisor {
 	return &ProcessSupervisor{
-		processes: make(map[string]*ManagedProcess),
-		cgroups:   make(map[string]*cgroup.Manager),
-		ownedPIDs: make(map[int]struct{}),
+		processes:   make(map[string]*ManagedProcess),
+		cgroups:     make(map[string]*cgroup.Manager),
+		cgroupPaths: make(map[string]string),
+		ownedPIDs:   make(map[int]struct{}),
 	}
 }
 
@@ -99,80 +102,108 @@ func cgroupPath(containerID string) string {
 	return "container/" + containerID
 }
 
+func processCgroupPath(containerID, configured string) string {
+	if configured == "" {
+		return cgroupPath(containerID)
+	}
+	clean := filepath.Clean("/" + configured)
+	relative := strings.TrimPrefix(clean, string(filepath.Separator))
+	if relative == "" || relative == "." {
+		return cgroupPath(containerID)
+	}
+	return relative
+}
+
+func (p *ManagedProcess) cgroupPath() string {
+	return processCgroupPath(p.ContainerID, p.CgroupsPath)
+}
+
+func (s *ProcessSupervisor) cgroupPath(containerID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if path := s.cgroupPaths[containerID]; path != "" {
+		return path
+	}
+	return cgroupPath(containerID)
+}
+
 // ensureCgroup returns the per-container cgroup, creating it on first use. The
 // cgroup is created lazily when a container's first process starts so that
 // resource statistics (cpu, memory, io, pids) are reported by the kernel.
 // A failure to set up the cgroup is not fatal: the process still runs, stats
 // simply fall back to the supervisor's process count.
-func (s *ProcessSupervisor) ensureCgroup(containerID string) *cgroup.Manager {
+func (s *ProcessSupervisor) ensureCgroup(proc *ManagedProcess) *cgroup.Manager {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if mgr, ok := s.cgroups[containerID]; ok {
+	if mgr, ok := s.cgroups[proc.ContainerID]; ok {
 		return mgr
 	}
-	mgr, err := cgroup.New(cgroupPath(containerID))
+	path := proc.cgroupPath()
+	mgr, err := cgroup.New(path)
 	if err != nil {
-		log.Printf("cgroup: create %s: %v (stats will fall back)", containerID, err)
+		log.Printf("cgroup: create %s at %s: %v (stats will fall back)", proc.ContainerID, path, err)
 		return nil
 	}
 	// Enable controllers on the parent hierarchy so the leaf can account them.
 	if err := mgr.EnableControllers("cpu", "memory", "pids", "io"); err != nil {
-		log.Printf("cgroup: enable controllers for %s: %v", containerID, err)
+		log.Printf("cgroup: enable controllers for %s: %v", proc.ContainerID, err)
 	}
-	s.cgroups[containerID] = mgr
+	s.cgroups[proc.ContainerID] = mgr
+	s.cgroupPaths[proc.ContainerID] = path
 	return mgr
 }
 
 // placeInCgroup adds a started process to its container cgroup. Errors are
 // logged but not returned: cgroup placement is best-effort accounting, not a
 // gate on running the process.
-func (s *ProcessSupervisor) placeInCgroup(containerID string, pid int) {
-	mgr := s.ensureCgroup(containerID)
+func (s *ProcessSupervisor) placeInCgroup(proc *ManagedProcess, pid int) {
+	mgr := s.ensureCgroup(proc)
 	if mgr == nil {
 		return
 	}
 	if err := mgr.AddProcess(pid); err != nil {
-		log.Printf("cgroup: add pid %d to %s: %v", pid, containerID, err)
+		log.Printf("cgroup: add pid %d to %s: %v", pid, proc.ContainerID, err)
 	}
 }
 
-func (s *ProcessSupervisor) applyResourceLimits(containerID string, resources *ResourceSpec) {
-	if resources == nil {
+func (s *ProcessSupervisor) applyResourceLimits(proc *ManagedProcess) {
+	if proc.Resources == nil {
 		return
 	}
-	mgr := s.ensureCgroup(containerID)
+	mgr := s.ensureCgroup(proc)
 	if mgr == nil {
 		return
 	}
-	if resources.Memory != nil {
-		if resources.Memory.Limit != nil {
-			if err := mgr.SetMemoryMax(*resources.Memory.Limit); err != nil {
-				log.Printf("cgroup: set memory max for %s: %v", containerID, err)
+	if proc.Resources.Memory != nil {
+		if proc.Resources.Memory.Limit != nil {
+			if err := mgr.SetMemoryMax(*proc.Resources.Memory.Limit); err != nil {
+				log.Printf("cgroup: set memory max for %s: %v", proc.ContainerID, err)
 			}
 		}
-		if resources.Memory.Swap != nil {
-			if err := mgr.SetMemorySwapMax(*resources.Memory.Swap); err != nil {
-				log.Printf("cgroup: set memory swap max for %s: %v", containerID, err)
+		if proc.Resources.Memory.Swap != nil {
+			if err := mgr.SetMemorySwapMax(*proc.Resources.Memory.Swap); err != nil {
+				log.Printf("cgroup: set memory swap max for %s: %v", proc.ContainerID, err)
 			}
 		}
 	}
-	if resources.CPU != nil {
+	if proc.Resources.CPU != nil {
 		quota := int64(0)
 		period := int64(100000)
-		if resources.CPU.Quota != nil {
-			quota = *resources.CPU.Quota
+		if proc.Resources.CPU.Quota != nil {
+			quota = *proc.Resources.CPU.Quota
 		}
-		if resources.CPU.Period != nil {
-			period = *resources.CPU.Period
+		if proc.Resources.CPU.Period != nil {
+			period = *proc.Resources.CPU.Period
 		}
 		if err := mgr.SetCPUMax(quota, period); err != nil {
-			log.Printf("cgroup: set cpu max for %s: %v", containerID, err)
+			log.Printf("cgroup: set cpu max for %s: %v", proc.ContainerID, err)
 		}
 	}
-	if resources.Pids != nil && resources.Pids.Limit != nil {
-		if err := mgr.SetPidsMax(*resources.Pids.Limit); err != nil {
-			log.Printf("cgroup: set pids max for %s: %v", containerID, err)
+	if proc.Resources.Pids != nil && proc.Resources.Pids.Limit != nil {
+		if err := mgr.SetPidsMax(*proc.Resources.Pids.Limit); err != nil {
+			log.Printf("cgroup: set pids max for %s: %v", proc.ContainerID, err)
 		}
 	}
 }
@@ -195,6 +226,7 @@ func (s *ProcessSupervisor) removeCgroup(containerID string) {
 		}
 	}
 	delete(s.cgroups, containerID)
+	delete(s.cgroupPaths, containerID)
 	s.mu.Unlock()
 
 	if err := mgr.Delete(); err != nil {
@@ -379,7 +411,7 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 	proc.mu.Lock()
 	defer proc.mu.Unlock()
 
-	s.applyResourceLimits(proc.ContainerID, proc.Resources)
+	s.applyResourceLimits(proc)
 
 	if proc.OCIRuntimePath != "" {
 		return s.startViaOCIRuntime(proc)
@@ -730,7 +762,7 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 	// and mark its pid as exec.Cmd-owned so the orphan reaper leaves it alone.
 	pid := proc.cmd.Process.Pid
 	proc.pid = pid
-	s.placeInCgroup(proc.ContainerID, pid)
+	s.placeInCgroup(proc, pid)
 	s.trackPID(pid)
 
 	// Wait for exit in background, then close stdio connections so the host
@@ -1013,7 +1045,7 @@ func (s *ProcessSupervisor) startViaOCIRuntime(proc *ManagedProcess) (int, error
 	}
 
 	proc.pid = pid
-	s.placeInCgroup(proc.ContainerID, pid)
+	s.placeInCgroup(proc, pid)
 	s.trackPID(pid)
 	go s.waitRuntimeProcess(proc, pid)
 	return pid, nil
@@ -1304,7 +1336,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 		return 0, pidErr
 	}
 
-	s.placeInCgroup(proc.ContainerID, processPID)
+	s.placeInCgroup(proc, processPID)
 
 	if err := ackVMExecPID(ackW); err != nil {
 		ackW.Close()

@@ -21,7 +21,7 @@ func TestParseProcessConfigSupportsFullOCI(t *testing.T) {
 		"hostname": "guest",
 		"root": {"path": "` + root + `"},
 		"linux": {
-			"cgroupsPath": "",
+			"cgroupsPath": "/container/custom",
 			"resources": {
 				"memory": {"limit": 134217728, "swap": 268435456},
 				"cpu": {"quota": 200000, "period": 100000},
@@ -59,6 +59,9 @@ func TestParseProcessConfigSupportsFullOCI(t *testing.T) {
 	}
 	if cfg.Resources == nil {
 		t.Fatalf("resources = nil")
+	}
+	if got, want := cfg.CgroupsPath, "/container/custom"; got != want {
+		t.Fatalf("cgroups path = %q, want %q", got, want)
 	}
 	if got, want := *cfg.Resources.Memory.Limit, int64(134217728); got != want {
 		t.Fatalf("memory limit = %d, want %d", got, want)
