@@ -178,6 +178,33 @@ func TestExtractTarReplacesFinalSymlink(t *testing.T) {
 	}
 }
 
+func TestExtractTarHandlesOldRegularFileType(t *testing.T) {
+	dest := t.TempDir()
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	body := []byte("old regular")
+	if err := tw.WriteHeader(&tar.Header{Name: "file", Mode: 0644, Size: int64(len(body)), Typeflag: tar.TypeRegA}); err != nil {
+		t.Fatalf("WriteHeader: %v", err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatalf("Close tar: %v", err)
+	}
+
+	if err := extractTar(bytes.NewReader(buf.Bytes()), dest); err != nil {
+		t.Fatalf("extractTar: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dest, "file"))
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	if string(data) != string(body) {
+		t.Fatalf("file data = %q, want %q", data, body)
+	}
+}
+
 type tarEntry struct {
 	name    string
 	body    string

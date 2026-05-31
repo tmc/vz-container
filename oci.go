@@ -575,7 +575,7 @@ func extractTar(r io.Reader, dest string) error {
 			if err := mkdirTarDir(dest, header.Name, 0755); err != nil {
 				return err
 			}
-		case tar.TypeReg:
+		case tar.TypeReg, tar.TypeRegA:
 			// Ensure parent dir exists
 			if err := mkdirTarParent(dest, header.Name); err != nil {
 				return err
