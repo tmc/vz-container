@@ -430,11 +430,8 @@ func (s *SandboxServer) ConfigureHosts(ctx context.Context, req *pb.ConfigureHos
 func (s *SandboxServer) Kill(ctx context.Context, req *pb.KillRequest) (*pb.KillResponse, error) {
 	log.Printf("Kill: pid=%d signal=%d", req.Pid, req.Signal)
 
-	if err := syscall.Kill(int(req.Pid), syscall.Signal(req.Signal)); err != nil {
-		return nil, fmt.Errorf("kill: %w", err)
-	}
-
-	return &pb.KillResponse{}, nil
+	result := killResult(int(req.Pid), syscall.Signal(req.Signal))
+	return &pb.KillResponse{Result: result}, nil
 }
 
 // Sync flushes filesystem buffers.
