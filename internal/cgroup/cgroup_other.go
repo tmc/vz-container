@@ -30,6 +30,8 @@ type MemoryStats struct {
 	SlabBytes        uint64
 	PageFaults       uint64
 	MajorPageFaults  uint64
+	InactiveFile     uint64
+	Anon             uint64
 }
 
 // CPUStats contains CPU usage from cpu controller.

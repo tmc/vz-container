@@ -18,15 +18,17 @@ type ProcessStats struct {
 
 // MemoryStats contains memory usage from memory controller.
 type MemoryStats struct {
-	UsageBytes      uint64
-	LimitBytes      uint64
-	SwapUsageBytes  uint64
-	SwapLimitBytes  uint64
-	CacheBytes      uint64
+	UsageBytes       uint64
+	LimitBytes       uint64
+	SwapUsageBytes   uint64
+	SwapLimitBytes   uint64
+	CacheBytes       uint64
 	KernelStackBytes uint64
-	SlabBytes       uint64
-	PageFaults      uint64
-	MajorPageFaults uint64
+	SlabBytes        uint64
+	PageFaults       uint64
+	MajorPageFaults  uint64
+	InactiveFile     uint64
+	Anon             uint64
 }
 
 // CPUStats contains CPU usage from cpu controller.
@@ -113,6 +115,8 @@ func (m *Manager) ReadMemoryStats() (MemoryStats, error) {
 	s.SlabBytes = stat["slab"]
 	s.PageFaults = stat["pgfault"]
 	s.MajorPageFaults = stat["pgmajfault"]
+	s.InactiveFile = stat["inactive_file"]
+	s.Anon = stat["anon"]
 
 	return s, nil
 }

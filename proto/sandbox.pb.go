@@ -2684,8 +2684,8 @@ type ProxyVsockRequest struct {
 	state                  protoimpl.MessageState   `protogen:"open.v1"`
 	Id                     string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	VsockPort              uint32                   `protobuf:"varint,2,opt,name=vsock_port,json=vsockPort,proto3" json:"vsock_port,omitempty"`
-	GuestPath              string                   `protobuf:"bytes,3,opt,name=guest_path,json=guestPath,proto3" json:"guest_path,omitempty"`
-	GuestSocketPermissions *uint32                  `protobuf:"varint,4,opt,name=guest_socket_permissions,json=guestSocketPermissions,proto3,oneof" json:"guest_socket_permissions,omitempty"`
+	GuestPath              string                   `protobuf:"bytes,3,opt,name=guestPath,proto3" json:"guestPath,omitempty"`
+	GuestSocketPermissions *uint32                  `protobuf:"varint,4,opt,name=guestSocketPermissions,proto3,oneof" json:"guestSocketPermissions,omitempty"`
 	Action                 ProxyVsockRequest_Action `protobuf:"varint,5,opt,name=action,proto3,enum=com.apple.containerization.sandbox.v3.ProxyVsockRequest_Action" json:"action,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -2874,7 +2874,7 @@ func (*StopVsockProxyResponse) Descriptor() ([]byte, []int) {
 
 type IpLinkSetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Interface     string                 `protobuf:"bytes,1,opt,name=interface,proto3" json:"interface,omitempty"`
 	Up            bool                   `protobuf:"varint,2,opt,name=up,proto3" json:"up,omitempty"`
 	Mtu           *uint32                `protobuf:"varint,3,opt,name=mtu,proto3,oneof" json:"mtu,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2911,9 +2911,9 @@ func (*IpLinkSetRequest) Descriptor() ([]byte, []int) {
 	return file_sandbox_proto_rawDescGZIP(), []int{48}
 }
 
-func (x *IpLinkSetRequest) GetName() string {
+func (x *IpLinkSetRequest) GetInterface() string {
 	if x != nil {
-		return x.Name
+		return x.Interface
 	}
 	return ""
 }
@@ -2970,8 +2970,8 @@ func (*IpLinkSetResponse) Descriptor() ([]byte, []int) {
 
 type IpAddrAddRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Ipv4Address   string                 `protobuf:"bytes,2,opt,name=ipv4_address,json=ipv4Address,proto3" json:"ipv4_address,omitempty"`
+	Interface     string                 `protobuf:"bytes,1,opt,name=interface,proto3" json:"interface,omitempty"`
+	Ipv4Address   string                 `protobuf:"bytes,2,opt,name=ipv4Address,proto3" json:"ipv4Address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3006,9 +3006,9 @@ func (*IpAddrAddRequest) Descriptor() ([]byte, []int) {
 	return file_sandbox_proto_rawDescGZIP(), []int{50}
 }
 
-func (x *IpAddrAddRequest) GetName() string {
+func (x *IpAddrAddRequest) GetInterface() string {
 	if x != nil {
-		return x.Name
+		return x.Interface
 	}
 	return ""
 }
@@ -3058,9 +3058,9 @@ func (*IpAddrAddResponse) Descriptor() ([]byte, []int) {
 
 type IpRouteAddLinkRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	DstIpv4Addr   string                 `protobuf:"bytes,2,opt,name=dst_ipv4_addr,json=dstIpv4Addr,proto3" json:"dst_ipv4_addr,omitempty"`
-	SrcIpv4Addr   string                 `protobuf:"bytes,3,opt,name=src_ipv4_addr,json=srcIpv4Addr,proto3" json:"src_ipv4_addr,omitempty"`
+	Interface     string                 `protobuf:"bytes,1,opt,name=interface,proto3" json:"interface,omitempty"`
+	DstIpv4Addr   string                 `protobuf:"bytes,2,opt,name=dstIpv4Addr,proto3" json:"dstIpv4Addr,omitempty"`
+	SrcIpv4Addr   string                 `protobuf:"bytes,3,opt,name=srcIpv4Addr,proto3" json:"srcIpv4Addr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3095,9 +3095,9 @@ func (*IpRouteAddLinkRequest) Descriptor() ([]byte, []int) {
 	return file_sandbox_proto_rawDescGZIP(), []int{52}
 }
 
-func (x *IpRouteAddLinkRequest) GetName() string {
+func (x *IpRouteAddLinkRequest) GetInterface() string {
 	if x != nil {
-		return x.Name
+		return x.Interface
 	}
 	return ""
 }
@@ -3154,8 +3154,8 @@ func (*IpRouteAddLinkResponse) Descriptor() ([]byte, []int) {
 
 type IpRouteAddDefaultRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Ipv4Gateway   string                 `protobuf:"bytes,2,opt,name=ipv4_gateway,json=ipv4Gateway,proto3" json:"ipv4_gateway,omitempty"`
+	Interface     string                 `protobuf:"bytes,1,opt,name=interface,proto3" json:"interface,omitempty"`
+	Ipv4Gateway   string                 `protobuf:"bytes,2,opt,name=ipv4Gateway,proto3" json:"ipv4Gateway,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3190,9 +3190,9 @@ func (*IpRouteAddDefaultRequest) Descriptor() ([]byte, []int) {
 	return file_sandbox_proto_rawDescGZIP(), []int{54}
 }
 
-func (x *IpRouteAddDefaultRequest) GetName() string {
+func (x *IpRouteAddDefaultRequest) GetInterface() string {
 	if x != nil {
-		return x.Name
+		return x.Interface
 	}
 	return ""
 }
@@ -3245,7 +3245,7 @@ type ConfigureDnsRequest struct {
 	Location      string                 `protobuf:"bytes,1,opt,name=location,proto3" json:"location,omitempty"`
 	Nameservers   []string               `protobuf:"bytes,2,rep,name=nameservers,proto3" json:"nameservers,omitempty"`
 	Domain        *string                `protobuf:"bytes,3,opt,name=domain,proto3,oneof" json:"domain,omitempty"`
-	SearchDomains []string               `protobuf:"bytes,4,rep,name=search_domains,json=searchDomains,proto3" json:"search_domains,omitempty"`
+	SearchDomains []string               `protobuf:"bytes,4,rep,name=searchDomains,proto3" json:"searchDomains,omitempty"`
 	Options       []string               `protobuf:"bytes,5,rep,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3591,7 +3591,7 @@ func (x *GetNetworkInterfacesResponse) GetInterfaces() []*NetworkInterface {
 type KillRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Pid           int32                  `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
-	Signal        int32                  `protobuf:"varint,2,opt,name=signal,proto3" json:"signal,omitempty"`
+	Signal        int32                  `protobuf:"varint,3,opt,name=signal,proto3" json:"signal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4007,6 +4007,8 @@ type MemoryStats struct {
 	SlabBytes        uint64                 `protobuf:"varint,7,opt,name=slab_bytes,json=slabBytes,proto3" json:"slab_bytes,omitempty"`
 	PageFaults       uint64                 `protobuf:"varint,8,opt,name=page_faults,json=pageFaults,proto3" json:"page_faults,omitempty"`
 	MajorPageFaults  uint64                 `protobuf:"varint,9,opt,name=major_page_faults,json=majorPageFaults,proto3" json:"major_page_faults,omitempty"`
+	InactiveFile     uint64                 `protobuf:"varint,10,opt,name=inactive_file,json=inactiveFile,proto3" json:"inactive_file,omitempty"`
+	Anon             uint64                 `protobuf:"varint,11,opt,name=anon,proto3" json:"anon,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -4100,6 +4102,20 @@ func (x *MemoryStats) GetPageFaults() uint64 {
 func (x *MemoryStats) GetMajorPageFaults() uint64 {
 	if x != nil {
 		return x.MajorPageFaults
+	}
+	return 0
+}
+
+func (x *MemoryStats) GetInactiveFile() uint64 {
+	if x != nil {
+		return x.InactiveFile
+	}
+	return 0
+}
+
+func (x *MemoryStats) GetAnon() uint64 {
+	if x != nil {
+		return x.Anon
 	}
 	return 0
 }
@@ -4318,13 +4334,13 @@ func (x *BlockIOEntry) GetWriteOperations() uint64 {
 
 type NetworkStats struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
-	Name               string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	ReceivedPackets    uint64                 `protobuf:"varint,2,opt,name=received_packets,json=receivedPackets,proto3" json:"received_packets,omitempty"`
-	TransmittedPackets uint64                 `protobuf:"varint,3,opt,name=transmitted_packets,json=transmittedPackets,proto3" json:"transmitted_packets,omitempty"`
-	ReceivedBytes      uint64                 `protobuf:"varint,4,opt,name=received_bytes,json=receivedBytes,proto3" json:"received_bytes,omitempty"`
-	TransmittedBytes   uint64                 `protobuf:"varint,5,opt,name=transmitted_bytes,json=transmittedBytes,proto3" json:"transmitted_bytes,omitempty"`
-	ReceivedErrors     uint64                 `protobuf:"varint,6,opt,name=received_errors,json=receivedErrors,proto3" json:"received_errors,omitempty"`
-	TransmittedErrors  uint64                 `protobuf:"varint,7,opt,name=transmitted_errors,json=transmittedErrors,proto3" json:"transmitted_errors,omitempty"`
+	Interface          string                 `protobuf:"bytes,1,opt,name=interface,proto3" json:"interface,omitempty"`
+	ReceivedPackets    uint64                 `protobuf:"varint,2,opt,name=receivedPackets,proto3" json:"receivedPackets,omitempty"`
+	TransmittedPackets uint64                 `protobuf:"varint,3,opt,name=transmittedPackets,proto3" json:"transmittedPackets,omitempty"`
+	ReceivedBytes      uint64                 `protobuf:"varint,4,opt,name=receivedBytes,proto3" json:"receivedBytes,omitempty"`
+	TransmittedBytes   uint64                 `protobuf:"varint,5,opt,name=transmittedBytes,proto3" json:"transmittedBytes,omitempty"`
+	ReceivedErrors     uint64                 `protobuf:"varint,6,opt,name=receivedErrors,proto3" json:"receivedErrors,omitempty"`
+	TransmittedErrors  uint64                 `protobuf:"varint,7,opt,name=transmittedErrors,proto3" json:"transmittedErrors,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -4359,9 +4375,9 @@ func (*NetworkStats) Descriptor() ([]byte, []int) {
 	return file_sandbox_proto_rawDescGZIP(), []int{75}
 }
 
-func (x *NetworkStats) GetName() string {
+func (x *NetworkStats) GetInterface() string {
 	if x != nil {
-		return x.Name
+		return x.Interface
 	}
 	return ""
 }
@@ -4555,7 +4571,7 @@ func (x *WriteFileRequest_WriteFileFlags) GetCreateIfMissing() bool {
 
 type ConfigureHostsRequest_HostsEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	IpAddress     string                 `protobuf:"bytes,1,opt,name=ip_address,json=ipAddress,proto3" json:"ip_address,omitempty"`
+	IpAddress     string                 `protobuf:"bytes,1,opt,name=ipAddress,proto3" json:"ipAddress,omitempty"`
 	Hostnames     []string               `protobuf:"bytes,2,rep,name=hostnames,proto3" json:"hostnames,omitempty"`
 	Comment       *string                `protobuf:"bytes,3,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -4811,59 +4827,57 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x05magic\x18\x05 \x01(\tR\x05magic\x12\x12\n" +
 	"\x04mask\x18\x06 \x01(\tR\x04mask\x12\x14\n" +
 	"\x05flags\x18\a \x01(\tR\x05flags\"\x17\n" +
-	"\x15SetupEmulatorResponse\"\xb6\x02\n" +
+	"\x15SetupEmulatorResponse\"\xb1\x02\n" +
 	"\x11ProxyVsockRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
-	"vsock_port\x18\x02 \x01(\rR\tvsockPort\x12\x1d\n" +
-	"\n" +
-	"guest_path\x18\x03 \x01(\tR\tguestPath\x12=\n" +
-	"\x18guest_socket_permissions\x18\x04 \x01(\rH\x00R\x16guestSocketPermissions\x88\x01\x01\x12W\n" +
+	"vsock_port\x18\x02 \x01(\rR\tvsockPort\x12\x1c\n" +
+	"\tguestPath\x18\x03 \x01(\tR\tguestPath\x12;\n" +
+	"\x16guestSocketPermissions\x18\x04 \x01(\rH\x00R\x16guestSocketPermissions\x88\x01\x01\x12W\n" +
 	"\x06action\x18\x05 \x01(\x0e2?.com.apple.containerization.sandbox.v3.ProxyVsockRequest.ActionR\x06action\"\x1e\n" +
 	"\x06Action\x12\b\n" +
 	"\x04INTO\x10\x00\x12\n" +
 	"\n" +
-	"\x06OUT_OF\x10\x01B\x1b\n" +
-	"\x19_guest_socket_permissions\"\x14\n" +
+	"\x06OUT_OF\x10\x01B\x19\n" +
+	"\x17_guestSocketPermissions\"\x14\n" +
 	"\x12ProxyVsockResponse\"'\n" +
 	"\x15StopVsockProxyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16StopVsockProxyResponse\"U\n" +
-	"\x10IpLinkSetRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
+	"\x16StopVsockProxyResponse\"_\n" +
+	"\x10IpLinkSetRequest\x12\x1c\n" +
+	"\tinterface\x18\x01 \x01(\tR\tinterface\x12\x0e\n" +
 	"\x02up\x18\x02 \x01(\bR\x02up\x12\x15\n" +
 	"\x03mtu\x18\x03 \x01(\rH\x00R\x03mtu\x88\x01\x01B\x06\n" +
 	"\x04_mtu\"\x13\n" +
-	"\x11IpLinkSetResponse\"I\n" +
-	"\x10IpAddrAddRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
-	"\fipv4_address\x18\x02 \x01(\tR\vipv4Address\"\x13\n" +
-	"\x11IpAddrAddResponse\"s\n" +
-	"\x15IpRouteAddLinkRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
-	"\rdst_ipv4_addr\x18\x02 \x01(\tR\vdstIpv4Addr\x12\"\n" +
-	"\rsrc_ipv4_addr\x18\x03 \x01(\tR\vsrcIpv4Addr\"\x18\n" +
-	"\x16IpRouteAddLinkResponse\"Q\n" +
-	"\x18IpRouteAddDefaultRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
-	"\fipv4_gateway\x18\x02 \x01(\tR\vipv4Gateway\"\x1b\n" +
-	"\x19IpRouteAddDefaultResponse\"\xbc\x01\n" +
+	"\x11IpLinkSetResponse\"R\n" +
+	"\x10IpAddrAddRequest\x12\x1c\n" +
+	"\tinterface\x18\x01 \x01(\tR\tinterface\x12 \n" +
+	"\vipv4Address\x18\x02 \x01(\tR\vipv4Address\"\x13\n" +
+	"\x11IpAddrAddResponse\"y\n" +
+	"\x15IpRouteAddLinkRequest\x12\x1c\n" +
+	"\tinterface\x18\x01 \x01(\tR\tinterface\x12 \n" +
+	"\vdstIpv4Addr\x18\x02 \x01(\tR\vdstIpv4Addr\x12 \n" +
+	"\vsrcIpv4Addr\x18\x03 \x01(\tR\vsrcIpv4Addr\"\x18\n" +
+	"\x16IpRouteAddLinkResponse\"Z\n" +
+	"\x18IpRouteAddDefaultRequest\x12\x1c\n" +
+	"\tinterface\x18\x01 \x01(\tR\tinterface\x12 \n" +
+	"\vipv4Gateway\x18\x02 \x01(\tR\vipv4Gateway\"\x1b\n" +
+	"\x19IpRouteAddDefaultResponse\"\xbb\x01\n" +
 	"\x13ConfigureDnsRequest\x12\x1a\n" +
 	"\blocation\x18\x01 \x01(\tR\blocation\x12 \n" +
 	"\vnameservers\x18\x02 \x03(\tR\vnameservers\x12\x1b\n" +
-	"\x06domain\x18\x03 \x01(\tH\x00R\x06domain\x88\x01\x01\x12%\n" +
-	"\x0esearch_domains\x18\x04 \x03(\tR\rsearchDomains\x12\x18\n" +
+	"\x06domain\x18\x03 \x01(\tH\x00R\x06domain\x88\x01\x01\x12$\n" +
+	"\rsearchDomains\x18\x04 \x03(\tR\rsearchDomains\x12\x18\n" +
 	"\aoptions\x18\x05 \x03(\tR\aoptionsB\t\n" +
 	"\a_domain\"\x16\n" +
-	"\x14ConfigureDnsResponse\"\xb7\x02\n" +
+	"\x14ConfigureDnsResponse\"\xb6\x02\n" +
 	"\x15ConfigureHostsRequest\x12\x1a\n" +
 	"\blocation\x18\x01 \x01(\tR\blocation\x12a\n" +
 	"\aentries\x18\x02 \x03(\v2G.com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntryR\aentries\x12\x1d\n" +
-	"\acomment\x18\x03 \x01(\tH\x00R\acomment\x88\x01\x01\x1at\n" +
+	"\acomment\x18\x03 \x01(\tH\x00R\acomment\x88\x01\x01\x1as\n" +
 	"\n" +
-	"HostsEntry\x12\x1d\n" +
-	"\n" +
-	"ip_address\x18\x01 \x01(\tR\tipAddress\x12\x1c\n" +
+	"HostsEntry\x12\x1c\n" +
+	"\tipAddress\x18\x01 \x01(\tR\tipAddress\x12\x1c\n" +
 	"\thostnames\x18\x02 \x03(\tR\thostnames\x12\x1d\n" +
 	"\acomment\x18\x03 \x01(\tH\x00R\acomment\x88\x01\x01B\n" +
 	"\n" +
@@ -4882,7 +4896,7 @@ const file_sandbox_proto_rawDesc = "" +
 	"interfaces\"7\n" +
 	"\vKillRequest\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x05R\x03pid\x12\x16\n" +
-	"\x06signal\x18\x02 \x01(\x05R\x06signal\"&\n" +
+	"\x06signal\x18\x03 \x01(\x05R\x06signal\"&\n" +
 	"\fKillResponse\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\"\r\n" +
 	"\vSyncRequest\"\x0e\n" +
@@ -4906,7 +4920,7 @@ const file_sandbox_proto_rawDesc = "" +
 	"\rmemory_events\x18\a \x01(\v27.com.apple.containerization.sandbox.v3.MemoryEventStatsR\fmemoryEvents\">\n" +
 	"\fProcessStats\x12\x18\n" +
 	"\acurrent\x18\x01 \x01(\x04R\acurrent\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x04R\x05limit\"\xde\x02\n" +
+	"\x05limit\x18\x02 \x01(\x04R\x05limit\"\x97\x03\n" +
 	"\vMemoryStats\x12\x1f\n" +
 	"\vusage_bytes\x18\x01 \x01(\x04R\n" +
 	"usageBytes\x12\x1f\n" +
@@ -4921,7 +4935,10 @@ const file_sandbox_proto_rawDesc = "" +
 	"slab_bytes\x18\a \x01(\x04R\tslabBytes\x12\x1f\n" +
 	"\vpage_faults\x18\b \x01(\x04R\n" +
 	"pageFaults\x12*\n" +
-	"\x11major_page_faults\x18\t \x01(\x04R\x0fmajorPageFaults\"\xf3\x01\n" +
+	"\x11major_page_faults\x18\t \x01(\x04R\x0fmajorPageFaults\x12#\n" +
+	"\rinactive_file\x18\n" +
+	" \x01(\x04R\finactiveFile\x12\x12\n" +
+	"\x04anon\x18\v \x01(\x04R\x04anon\"\xf3\x01\n" +
 	"\bCPUStats\x12\x1d\n" +
 	"\n" +
 	"usage_usec\x18\x01 \x01(\x04R\tusageUsec\x12\x1b\n" +
@@ -4941,15 +4958,15 @@ const file_sandbox_proto_rawDesc = "" +
 	"\vwrite_bytes\x18\x04 \x01(\x04R\n" +
 	"writeBytes\x12'\n" +
 	"\x0fread_operations\x18\x05 \x01(\x04R\x0ereadOperations\x12)\n" +
-	"\x10write_operations\x18\x06 \x01(\x04R\x0fwriteOperations\"\xaa\x02\n" +
-	"\fNetworkStats\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12)\n" +
-	"\x10received_packets\x18\x02 \x01(\x04R\x0freceivedPackets\x12/\n" +
-	"\x13transmitted_packets\x18\x03 \x01(\x04R\x12transmittedPackets\x12%\n" +
-	"\x0ereceived_bytes\x18\x04 \x01(\x04R\rreceivedBytes\x12+\n" +
-	"\x11transmitted_bytes\x18\x05 \x01(\x04R\x10transmittedBytes\x12'\n" +
-	"\x0freceived_errors\x18\x06 \x01(\x04R\x0ereceivedErrors\x12-\n" +
-	"\x12transmitted_errors\x18\a \x01(\x04R\x11transmittedErrors\"\x9d\x01\n" +
+	"\x10write_operations\x18\x06 \x01(\x04R\x0fwriteOperations\"\xae\x02\n" +
+	"\fNetworkStats\x12\x1c\n" +
+	"\tinterface\x18\x01 \x01(\tR\tinterface\x12(\n" +
+	"\x0freceivedPackets\x18\x02 \x01(\x04R\x0freceivedPackets\x12.\n" +
+	"\x12transmittedPackets\x18\x03 \x01(\x04R\x12transmittedPackets\x12$\n" +
+	"\rreceivedBytes\x18\x04 \x01(\x04R\rreceivedBytes\x12*\n" +
+	"\x10transmittedBytes\x18\x05 \x01(\x04R\x10transmittedBytes\x12&\n" +
+	"\x0ereceivedErrors\x18\x06 \x01(\x04R\x0ereceivedErrors\x12,\n" +
+	"\x11transmittedErrors\x18\a \x01(\x04R\x11transmittedErrors\"\x9d\x01\n" +
 	"\x10MemoryEventStats\x12\x10\n" +
 	"\x03low\x18\x01 \x01(\x04R\x03low\x12\x12\n" +
 	"\x04high\x18\x02 \x01(\x04R\x04high\x12\x10\n" +

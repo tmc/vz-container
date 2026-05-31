@@ -346,8 +346,8 @@ message ProxyVsockRequest {
   }
   string id = 1;
   uint32 vsock_port = 2;
-  string guest_path = 3;
-  optional uint32 guest_socket_permissions = 4;
+  string guestPath = 3;
+  optional uint32 guestSocketPermissions = 4;
   Action action = 5;
 }
 message ProxyVsockResponse {}
@@ -360,28 +360,28 @@ message StopVsockProxyResponse {}
 // Networking messages.
 
 message IpLinkSetRequest {
-  string name = 1;
+  string interface = 1;
   bool up = 2;
   optional uint32 mtu = 3;
 }
 message IpLinkSetResponse {}
 
 message IpAddrAddRequest {
-  string name = 1;
-  string ipv4_address = 2;
+  string interface = 1;
+  string ipv4Address = 2;
 }
 message IpAddrAddResponse {}
 
 message IpRouteAddLinkRequest {
-  string name = 1;
-  string dst_ipv4_addr = 2;
-  string src_ipv4_addr = 3;
+  string interface = 1;
+  string dstIpv4Addr = 2;
+  string srcIpv4Addr = 3;
 }
 message IpRouteAddLinkResponse {}
 
 message IpRouteAddDefaultRequest {
-  string name = 1;
-  string ipv4_gateway = 2;
+  string interface = 1;
+  string ipv4Gateway = 2;
 }
 message IpRouteAddDefaultResponse {}
 
@@ -389,14 +389,14 @@ message ConfigureDnsRequest {
   string location = 1;
   repeated string nameservers = 2;
   optional string domain = 3;
-  repeated string search_domains = 4;
+  repeated string searchDomains = 4;
   repeated string options = 5;
 }
 message ConfigureDnsResponse {}
 
 message ConfigureHostsRequest {
   message HostsEntry {
-    string ip_address = 1;
+    string ipAddress = 1;
     repeated string hostnames = 2;
     optional string comment = 3;
   }
@@ -422,7 +422,7 @@ message GetNetworkInterfacesResponse {
 
 message KillRequest {
   int32 pid = 1;
-  int32 signal = 2;
+  int32 signal = 3;
 }
 message KillResponse {
   int32 result = 1;
@@ -477,6 +477,8 @@ message MemoryStats {
   uint64 slab_bytes = 7;
   uint64 page_faults = 8;
   uint64 major_page_faults = 9;
+  uint64 inactive_file = 10;
+  uint64 anon = 11;
 }
 
 message CPUStats {
@@ -502,13 +504,13 @@ message BlockIOEntry {
 }
 
 message NetworkStats {
-  string name = 1;
-  uint64 received_packets = 2;
-  uint64 transmitted_packets = 3;
-  uint64 received_bytes = 4;
-  uint64 transmitted_bytes = 5;
-  uint64 received_errors = 6;
-  uint64 transmitted_errors = 7;
+  string interface = 1;
+  uint64 receivedPackets = 2;
+  uint64 transmittedPackets = 3;
+  uint64 receivedBytes = 4;
+  uint64 transmittedBytes = 5;
+  uint64 receivedErrors = 6;
+  uint64 transmittedErrors = 7;
 }
 
 // Memory event counters from cgroup2's memory.events file.

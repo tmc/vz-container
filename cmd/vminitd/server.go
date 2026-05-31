@@ -329,16 +329,17 @@ func (s *SandboxServer) SetTime(ctx context.Context, req *pb.SetTimeRequest) (*p
 // IpLinkSet configures a network interface.
 func (s *SandboxServer) IpLinkSet(ctx context.Context, req *pb.IpLinkSetRequest) (*pb.IpLinkSetResponse, error) {
 	mtu := req.GetMtu()
-	log.Printf("IpLinkSet: %s up=%v mtu=%d", req.Name, req.Up, mtu)
+	iface := req.GetInterface()
+	log.Printf("IpLinkSet: %s up=%v mtu=%d", iface, req.Up, mtu)
 
 	if req.Up {
-		if err := LinkSetUp(req.Name); err != nil {
+		if err := LinkSetUp(iface); err != nil {
 			return nil, fmt.Errorf("link set up: %w", err)
 		}
 	}
 
 	if mtu > 0 {
-		if err := LinkSetMTU(req.Name, int(mtu)); err != nil {
+		if err := LinkSetMTU(iface, int(mtu)); err != nil {
 			return nil, fmt.Errorf("link set mtu: %w", err)
 		}
 	}
@@ -348,9 +349,10 @@ func (s *SandboxServer) IpLinkSet(ctx context.Context, req *pb.IpLinkSetRequest)
 
 // IpAddrAdd adds an IP address to an interface.
 func (s *SandboxServer) IpAddrAdd(ctx context.Context, req *pb.IpAddrAddRequest) (*pb.IpAddrAddResponse, error) {
-	log.Printf("IpAddrAdd: %s %s", req.Name, req.Ipv4Address)
+	iface := req.GetInterface()
+	log.Printf("IpAddrAdd: %s %s", iface, req.Ipv4Address)
 
-	if err := AddrAdd(req.Name, req.Ipv4Address); err != nil {
+	if err := AddrAdd(iface, req.Ipv4Address); err != nil {
 		return nil, fmt.Errorf("addr add: %w", err)
 	}
 
@@ -359,7 +361,7 @@ func (s *SandboxServer) IpAddrAdd(ctx context.Context, req *pb.IpAddrAddRequest)
 
 // IpRouteAddDefault adds a default route.
 func (s *SandboxServer) IpRouteAddDefault(ctx context.Context, req *pb.IpRouteAddDefaultRequest) (*pb.IpRouteAddDefaultResponse, error) {
-	log.Printf("IpRouteAddDefault: name=%s gateway=%s", req.Name, req.Ipv4Gateway)
+	log.Printf("IpRouteAddDefault: interface=%s gateway=%s", req.GetInterface(), req.Ipv4Gateway)
 
 	if err := RouteAddDefault(req.Ipv4Gateway); err != nil {
 		return nil, fmt.Errorf("route add default: %w", err)
@@ -370,9 +372,10 @@ func (s *SandboxServer) IpRouteAddDefault(ctx context.Context, req *pb.IpRouteAd
 
 // IpRouteAddLink adds a link-scoped route.
 func (s *SandboxServer) IpRouteAddLink(ctx context.Context, req *pb.IpRouteAddLinkRequest) (*pb.IpRouteAddLinkResponse, error) {
-	log.Printf("IpRouteAddLink: name=%s dst=%s src=%s", req.Name, req.DstIpv4Addr, req.SrcIpv4Addr)
+	iface := req.GetInterface()
+	log.Printf("IpRouteAddLink: interface=%s dst=%s src=%s", iface, req.DstIpv4Addr, req.SrcIpv4Addr)
 
-	if err := RouteAddLink(req.Name, req.DstIpv4Addr, req.SrcIpv4Addr); err != nil {
+	if err := RouteAddLink(iface, req.DstIpv4Addr, req.SrcIpv4Addr); err != nil {
 		return nil, fmt.Errorf("route add link: %w", err)
 	}
 	return &pb.IpRouteAddLinkResponse{}, nil
@@ -911,6 +914,8 @@ func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.Contain
 				SlabBytes:        ms.SlabBytes,
 				PageFaults:       ms.PageFaults,
 				MajorPageFaults:  ms.MajorPageFaults,
+				InactiveFile:     ms.InactiveFile,
+				Anon:             ms.Anon,
 			}
 		}
 
@@ -945,7 +950,7 @@ func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.Contain
 		if want(pb.StatCategory_STAT_CATEGORY_NETWORK) {
 			for _, ns := range netStats {
 				cs.Networks = append(cs.Networks, &pb.NetworkStats{
-					Name:               ns.Name,
+					Interface:          ns.Name,
 					ReceivedPackets:    ns.ReceivedPackets,
 					TransmittedPackets: ns.TransmittedPackets,
 					ReceivedBytes:      ns.ReceivedBytes,
