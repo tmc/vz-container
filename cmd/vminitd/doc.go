@@ -1,4 +1,4 @@
-//go:generate ../../scripts/build-initrd.sh
+//go:generate sh -c "cd ../.. && buf generate && ./scripts/build-initrd.sh"
 
 // Package main implements vminitd, the init daemon for vz-container guest VMs.
 //
