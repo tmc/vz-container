@@ -249,6 +249,7 @@ func (a *AgentClient) Setenv(ctx context.Context, key, value string) error {
 // ConfigureDns sets DNS configuration in the guest VM.
 func (a *AgentClient) ConfigureDns(ctx context.Context, nameservers, search []string) error {
 	_, err := a.client.ConfigureDns(ctx, &pb.ConfigureDnsRequest{
+		Location:      "/",
 		Nameservers:   nameservers,
 		SearchDomains: search,
 	})

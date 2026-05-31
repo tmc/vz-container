@@ -355,28 +355,6 @@ func (s *SandboxServer) IpRouteAddLink(ctx context.Context, req *pb.IpRouteAddLi
 func (s *SandboxServer) ConfigureDns(ctx context.Context, req *pb.ConfigureDnsRequest) (*pb.ConfigureDnsResponse, error) {
 	log.Printf("ConfigureDns: nameservers=%v search=%v", req.Nameservers, req.SearchDomains)
 
-	var content string
-	if req.Domain != nil {
-		content += fmt.Sprintf("domain %s\n", *req.Domain)
-	}
-	for _, ns := range req.Nameservers {
-		content += fmt.Sprintf("nameserver %s\n", ns)
-	}
-	if len(req.SearchDomains) > 0 {
-		content += "search"
-		for _, s := range req.SearchDomains {
-			content += " " + s
-		}
-		content += "\n"
-	}
-	if len(req.Options) > 0 {
-		content += "options"
-		for _, o := range req.Options {
-			content += " " + o
-		}
-		content += "\n"
-	}
-
 	location := req.Location
 	if location == "" {
 		location = "/"
@@ -385,7 +363,7 @@ func (s *SandboxServer) ConfigureDns(ctx context.Context, req *pb.ConfigureDnsRe
 	if err := os.MkdirAll(etcDir, 0755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(etcDir, "resolv.conf"), []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(etcDir, "resolv.conf"), []byte(renderResolvConf(req)), 0644); err != nil {
 		return nil, fmt.Errorf("write resolv.conf: %w", err)
 	}
 
@@ -396,21 +374,6 @@ func (s *SandboxServer) ConfigureDns(ctx context.Context, req *pb.ConfigureDnsRe
 func (s *SandboxServer) ConfigureHosts(ctx context.Context, req *pb.ConfigureHostsRequest) (*pb.ConfigureHostsResponse, error) {
 	log.Printf("ConfigureHosts: %d entries", len(req.Entries))
 
-	var content string
-	if req.Comment != nil {
-		content += fmt.Sprintf("# %s\n", *req.Comment)
-	}
-	for _, entry := range req.Entries {
-		line := entry.IpAddress
-		for _, h := range entry.Hostnames {
-			line += " " + h
-		}
-		if entry.Comment != nil {
-			line += " # " + *entry.Comment
-		}
-		content += line + "\n"
-	}
-
 	location := req.Location
 	if location == "" {
 		location = "/"
@@ -419,7 +382,7 @@ func (s *SandboxServer) ConfigureHosts(ctx context.Context, req *pb.ConfigureHos
 	if err := os.MkdirAll(etcDir, 0755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(etcDir, "hosts"), []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(etcDir, "hosts"), []byte(renderHostsFile(req)), 0644); err != nil {
 		return nil, fmt.Errorf("write hosts: %w", err)
 	}
 
