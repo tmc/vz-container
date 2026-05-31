@@ -1289,13 +1289,6 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	_, ackErr := ackR.Read(ackBuf)
 	ackR.Close()
 
-	// Check for error from vmexec
-	errBuf := make([]byte, 4096)
-	n, _ := errR.Read(errBuf)
-	errR.Close()
-	if n > 0 {
-		return 0, fmt.Errorf("vmexec error: %s", string(errBuf[:n]))
-	}
 	if pidErr != nil {
 		return 0, pidErr
 	}
@@ -1304,8 +1297,19 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 		return 0, fmt.Errorf("vmexec ack: %w", ackErr)
 	}
 
-	// Signal vmexec to start (close sync pipe)
+	s.placeInCgroup(proc.ContainerID, processPID)
+
+	// Signal vmexec to start (close sync pipe). The error pipe is read after
+	// this point so vmexec can either report a setup error or exec and close it.
 	syncW.Close()
+
+	// Check for error from vmexec.
+	errBuf := make([]byte, 4096)
+	n, _ := errR.Read(errBuf)
+	errR.Close()
+	if n > 0 {
+		return 0, fmt.Errorf("vmexec error: %s", string(errBuf[:n]))
+	}
 
 	if proc.Terminal {
 		ptmx := proc.pty
@@ -1325,7 +1329,6 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 
 	helperPID := proc.cmd.Process.Pid
 	proc.pid = processPID
-	s.placeInCgroup(proc.ContainerID, processPID)
 	s.trackPID(helperPID)
 
 	// Wait for exit in background.

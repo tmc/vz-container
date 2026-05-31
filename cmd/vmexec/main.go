@@ -157,6 +157,10 @@ func cmdRunChild(args []string) error {
 		}
 	}
 
+	if err := applyCloseExecOnFDs(); err != nil {
+		return fmt.Errorf("set close-on-exec: %w", err)
+	}
+
 	// Apply resource limits
 	if err := applyRlimits(spec.Process.Rlimits); err != nil {
 		return fmt.Errorf("apply rlimits: %w", err)
@@ -262,6 +266,10 @@ func cmdExecChild(args []string) error {
 	var proc OCIProcess
 	if err := json.Unmarshal(specData, &proc); err != nil {
 		return fmt.Errorf("parse process spec: %w", err)
+	}
+
+	if err := applyCloseExecOnFDs(); err != nil {
+		return fmt.Errorf("set close-on-exec: %w", err)
 	}
 
 	// Apply resource limits
