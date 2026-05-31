@@ -7,6 +7,7 @@ package main
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -323,6 +324,21 @@ func (a *AgentClient) WriteFile(ctx context.Context, path string, data []byte, m
 		Flags: flags,
 	})
 	return err
+}
+
+// Stat returns metadata for a path in the guest filesystem.
+func (a *AgentClient) Stat(ctx context.Context, path string) (*pb.Stat, error) {
+	resp, err := a.client.Stat(ctx, &pb.StatRequest{Path: path})
+	if err != nil {
+		return nil, err
+	}
+	if resp.GetError() != "" {
+		return nil, errors.New(resp.GetError())
+	}
+	if resp.GetStat() == nil {
+		return nil, errors.New("missing stat response")
+	}
+	return resp.GetStat(), nil
 }
 
 const agentCopyChunkSize = 1 << 20 // 1MB

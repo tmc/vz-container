@@ -14,10 +14,12 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/tmc/vz-container/internal/cgroup"
 	"github.com/tmc/vz-container/internal/tarcopy"
 	pb "github.com/tmc/vz-container/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // SandboxServer implements the SandboxContext GRPC service.
@@ -616,6 +618,44 @@ func (s *SandboxServer) CopyOut(req *pb.CopyOutRequest, stream pb.SandboxContext
 	}
 
 	return nil
+}
+
+// Stat returns metadata for a path in the guest filesystem.
+func (s *SandboxServer) Stat(ctx context.Context, req *pb.StatRequest) (*pb.StatResponse, error) {
+	path := copyContainerPath(req.Path)
+	log.Printf("Stat: path=%s target=%s", req.Path, path)
+
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return &pb.StatResponse{Error: err.Error()}, nil
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return &pb.StatResponse{Error: fmt.Sprintf("stat %s: unsupported stat type %T", path, fi.Sys())}, nil
+	}
+	return &pb.StatResponse{Stat: statFromSys(st)}, nil
+}
+
+func statFromSys(st *syscall.Stat_t) *pb.Stat {
+	return &pb.Stat{
+		Dev:     uint64(st.Dev),
+		Ino:     st.Ino,
+		Mode:    st.Mode,
+		Nlink:   uint64(st.Nlink),
+		Uid:     st.Uid,
+		Gid:     st.Gid,
+		Rdev:    uint64(st.Rdev),
+		Size:    st.Size,
+		Blksize: int64(st.Blksize),
+		Blocks:  st.Blocks,
+		Atime:   timestampFromTimespec(st.Atim),
+		Mtime:   timestampFromTimespec(st.Mtim),
+		Ctime:   timestampFromTimespec(st.Ctim),
+	}
+}
+
+func timestampFromTimespec(ts syscall.Timespec) *timestamppb.Timestamp {
+	return timestamppb.New(time.Unix(ts.Sec, ts.Nsec))
 }
 
 func copyContainerPath(name string) string {

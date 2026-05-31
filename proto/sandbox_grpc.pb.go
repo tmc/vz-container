@@ -30,6 +30,7 @@ const (
 	SandboxContext_WriteFile_FullMethodName            = "/sandbox.v3.SandboxContext/WriteFile"
 	SandboxContext_CopyIn_FullMethodName               = "/sandbox.v3.SandboxContext/CopyIn"
 	SandboxContext_CopyOut_FullMethodName              = "/sandbox.v3.SandboxContext/CopyOut"
+	SandboxContext_Stat_FullMethodName                 = "/sandbox.v3.SandboxContext/Stat"
 	SandboxContext_CreateProcess_FullMethodName        = "/sandbox.v3.SandboxContext/CreateProcess"
 	SandboxContext_DeleteProcess_FullMethodName        = "/sandbox.v3.SandboxContext/DeleteProcess"
 	SandboxContext_StartProcess_FullMethodName         = "/sandbox.v3.SandboxContext/StartProcess"
@@ -79,6 +80,8 @@ type SandboxContextClient interface {
 	CopyIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[CopyInChunk, CopyInResponse], error)
 	// Copy a file from the guest to the host.
 	CopyOut(ctx context.Context, in *CopyOutRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyOutChunk], error)
+	// Stat a path in the guest filesystem.
+	Stat(ctx context.Context, in *StatRequest, opts ...grpc.CallOption) (*StatResponse, error)
 	// Create a new process inside the container.
 	CreateProcess(ctx context.Context, in *CreateProcessRequest, opts ...grpc.CallOption) (*CreateProcessResponse, error)
 	// Delete an existing process inside the container.
@@ -248,6 +251,16 @@ func (c *sandboxContextClient) CopyOut(ctx context.Context, in *CopyOutRequest, 
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SandboxContext_CopyOutClient = grpc.ServerStreamingClient[CopyOutChunk]
+
+func (c *sandboxContextClient) Stat(ctx context.Context, in *StatRequest, opts ...grpc.CallOption) (*StatResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StatResponse)
+	err := c.cc.Invoke(ctx, SandboxContext_Stat_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
 func (c *sandboxContextClient) CreateProcess(ctx context.Context, in *CreateProcessRequest, opts ...grpc.CallOption) (*CreateProcessResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -467,6 +480,8 @@ type SandboxContextServer interface {
 	CopyIn(grpc.ClientStreamingServer[CopyInChunk, CopyInResponse]) error
 	// Copy a file from the guest to the host.
 	CopyOut(*CopyOutRequest, grpc.ServerStreamingServer[CopyOutChunk]) error
+	// Stat a path in the guest filesystem.
+	Stat(context.Context, *StatRequest) (*StatResponse, error)
 	// Create a new process inside the container.
 	CreateProcess(context.Context, *CreateProcessRequest) (*CreateProcessResponse, error)
 	// Delete an existing process inside the container.
@@ -547,6 +562,9 @@ func (UnimplementedSandboxContextServer) CopyIn(grpc.ClientStreamingServer[CopyI
 }
 func (UnimplementedSandboxContextServer) CopyOut(*CopyOutRequest, grpc.ServerStreamingServer[CopyOutChunk]) error {
 	return status.Error(codes.Unimplemented, "method CopyOut not implemented")
+}
+func (UnimplementedSandboxContextServer) Stat(context.Context, *StatRequest) (*StatResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Stat not implemented")
 }
 func (UnimplementedSandboxContextServer) CreateProcess(context.Context, *CreateProcessRequest) (*CreateProcessResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateProcess not implemented")
@@ -805,6 +823,24 @@ func _SandboxContext_CopyOut_Handler(srv interface{}, stream grpc.ServerStream) 
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SandboxContext_CopyOutServer = grpc.ServerStreamingServer[CopyOutChunk]
+
+func _SandboxContext_Stat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StatRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxContextServer).Stat(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxContext_Stat_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxContextServer).Stat(ctx, req.(*StatRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
 
 func _SandboxContext_CreateProcess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateProcessRequest)
@@ -1190,6 +1226,10 @@ var SandboxContext_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WriteFile",
 			Handler:    _SandboxContext_WriteFile_Handler,
+		},
+		{
+			MethodName: "Stat",
+			Handler:    _SandboxContext_Stat_Handler,
 		},
 		{
 			MethodName: "CreateProcess",

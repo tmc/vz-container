@@ -126,7 +126,7 @@ func (x ProxyVsockRequest_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProxyVsockRequest_Action.Descriptor instead.
 func (ProxyVsockRequest_Action) EnumDescriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{39, 0}
+	return file_sandbox_proto_rawDescGZIP(), []int{42, 0}
 }
 
 // Stdio port allocation for process IO.
@@ -1714,6 +1714,242 @@ func (x *CopyOutInit) GetCompressed() bool {
 	return false
 }
 
+type StatRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatRequest) Reset() {
+	*x = StatRequest{}
+	mi := &file_sandbox_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatRequest) ProtoMessage() {}
+
+func (x *StatRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sandbox_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatRequest.ProtoReflect.Descriptor instead.
+func (*StatRequest) Descriptor() ([]byte, []int) {
+	return file_sandbox_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *StatRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type Stat struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Dev           uint64                 `protobuf:"varint,1,opt,name=dev,proto3" json:"dev,omitempty"`
+	Ino           uint64                 `protobuf:"varint,2,opt,name=ino,proto3" json:"ino,omitempty"`
+	Mode          uint32                 `protobuf:"varint,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	Nlink         uint64                 `protobuf:"varint,4,opt,name=nlink,proto3" json:"nlink,omitempty"`
+	Uid           uint32                 `protobuf:"varint,5,opt,name=uid,proto3" json:"uid,omitempty"`
+	Gid           uint32                 `protobuf:"varint,6,opt,name=gid,proto3" json:"gid,omitempty"`
+	Rdev          uint64                 `protobuf:"varint,7,opt,name=rdev,proto3" json:"rdev,omitempty"`
+	Size          int64                  `protobuf:"varint,8,opt,name=size,proto3" json:"size,omitempty"`
+	Blksize       int64                  `protobuf:"varint,9,opt,name=blksize,proto3" json:"blksize,omitempty"`
+	Blocks        int64                  `protobuf:"varint,10,opt,name=blocks,proto3" json:"blocks,omitempty"`
+	Atime         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=atime,proto3" json:"atime,omitempty"`
+	Mtime         *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=mtime,proto3" json:"mtime,omitempty"`
+	Ctime         *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=ctime,proto3" json:"ctime,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Stat) Reset() {
+	*x = Stat{}
+	mi := &file_sandbox_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Stat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Stat) ProtoMessage() {}
+
+func (x *Stat) ProtoReflect() protoreflect.Message {
+	mi := &file_sandbox_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Stat.ProtoReflect.Descriptor instead.
+func (*Stat) Descriptor() ([]byte, []int) {
+	return file_sandbox_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *Stat) GetDev() uint64 {
+	if x != nil {
+		return x.Dev
+	}
+	return 0
+}
+
+func (x *Stat) GetIno() uint64 {
+	if x != nil {
+		return x.Ino
+	}
+	return 0
+}
+
+func (x *Stat) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
+func (x *Stat) GetNlink() uint64 {
+	if x != nil {
+		return x.Nlink
+	}
+	return 0
+}
+
+func (x *Stat) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *Stat) GetGid() uint32 {
+	if x != nil {
+		return x.Gid
+	}
+	return 0
+}
+
+func (x *Stat) GetRdev() uint64 {
+	if x != nil {
+		return x.Rdev
+	}
+	return 0
+}
+
+func (x *Stat) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *Stat) GetBlksize() int64 {
+	if x != nil {
+		return x.Blksize
+	}
+	return 0
+}
+
+func (x *Stat) GetBlocks() int64 {
+	if x != nil {
+		return x.Blocks
+	}
+	return 0
+}
+
+func (x *Stat) GetAtime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Atime
+	}
+	return nil
+}
+
+func (x *Stat) GetMtime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Mtime
+	}
+	return nil
+}
+
+func (x *Stat) GetCtime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Ctime
+	}
+	return nil
+}
+
+type StatResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stat          *Stat                  `protobuf:"bytes,1,opt,name=stat,proto3" json:"stat,omitempty"`
+	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatResponse) Reset() {
+	*x = StatResponse{}
+	mi := &file_sandbox_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatResponse) ProtoMessage() {}
+
+func (x *StatResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sandbox_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatResponse.ProtoReflect.Descriptor instead.
+func (*StatResponse) Descriptor() ([]byte, []int) {
+	return file_sandbox_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *StatResponse) GetStat() *Stat {
+	if x != nil {
+		return x.Stat
+	}
+	return nil
+}
+
+func (x *StatResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type SetenvRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -1724,7 +1960,7 @@ type SetenvRequest struct {
 
 func (x *SetenvRequest) Reset() {
 	*x = SetenvRequest{}
-	mi := &file_sandbox_proto_msgTypes[29]
+	mi := &file_sandbox_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +1972,7 @@ func (x *SetenvRequest) String() string {
 func (*SetenvRequest) ProtoMessage() {}
 
 func (x *SetenvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[29]
+	mi := &file_sandbox_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +1985,7 @@ func (x *SetenvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetenvRequest.ProtoReflect.Descriptor instead.
 func (*SetenvRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{29}
+	return file_sandbox_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SetenvRequest) GetKey() string {
@@ -1774,7 +2010,7 @@ type SetenvResponse struct {
 
 func (x *SetenvResponse) Reset() {
 	*x = SetenvResponse{}
-	mi := &file_sandbox_proto_msgTypes[30]
+	mi := &file_sandbox_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1786,7 +2022,7 @@ func (x *SetenvResponse) String() string {
 func (*SetenvResponse) ProtoMessage() {}
 
 func (x *SetenvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[30]
+	mi := &file_sandbox_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1799,7 +2035,7 @@ func (x *SetenvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetenvResponse.ProtoReflect.Descriptor instead.
 func (*SetenvResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{30}
+	return file_sandbox_proto_rawDescGZIP(), []int{33}
 }
 
 type GetenvRequest struct {
@@ -1811,7 +2047,7 @@ type GetenvRequest struct {
 
 func (x *GetenvRequest) Reset() {
 	*x = GetenvRequest{}
-	mi := &file_sandbox_proto_msgTypes[31]
+	mi := &file_sandbox_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1823,7 +2059,7 @@ func (x *GetenvRequest) String() string {
 func (*GetenvRequest) ProtoMessage() {}
 
 func (x *GetenvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[31]
+	mi := &file_sandbox_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1836,7 +2072,7 @@ func (x *GetenvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetenvRequest.ProtoReflect.Descriptor instead.
 func (*GetenvRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{31}
+	return file_sandbox_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetenvRequest) GetKey() string {
@@ -1855,7 +2091,7 @@ type GetenvResponse struct {
 
 func (x *GetenvResponse) Reset() {
 	*x = GetenvResponse{}
-	mi := &file_sandbox_proto_msgTypes[32]
+	mi := &file_sandbox_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1867,7 +2103,7 @@ func (x *GetenvResponse) String() string {
 func (*GetenvResponse) ProtoMessage() {}
 
 func (x *GetenvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[32]
+	mi := &file_sandbox_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1880,7 +2116,7 @@ func (x *GetenvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetenvResponse.ProtoReflect.Descriptor instead.
 func (*GetenvResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{32}
+	return file_sandbox_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetenvResponse) GetValue() string {
@@ -1899,7 +2135,7 @@ type SysctlRequest struct {
 
 func (x *SysctlRequest) Reset() {
 	*x = SysctlRequest{}
-	mi := &file_sandbox_proto_msgTypes[33]
+	mi := &file_sandbox_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1911,7 +2147,7 @@ func (x *SysctlRequest) String() string {
 func (*SysctlRequest) ProtoMessage() {}
 
 func (x *SysctlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[33]
+	mi := &file_sandbox_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1924,7 +2160,7 @@ func (x *SysctlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SysctlRequest.ProtoReflect.Descriptor instead.
 func (*SysctlRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{33}
+	return file_sandbox_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SysctlRequest) GetSettings() map[string]string {
@@ -1942,7 +2178,7 @@ type SysctlResponse struct {
 
 func (x *SysctlResponse) Reset() {
 	*x = SysctlResponse{}
-	mi := &file_sandbox_proto_msgTypes[34]
+	mi := &file_sandbox_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1954,7 +2190,7 @@ func (x *SysctlResponse) String() string {
 func (*SysctlResponse) ProtoMessage() {}
 
 func (x *SysctlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[34]
+	mi := &file_sandbox_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1967,7 +2203,7 @@ func (x *SysctlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SysctlResponse.ProtoReflect.Descriptor instead.
 func (*SysctlResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{34}
+	return file_sandbox_proto_rawDescGZIP(), []int{37}
 }
 
 type SetTimeRequest struct {
@@ -1980,7 +2216,7 @@ type SetTimeRequest struct {
 
 func (x *SetTimeRequest) Reset() {
 	*x = SetTimeRequest{}
-	mi := &file_sandbox_proto_msgTypes[35]
+	mi := &file_sandbox_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1992,7 +2228,7 @@ func (x *SetTimeRequest) String() string {
 func (*SetTimeRequest) ProtoMessage() {}
 
 func (x *SetTimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[35]
+	mi := &file_sandbox_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2005,7 +2241,7 @@ func (x *SetTimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTimeRequest.ProtoReflect.Descriptor instead.
 func (*SetTimeRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{35}
+	return file_sandbox_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SetTimeRequest) GetSec() int64 {
@@ -2030,7 +2266,7 @@ type SetTimeResponse struct {
 
 func (x *SetTimeResponse) Reset() {
 	*x = SetTimeResponse{}
-	mi := &file_sandbox_proto_msgTypes[36]
+	mi := &file_sandbox_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2042,7 +2278,7 @@ func (x *SetTimeResponse) String() string {
 func (*SetTimeResponse) ProtoMessage() {}
 
 func (x *SetTimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[36]
+	mi := &file_sandbox_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2055,7 +2291,7 @@ func (x *SetTimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTimeResponse.ProtoReflect.Descriptor instead.
 func (*SetTimeResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{36}
+	return file_sandbox_proto_rawDescGZIP(), []int{39}
 }
 
 type SetupEmulatorRequest struct {
@@ -2073,7 +2309,7 @@ type SetupEmulatorRequest struct {
 
 func (x *SetupEmulatorRequest) Reset() {
 	*x = SetupEmulatorRequest{}
-	mi := &file_sandbox_proto_msgTypes[37]
+	mi := &file_sandbox_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2085,7 +2321,7 @@ func (x *SetupEmulatorRequest) String() string {
 func (*SetupEmulatorRequest) ProtoMessage() {}
 
 func (x *SetupEmulatorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[37]
+	mi := &file_sandbox_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2098,7 +2334,7 @@ func (x *SetupEmulatorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupEmulatorRequest.ProtoReflect.Descriptor instead.
 func (*SetupEmulatorRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{37}
+	return file_sandbox_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SetupEmulatorRequest) GetBinaryPath() string {
@@ -2158,7 +2394,7 @@ type SetupEmulatorResponse struct {
 
 func (x *SetupEmulatorResponse) Reset() {
 	*x = SetupEmulatorResponse{}
-	mi := &file_sandbox_proto_msgTypes[38]
+	mi := &file_sandbox_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2406,7 @@ func (x *SetupEmulatorResponse) String() string {
 func (*SetupEmulatorResponse) ProtoMessage() {}
 
 func (x *SetupEmulatorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[38]
+	mi := &file_sandbox_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2419,7 @@ func (x *SetupEmulatorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupEmulatorResponse.ProtoReflect.Descriptor instead.
 func (*SetupEmulatorResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{38}
+	return file_sandbox_proto_rawDescGZIP(), []int{41}
 }
 
 type ProxyVsockRequest struct {
@@ -2199,7 +2435,7 @@ type ProxyVsockRequest struct {
 
 func (x *ProxyVsockRequest) Reset() {
 	*x = ProxyVsockRequest{}
-	mi := &file_sandbox_proto_msgTypes[39]
+	mi := &file_sandbox_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2211,7 +2447,7 @@ func (x *ProxyVsockRequest) String() string {
 func (*ProxyVsockRequest) ProtoMessage() {}
 
 func (x *ProxyVsockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[39]
+	mi := &file_sandbox_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2224,7 +2460,7 @@ func (x *ProxyVsockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxyVsockRequest.ProtoReflect.Descriptor instead.
 func (*ProxyVsockRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{39}
+	return file_sandbox_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ProxyVsockRequest) GetId() string {
@@ -2270,7 +2506,7 @@ type ProxyVsockResponse struct {
 
 func (x *ProxyVsockResponse) Reset() {
 	*x = ProxyVsockResponse{}
-	mi := &file_sandbox_proto_msgTypes[40]
+	mi := &file_sandbox_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2282,7 +2518,7 @@ func (x *ProxyVsockResponse) String() string {
 func (*ProxyVsockResponse) ProtoMessage() {}
 
 func (x *ProxyVsockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[40]
+	mi := &file_sandbox_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2295,7 +2531,7 @@ func (x *ProxyVsockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxyVsockResponse.ProtoReflect.Descriptor instead.
 func (*ProxyVsockResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{40}
+	return file_sandbox_proto_rawDescGZIP(), []int{43}
 }
 
 type StopVsockProxyRequest struct {
@@ -2307,7 +2543,7 @@ type StopVsockProxyRequest struct {
 
 func (x *StopVsockProxyRequest) Reset() {
 	*x = StopVsockProxyRequest{}
-	mi := &file_sandbox_proto_msgTypes[41]
+	mi := &file_sandbox_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2319,7 +2555,7 @@ func (x *StopVsockProxyRequest) String() string {
 func (*StopVsockProxyRequest) ProtoMessage() {}
 
 func (x *StopVsockProxyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[41]
+	mi := &file_sandbox_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2332,7 +2568,7 @@ func (x *StopVsockProxyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopVsockProxyRequest.ProtoReflect.Descriptor instead.
 func (*StopVsockProxyRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{41}
+	return file_sandbox_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *StopVsockProxyRequest) GetId() string {
@@ -2350,7 +2586,7 @@ type StopVsockProxyResponse struct {
 
 func (x *StopVsockProxyResponse) Reset() {
 	*x = StopVsockProxyResponse{}
-	mi := &file_sandbox_proto_msgTypes[42]
+	mi := &file_sandbox_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2362,7 +2598,7 @@ func (x *StopVsockProxyResponse) String() string {
 func (*StopVsockProxyResponse) ProtoMessage() {}
 
 func (x *StopVsockProxyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[42]
+	mi := &file_sandbox_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2375,7 +2611,7 @@ func (x *StopVsockProxyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopVsockProxyResponse.ProtoReflect.Descriptor instead.
 func (*StopVsockProxyResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{42}
+	return file_sandbox_proto_rawDescGZIP(), []int{45}
 }
 
 type IpLinkSetRequest struct {
@@ -2389,7 +2625,7 @@ type IpLinkSetRequest struct {
 
 func (x *IpLinkSetRequest) Reset() {
 	*x = IpLinkSetRequest{}
-	mi := &file_sandbox_proto_msgTypes[43]
+	mi := &file_sandbox_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2401,7 +2637,7 @@ func (x *IpLinkSetRequest) String() string {
 func (*IpLinkSetRequest) ProtoMessage() {}
 
 func (x *IpLinkSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[43]
+	mi := &file_sandbox_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2414,7 +2650,7 @@ func (x *IpLinkSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpLinkSetRequest.ProtoReflect.Descriptor instead.
 func (*IpLinkSetRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{43}
+	return file_sandbox_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *IpLinkSetRequest) GetName() string {
@@ -2446,7 +2682,7 @@ type IpLinkSetResponse struct {
 
 func (x *IpLinkSetResponse) Reset() {
 	*x = IpLinkSetResponse{}
-	mi := &file_sandbox_proto_msgTypes[44]
+	mi := &file_sandbox_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2458,7 +2694,7 @@ func (x *IpLinkSetResponse) String() string {
 func (*IpLinkSetResponse) ProtoMessage() {}
 
 func (x *IpLinkSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[44]
+	mi := &file_sandbox_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2471,7 +2707,7 @@ func (x *IpLinkSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpLinkSetResponse.ProtoReflect.Descriptor instead.
 func (*IpLinkSetResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{44}
+	return file_sandbox_proto_rawDescGZIP(), []int{47}
 }
 
 type IpAddrAddRequest struct {
@@ -2484,7 +2720,7 @@ type IpAddrAddRequest struct {
 
 func (x *IpAddrAddRequest) Reset() {
 	*x = IpAddrAddRequest{}
-	mi := &file_sandbox_proto_msgTypes[45]
+	mi := &file_sandbox_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2496,7 +2732,7 @@ func (x *IpAddrAddRequest) String() string {
 func (*IpAddrAddRequest) ProtoMessage() {}
 
 func (x *IpAddrAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[45]
+	mi := &file_sandbox_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2509,7 +2745,7 @@ func (x *IpAddrAddRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpAddrAddRequest.ProtoReflect.Descriptor instead.
 func (*IpAddrAddRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{45}
+	return file_sandbox_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *IpAddrAddRequest) GetName() string {
@@ -2534,7 +2770,7 @@ type IpAddrAddResponse struct {
 
 func (x *IpAddrAddResponse) Reset() {
 	*x = IpAddrAddResponse{}
-	mi := &file_sandbox_proto_msgTypes[46]
+	mi := &file_sandbox_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2546,7 +2782,7 @@ func (x *IpAddrAddResponse) String() string {
 func (*IpAddrAddResponse) ProtoMessage() {}
 
 func (x *IpAddrAddResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[46]
+	mi := &file_sandbox_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2559,7 +2795,7 @@ func (x *IpAddrAddResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpAddrAddResponse.ProtoReflect.Descriptor instead.
 func (*IpAddrAddResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{46}
+	return file_sandbox_proto_rawDescGZIP(), []int{49}
 }
 
 type IpRouteAddLinkRequest struct {
@@ -2573,7 +2809,7 @@ type IpRouteAddLinkRequest struct {
 
 func (x *IpRouteAddLinkRequest) Reset() {
 	*x = IpRouteAddLinkRequest{}
-	mi := &file_sandbox_proto_msgTypes[47]
+	mi := &file_sandbox_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2585,7 +2821,7 @@ func (x *IpRouteAddLinkRequest) String() string {
 func (*IpRouteAddLinkRequest) ProtoMessage() {}
 
 func (x *IpRouteAddLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[47]
+	mi := &file_sandbox_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2598,7 +2834,7 @@ func (x *IpRouteAddLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddLinkRequest.ProtoReflect.Descriptor instead.
 func (*IpRouteAddLinkRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{47}
+	return file_sandbox_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *IpRouteAddLinkRequest) GetName() string {
@@ -2630,7 +2866,7 @@ type IpRouteAddLinkResponse struct {
 
 func (x *IpRouteAddLinkResponse) Reset() {
 	*x = IpRouteAddLinkResponse{}
-	mi := &file_sandbox_proto_msgTypes[48]
+	mi := &file_sandbox_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2642,7 +2878,7 @@ func (x *IpRouteAddLinkResponse) String() string {
 func (*IpRouteAddLinkResponse) ProtoMessage() {}
 
 func (x *IpRouteAddLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[48]
+	mi := &file_sandbox_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2655,7 +2891,7 @@ func (x *IpRouteAddLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddLinkResponse.ProtoReflect.Descriptor instead.
 func (*IpRouteAddLinkResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{48}
+	return file_sandbox_proto_rawDescGZIP(), []int{51}
 }
 
 type IpRouteAddDefaultRequest struct {
@@ -2668,7 +2904,7 @@ type IpRouteAddDefaultRequest struct {
 
 func (x *IpRouteAddDefaultRequest) Reset() {
 	*x = IpRouteAddDefaultRequest{}
-	mi := &file_sandbox_proto_msgTypes[49]
+	mi := &file_sandbox_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2680,7 +2916,7 @@ func (x *IpRouteAddDefaultRequest) String() string {
 func (*IpRouteAddDefaultRequest) ProtoMessage() {}
 
 func (x *IpRouteAddDefaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[49]
+	mi := &file_sandbox_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2693,7 +2929,7 @@ func (x *IpRouteAddDefaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddDefaultRequest.ProtoReflect.Descriptor instead.
 func (*IpRouteAddDefaultRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{49}
+	return file_sandbox_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *IpRouteAddDefaultRequest) GetName() string {
@@ -2718,7 +2954,7 @@ type IpRouteAddDefaultResponse struct {
 
 func (x *IpRouteAddDefaultResponse) Reset() {
 	*x = IpRouteAddDefaultResponse{}
-	mi := &file_sandbox_proto_msgTypes[50]
+	mi := &file_sandbox_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2730,7 +2966,7 @@ func (x *IpRouteAddDefaultResponse) String() string {
 func (*IpRouteAddDefaultResponse) ProtoMessage() {}
 
 func (x *IpRouteAddDefaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[50]
+	mi := &file_sandbox_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2743,7 +2979,7 @@ func (x *IpRouteAddDefaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddDefaultResponse.ProtoReflect.Descriptor instead.
 func (*IpRouteAddDefaultResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{50}
+	return file_sandbox_proto_rawDescGZIP(), []int{53}
 }
 
 type ConfigureDnsRequest struct {
@@ -2759,7 +2995,7 @@ type ConfigureDnsRequest struct {
 
 func (x *ConfigureDnsRequest) Reset() {
 	*x = ConfigureDnsRequest{}
-	mi := &file_sandbox_proto_msgTypes[51]
+	mi := &file_sandbox_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2771,7 +3007,7 @@ func (x *ConfigureDnsRequest) String() string {
 func (*ConfigureDnsRequest) ProtoMessage() {}
 
 func (x *ConfigureDnsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[51]
+	mi := &file_sandbox_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2784,7 +3020,7 @@ func (x *ConfigureDnsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureDnsRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureDnsRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{51}
+	return file_sandbox_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ConfigureDnsRequest) GetLocation() string {
@@ -2830,7 +3066,7 @@ type ConfigureDnsResponse struct {
 
 func (x *ConfigureDnsResponse) Reset() {
 	*x = ConfigureDnsResponse{}
-	mi := &file_sandbox_proto_msgTypes[52]
+	mi := &file_sandbox_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2842,7 +3078,7 @@ func (x *ConfigureDnsResponse) String() string {
 func (*ConfigureDnsResponse) ProtoMessage() {}
 
 func (x *ConfigureDnsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[52]
+	mi := &file_sandbox_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2855,7 +3091,7 @@ func (x *ConfigureDnsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureDnsResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureDnsResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{52}
+	return file_sandbox_proto_rawDescGZIP(), []int{55}
 }
 
 type ConfigureHostsRequest struct {
@@ -2869,7 +3105,7 @@ type ConfigureHostsRequest struct {
 
 func (x *ConfigureHostsRequest) Reset() {
 	*x = ConfigureHostsRequest{}
-	mi := &file_sandbox_proto_msgTypes[53]
+	mi := &file_sandbox_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2881,7 +3117,7 @@ func (x *ConfigureHostsRequest) String() string {
 func (*ConfigureHostsRequest) ProtoMessage() {}
 
 func (x *ConfigureHostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[53]
+	mi := &file_sandbox_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2894,7 +3130,7 @@ func (x *ConfigureHostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureHostsRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureHostsRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{53}
+	return file_sandbox_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ConfigureHostsRequest) GetLocation() string {
@@ -2926,7 +3162,7 @@ type ConfigureHostsResponse struct {
 
 func (x *ConfigureHostsResponse) Reset() {
 	*x = ConfigureHostsResponse{}
-	mi := &file_sandbox_proto_msgTypes[54]
+	mi := &file_sandbox_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2938,7 +3174,7 @@ func (x *ConfigureHostsResponse) String() string {
 func (*ConfigureHostsResponse) ProtoMessage() {}
 
 func (x *ConfigureHostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[54]
+	mi := &file_sandbox_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2951,7 +3187,7 @@ func (x *ConfigureHostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureHostsResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureHostsResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{54}
+	return file_sandbox_proto_rawDescGZIP(), []int{57}
 }
 
 type GetNetworkInterfacesRequest struct {
@@ -2962,7 +3198,7 @@ type GetNetworkInterfacesRequest struct {
 
 func (x *GetNetworkInterfacesRequest) Reset() {
 	*x = GetNetworkInterfacesRequest{}
-	mi := &file_sandbox_proto_msgTypes[55]
+	mi := &file_sandbox_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2974,7 +3210,7 @@ func (x *GetNetworkInterfacesRequest) String() string {
 func (*GetNetworkInterfacesRequest) ProtoMessage() {}
 
 func (x *GetNetworkInterfacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[55]
+	mi := &file_sandbox_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2987,7 +3223,7 @@ func (x *GetNetworkInterfacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkInterfacesRequest.ProtoReflect.Descriptor instead.
 func (*GetNetworkInterfacesRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{55}
+	return file_sandbox_proto_rawDescGZIP(), []int{58}
 }
 
 type NetworkInterface struct {
@@ -3001,7 +3237,7 @@ type NetworkInterface struct {
 
 func (x *NetworkInterface) Reset() {
 	*x = NetworkInterface{}
-	mi := &file_sandbox_proto_msgTypes[56]
+	mi := &file_sandbox_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3013,7 +3249,7 @@ func (x *NetworkInterface) String() string {
 func (*NetworkInterface) ProtoMessage() {}
 
 func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[56]
+	mi := &file_sandbox_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3026,7 +3262,7 @@ func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkInterface.ProtoReflect.Descriptor instead.
 func (*NetworkInterface) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{56}
+	return file_sandbox_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *NetworkInterface) GetName() string {
@@ -3059,7 +3295,7 @@ type GetNetworkInterfacesResponse struct {
 
 func (x *GetNetworkInterfacesResponse) Reset() {
 	*x = GetNetworkInterfacesResponse{}
-	mi := &file_sandbox_proto_msgTypes[57]
+	mi := &file_sandbox_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3071,7 +3307,7 @@ func (x *GetNetworkInterfacesResponse) String() string {
 func (*GetNetworkInterfacesResponse) ProtoMessage() {}
 
 func (x *GetNetworkInterfacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[57]
+	mi := &file_sandbox_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3084,7 +3320,7 @@ func (x *GetNetworkInterfacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkInterfacesResponse.ProtoReflect.Descriptor instead.
 func (*GetNetworkInterfacesResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{57}
+	return file_sandbox_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetNetworkInterfacesResponse) GetInterfaces() []*NetworkInterface {
@@ -3104,7 +3340,7 @@ type KillRequest struct {
 
 func (x *KillRequest) Reset() {
 	*x = KillRequest{}
-	mi := &file_sandbox_proto_msgTypes[58]
+	mi := &file_sandbox_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3116,7 +3352,7 @@ func (x *KillRequest) String() string {
 func (*KillRequest) ProtoMessage() {}
 
 func (x *KillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[58]
+	mi := &file_sandbox_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3129,7 +3365,7 @@ func (x *KillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillRequest.ProtoReflect.Descriptor instead.
 func (*KillRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{58}
+	return file_sandbox_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *KillRequest) GetPid() int32 {
@@ -3155,7 +3391,7 @@ type KillResponse struct {
 
 func (x *KillResponse) Reset() {
 	*x = KillResponse{}
-	mi := &file_sandbox_proto_msgTypes[59]
+	mi := &file_sandbox_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3167,7 +3403,7 @@ func (x *KillResponse) String() string {
 func (*KillResponse) ProtoMessage() {}
 
 func (x *KillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[59]
+	mi := &file_sandbox_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3180,7 +3416,7 @@ func (x *KillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillResponse.ProtoReflect.Descriptor instead.
 func (*KillResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{59}
+	return file_sandbox_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *KillResponse) GetResult() int32 {
@@ -3198,7 +3434,7 @@ type SyncRequest struct {
 
 func (x *SyncRequest) Reset() {
 	*x = SyncRequest{}
-	mi := &file_sandbox_proto_msgTypes[60]
+	mi := &file_sandbox_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3210,7 +3446,7 @@ func (x *SyncRequest) String() string {
 func (*SyncRequest) ProtoMessage() {}
 
 func (x *SyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[60]
+	mi := &file_sandbox_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3223,7 +3459,7 @@ func (x *SyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncRequest.ProtoReflect.Descriptor instead.
 func (*SyncRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{60}
+	return file_sandbox_proto_rawDescGZIP(), []int{63}
 }
 
 type SyncResponse struct {
@@ -3234,7 +3470,7 @@ type SyncResponse struct {
 
 func (x *SyncResponse) Reset() {
 	*x = SyncResponse{}
-	mi := &file_sandbox_proto_msgTypes[61]
+	mi := &file_sandbox_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3246,7 +3482,7 @@ func (x *SyncResponse) String() string {
 func (*SyncResponse) ProtoMessage() {}
 
 func (x *SyncResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[61]
+	mi := &file_sandbox_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3259,7 +3495,7 @@ func (x *SyncResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncResponse.ProtoReflect.Descriptor instead.
 func (*SyncResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{61}
+	return file_sandbox_proto_rawDescGZIP(), []int{64}
 }
 
 type ContainerStatisticsRequest struct {
@@ -3272,7 +3508,7 @@ type ContainerStatisticsRequest struct {
 
 func (x *ContainerStatisticsRequest) Reset() {
 	*x = ContainerStatisticsRequest{}
-	mi := &file_sandbox_proto_msgTypes[62]
+	mi := &file_sandbox_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3284,7 +3520,7 @@ func (x *ContainerStatisticsRequest) String() string {
 func (*ContainerStatisticsRequest) ProtoMessage() {}
 
 func (x *ContainerStatisticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[62]
+	mi := &file_sandbox_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3297,7 +3533,7 @@ func (x *ContainerStatisticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStatisticsRequest.ProtoReflect.Descriptor instead.
 func (*ContainerStatisticsRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{62}
+	return file_sandbox_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ContainerStatisticsRequest) GetContainerIds() []string {
@@ -3323,7 +3559,7 @@ type ContainerStatisticsResponse struct {
 
 func (x *ContainerStatisticsResponse) Reset() {
 	*x = ContainerStatisticsResponse{}
-	mi := &file_sandbox_proto_msgTypes[63]
+	mi := &file_sandbox_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3335,7 +3571,7 @@ func (x *ContainerStatisticsResponse) String() string {
 func (*ContainerStatisticsResponse) ProtoMessage() {}
 
 func (x *ContainerStatisticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[63]
+	mi := &file_sandbox_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3348,7 +3584,7 @@ func (x *ContainerStatisticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStatisticsResponse.ProtoReflect.Descriptor instead.
 func (*ContainerStatisticsResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{63}
+	return file_sandbox_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ContainerStatisticsResponse) GetContainers() []*ContainerStats {
@@ -3373,7 +3609,7 @@ type ContainerStats struct {
 
 func (x *ContainerStats) Reset() {
 	*x = ContainerStats{}
-	mi := &file_sandbox_proto_msgTypes[64]
+	mi := &file_sandbox_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3385,7 +3621,7 @@ func (x *ContainerStats) String() string {
 func (*ContainerStats) ProtoMessage() {}
 
 func (x *ContainerStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[64]
+	mi := &file_sandbox_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3398,7 +3634,7 @@ func (x *ContainerStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStats.ProtoReflect.Descriptor instead.
 func (*ContainerStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{64}
+	return file_sandbox_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ContainerStats) GetContainerId() string {
@@ -3460,7 +3696,7 @@ type ProcessStats struct {
 
 func (x *ProcessStats) Reset() {
 	*x = ProcessStats{}
-	mi := &file_sandbox_proto_msgTypes[65]
+	mi := &file_sandbox_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3472,7 +3708,7 @@ func (x *ProcessStats) String() string {
 func (*ProcessStats) ProtoMessage() {}
 
 func (x *ProcessStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[65]
+	mi := &file_sandbox_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3485,7 +3721,7 @@ func (x *ProcessStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessStats.ProtoReflect.Descriptor instead.
 func (*ProcessStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{65}
+	return file_sandbox_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ProcessStats) GetCurrent() uint64 {
@@ -3519,7 +3755,7 @@ type MemoryStats struct {
 
 func (x *MemoryStats) Reset() {
 	*x = MemoryStats{}
-	mi := &file_sandbox_proto_msgTypes[66]
+	mi := &file_sandbox_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3531,7 +3767,7 @@ func (x *MemoryStats) String() string {
 func (*MemoryStats) ProtoMessage() {}
 
 func (x *MemoryStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[66]
+	mi := &file_sandbox_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3544,7 +3780,7 @@ func (x *MemoryStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryStats.ProtoReflect.Descriptor instead.
 func (*MemoryStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{66}
+	return file_sandbox_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *MemoryStats) GetUsageBytes() uint64 {
@@ -3624,7 +3860,7 @@ type CPUStats struct {
 
 func (x *CPUStats) Reset() {
 	*x = CPUStats{}
-	mi := &file_sandbox_proto_msgTypes[67]
+	mi := &file_sandbox_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3636,7 +3872,7 @@ func (x *CPUStats) String() string {
 func (*CPUStats) ProtoMessage() {}
 
 func (x *CPUStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[67]
+	mi := &file_sandbox_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3649,7 +3885,7 @@ func (x *CPUStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUStats.ProtoReflect.Descriptor instead.
 func (*CPUStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{67}
+	return file_sandbox_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CPUStats) GetUsageUsec() uint64 {
@@ -3703,7 +3939,7 @@ type BlockIOStats struct {
 
 func (x *BlockIOStats) Reset() {
 	*x = BlockIOStats{}
-	mi := &file_sandbox_proto_msgTypes[68]
+	mi := &file_sandbox_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3715,7 +3951,7 @@ func (x *BlockIOStats) String() string {
 func (*BlockIOStats) ProtoMessage() {}
 
 func (x *BlockIOStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[68]
+	mi := &file_sandbox_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3728,7 +3964,7 @@ func (x *BlockIOStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockIOStats.ProtoReflect.Descriptor instead.
 func (*BlockIOStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{68}
+	return file_sandbox_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *BlockIOStats) GetDevices() []*BlockIOEntry {
@@ -3752,7 +3988,7 @@ type BlockIOEntry struct {
 
 func (x *BlockIOEntry) Reset() {
 	*x = BlockIOEntry{}
-	mi := &file_sandbox_proto_msgTypes[69]
+	mi := &file_sandbox_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3764,7 +4000,7 @@ func (x *BlockIOEntry) String() string {
 func (*BlockIOEntry) ProtoMessage() {}
 
 func (x *BlockIOEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[69]
+	mi := &file_sandbox_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3777,7 +4013,7 @@ func (x *BlockIOEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockIOEntry.ProtoReflect.Descriptor instead.
 func (*BlockIOEntry) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{69}
+	return file_sandbox_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *BlockIOEntry) GetMajor() uint64 {
@@ -3837,7 +4073,7 @@ type NetworkStats struct {
 
 func (x *NetworkStats) Reset() {
 	*x = NetworkStats{}
-	mi := &file_sandbox_proto_msgTypes[70]
+	mi := &file_sandbox_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3849,7 +4085,7 @@ func (x *NetworkStats) String() string {
 func (*NetworkStats) ProtoMessage() {}
 
 func (x *NetworkStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[70]
+	mi := &file_sandbox_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3862,7 +4098,7 @@ func (x *NetworkStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkStats.ProtoReflect.Descriptor instead.
 func (*NetworkStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{70}
+	return file_sandbox_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *NetworkStats) GetName() string {
@@ -3929,7 +4165,7 @@ type MemoryEventStats struct {
 
 func (x *MemoryEventStats) Reset() {
 	*x = MemoryEventStats{}
-	mi := &file_sandbox_proto_msgTypes[71]
+	mi := &file_sandbox_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3941,7 +4177,7 @@ func (x *MemoryEventStats) String() string {
 func (*MemoryEventStats) ProtoMessage() {}
 
 func (x *MemoryEventStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[71]
+	mi := &file_sandbox_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3954,7 +4190,7 @@ func (x *MemoryEventStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryEventStats.ProtoReflect.Descriptor instead.
 func (*MemoryEventStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{71}
+	return file_sandbox_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *MemoryEventStats) GetLow() uint64 {
@@ -4010,7 +4246,7 @@ type WriteFileRequest_WriteFileFlags struct {
 
 func (x *WriteFileRequest_WriteFileFlags) Reset() {
 	*x = WriteFileRequest_WriteFileFlags{}
-	mi := &file_sandbox_proto_msgTypes[72]
+	mi := &file_sandbox_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4022,7 +4258,7 @@ func (x *WriteFileRequest_WriteFileFlags) String() string {
 func (*WriteFileRequest_WriteFileFlags) ProtoMessage() {}
 
 func (x *WriteFileRequest_WriteFileFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[72]
+	mi := &file_sandbox_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4070,7 +4306,7 @@ type ConfigureHostsRequest_HostsEntry struct {
 
 func (x *ConfigureHostsRequest_HostsEntry) Reset() {
 	*x = ConfigureHostsRequest_HostsEntry{}
-	mi := &file_sandbox_proto_msgTypes[74]
+	mi := &file_sandbox_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4082,7 +4318,7 @@ func (x *ConfigureHostsRequest_HostsEntry) String() string {
 func (*ConfigureHostsRequest_HostsEntry) ProtoMessage() {}
 
 func (x *ConfigureHostsRequest_HostsEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[74]
+	mi := &file_sandbox_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4095,7 +4331,7 @@ func (x *ConfigureHostsRequest_HostsEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureHostsRequest_HostsEntry.ProtoReflect.Descriptor instead.
 func (*ConfigureHostsRequest_HostsEntry) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{53, 0}
+	return file_sandbox_proto_rawDescGZIP(), []int{56, 0}
 }
 
 func (x *ConfigureHostsRequest_HostsEntry) GetIpAddress() string {
@@ -4244,7 +4480,27 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1e\n" +
 	"\n" +
 	"compressed\x18\x04 \x01(\bR\n" +
-	"compressed\"F\n" +
+	"compressed\"!\n" +
+	"\vStatRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\xe8\x02\n" +
+	"\x04Stat\x12\x10\n" +
+	"\x03dev\x18\x01 \x01(\x04R\x03dev\x12\x10\n" +
+	"\x03ino\x18\x02 \x01(\x04R\x03ino\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\rR\x04mode\x12\x14\n" +
+	"\x05nlink\x18\x04 \x01(\x04R\x05nlink\x12\x10\n" +
+	"\x03uid\x18\x05 \x01(\rR\x03uid\x12\x10\n" +
+	"\x03gid\x18\x06 \x01(\rR\x03gid\x12\x12\n" +
+	"\x04rdev\x18\a \x01(\x04R\x04rdev\x12\x12\n" +
+	"\x04size\x18\b \x01(\x03R\x04size\x12\x18\n" +
+	"\ablksize\x18\t \x01(\x03R\ablksize\x12\x16\n" +
+	"\x06blocks\x18\n" +
+	" \x01(\x03R\x06blocks\x120\n" +
+	"\x05atime\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x05atime\x120\n" +
+	"\x05mtime\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x05mtime\x120\n" +
+	"\x05ctime\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x05ctime\"J\n" +
+	"\fStatResponse\x12$\n" +
+	"\x04stat\x18\x01 \x01(\v2\x10.sandbox.v3.StatR\x04stat\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"F\n" +
 	"\rSetenvRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
@@ -4427,7 +4683,7 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x11STAT_CATEGORY_CPU\x10\x03\x12\x1a\n" +
 	"\x16STAT_CATEGORY_BLOCK_IO\x10\x04\x12\x19\n" +
 	"\x15STAT_CATEGORY_NETWORK\x10\x05\x12\x1f\n" +
-	"\x1bSTAT_CATEGORY_MEMORY_EVENTS\x10\x062\xb9\x12\n" +
+	"\x1bSTAT_CATEGORY_MEMORY_EVENTS\x10\x062\xf4\x12\n" +
 	"\x0eSandboxContext\x12<\n" +
 	"\x05Mount\x12\x18.sandbox.v3.MountRequest\x1a\x19.sandbox.v3.MountResponse\x12?\n" +
 	"\x06Umount\x12\x19.sandbox.v3.UmountRequest\x1a\x1a.sandbox.v3.UmountResponse\x12?\n" +
@@ -4439,7 +4695,8 @@ const file_sandbox_proto_rawDesc = "" +
 	"\rSetupEmulator\x12 .sandbox.v3.SetupEmulatorRequest\x1a!.sandbox.v3.SetupEmulatorResponse\x12H\n" +
 	"\tWriteFile\x12\x1c.sandbox.v3.WriteFileRequest\x1a\x1d.sandbox.v3.WriteFileResponse\x12?\n" +
 	"\x06CopyIn\x12\x17.sandbox.v3.CopyInChunk\x1a\x1a.sandbox.v3.CopyInResponse(\x01\x12A\n" +
-	"\aCopyOut\x12\x1a.sandbox.v3.CopyOutRequest\x1a\x18.sandbox.v3.CopyOutChunk0\x01\x12T\n" +
+	"\aCopyOut\x12\x1a.sandbox.v3.CopyOutRequest\x1a\x18.sandbox.v3.CopyOutChunk0\x01\x129\n" +
+	"\x04Stat\x12\x17.sandbox.v3.StatRequest\x1a\x18.sandbox.v3.StatResponse\x12T\n" +
 	"\rCreateProcess\x12 .sandbox.v3.CreateProcessRequest\x1a!.sandbox.v3.CreateProcessResponse\x12T\n" +
 	"\rDeleteProcess\x12 .sandbox.v3.DeleteProcessRequest\x1a!.sandbox.v3.DeleteProcessResponse\x12Q\n" +
 	"\fStartProcess\x12\x1f.sandbox.v3.StartProcessRequest\x1a .sandbox.v3.StartProcessResponse\x12N\n" +
@@ -4474,7 +4731,7 @@ func file_sandbox_proto_rawDescGZIP() []byte {
 }
 
 var file_sandbox_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 75)
+var file_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
 var file_sandbox_proto_goTypes = []any{
 	(StatCategory)(0),                        // 0: sandbox.v3.StatCategory
 	(ProxyVsockRequest_Action)(0),            // 1: sandbox.v3.ProxyVsockRequest.Action
@@ -4507,137 +4764,146 @@ var file_sandbox_proto_goTypes = []any{
 	(*CopyOutRequest)(nil),                   // 28: sandbox.v3.CopyOutRequest
 	(*CopyOutChunk)(nil),                     // 29: sandbox.v3.CopyOutChunk
 	(*CopyOutInit)(nil),                      // 30: sandbox.v3.CopyOutInit
-	(*SetenvRequest)(nil),                    // 31: sandbox.v3.SetenvRequest
-	(*SetenvResponse)(nil),                   // 32: sandbox.v3.SetenvResponse
-	(*GetenvRequest)(nil),                    // 33: sandbox.v3.GetenvRequest
-	(*GetenvResponse)(nil),                   // 34: sandbox.v3.GetenvResponse
-	(*SysctlRequest)(nil),                    // 35: sandbox.v3.SysctlRequest
-	(*SysctlResponse)(nil),                   // 36: sandbox.v3.SysctlResponse
-	(*SetTimeRequest)(nil),                   // 37: sandbox.v3.SetTimeRequest
-	(*SetTimeResponse)(nil),                  // 38: sandbox.v3.SetTimeResponse
-	(*SetupEmulatorRequest)(nil),             // 39: sandbox.v3.SetupEmulatorRequest
-	(*SetupEmulatorResponse)(nil),            // 40: sandbox.v3.SetupEmulatorResponse
-	(*ProxyVsockRequest)(nil),                // 41: sandbox.v3.ProxyVsockRequest
-	(*ProxyVsockResponse)(nil),               // 42: sandbox.v3.ProxyVsockResponse
-	(*StopVsockProxyRequest)(nil),            // 43: sandbox.v3.StopVsockProxyRequest
-	(*StopVsockProxyResponse)(nil),           // 44: sandbox.v3.StopVsockProxyResponse
-	(*IpLinkSetRequest)(nil),                 // 45: sandbox.v3.IpLinkSetRequest
-	(*IpLinkSetResponse)(nil),                // 46: sandbox.v3.IpLinkSetResponse
-	(*IpAddrAddRequest)(nil),                 // 47: sandbox.v3.IpAddrAddRequest
-	(*IpAddrAddResponse)(nil),                // 48: sandbox.v3.IpAddrAddResponse
-	(*IpRouteAddLinkRequest)(nil),            // 49: sandbox.v3.IpRouteAddLinkRequest
-	(*IpRouteAddLinkResponse)(nil),           // 50: sandbox.v3.IpRouteAddLinkResponse
-	(*IpRouteAddDefaultRequest)(nil),         // 51: sandbox.v3.IpRouteAddDefaultRequest
-	(*IpRouteAddDefaultResponse)(nil),        // 52: sandbox.v3.IpRouteAddDefaultResponse
-	(*ConfigureDnsRequest)(nil),              // 53: sandbox.v3.ConfigureDnsRequest
-	(*ConfigureDnsResponse)(nil),             // 54: sandbox.v3.ConfigureDnsResponse
-	(*ConfigureHostsRequest)(nil),            // 55: sandbox.v3.ConfigureHostsRequest
-	(*ConfigureHostsResponse)(nil),           // 56: sandbox.v3.ConfigureHostsResponse
-	(*GetNetworkInterfacesRequest)(nil),      // 57: sandbox.v3.GetNetworkInterfacesRequest
-	(*NetworkInterface)(nil),                 // 58: sandbox.v3.NetworkInterface
-	(*GetNetworkInterfacesResponse)(nil),     // 59: sandbox.v3.GetNetworkInterfacesResponse
-	(*KillRequest)(nil),                      // 60: sandbox.v3.KillRequest
-	(*KillResponse)(nil),                     // 61: sandbox.v3.KillResponse
-	(*SyncRequest)(nil),                      // 62: sandbox.v3.SyncRequest
-	(*SyncResponse)(nil),                     // 63: sandbox.v3.SyncResponse
-	(*ContainerStatisticsRequest)(nil),       // 64: sandbox.v3.ContainerStatisticsRequest
-	(*ContainerStatisticsResponse)(nil),      // 65: sandbox.v3.ContainerStatisticsResponse
-	(*ContainerStats)(nil),                   // 66: sandbox.v3.ContainerStats
-	(*ProcessStats)(nil),                     // 67: sandbox.v3.ProcessStats
-	(*MemoryStats)(nil),                      // 68: sandbox.v3.MemoryStats
-	(*CPUStats)(nil),                         // 69: sandbox.v3.CPUStats
-	(*BlockIOStats)(nil),                     // 70: sandbox.v3.BlockIOStats
-	(*BlockIOEntry)(nil),                     // 71: sandbox.v3.BlockIOEntry
-	(*NetworkStats)(nil),                     // 72: sandbox.v3.NetworkStats
-	(*MemoryEventStats)(nil),                 // 73: sandbox.v3.MemoryEventStats
-	(*WriteFileRequest_WriteFileFlags)(nil),  // 74: sandbox.v3.WriteFileRequest.WriteFileFlags
-	nil,                                      // 75: sandbox.v3.SysctlRequest.SettingsEntry
-	(*ConfigureHostsRequest_HostsEntry)(nil), // 76: sandbox.v3.ConfigureHostsRequest.HostsEntry
-	(*timestamppb.Timestamp)(nil),            // 77: google.protobuf.Timestamp
+	(*StatRequest)(nil),                      // 31: sandbox.v3.StatRequest
+	(*Stat)(nil),                             // 32: sandbox.v3.Stat
+	(*StatResponse)(nil),                     // 33: sandbox.v3.StatResponse
+	(*SetenvRequest)(nil),                    // 34: sandbox.v3.SetenvRequest
+	(*SetenvResponse)(nil),                   // 35: sandbox.v3.SetenvResponse
+	(*GetenvRequest)(nil),                    // 36: sandbox.v3.GetenvRequest
+	(*GetenvResponse)(nil),                   // 37: sandbox.v3.GetenvResponse
+	(*SysctlRequest)(nil),                    // 38: sandbox.v3.SysctlRequest
+	(*SysctlResponse)(nil),                   // 39: sandbox.v3.SysctlResponse
+	(*SetTimeRequest)(nil),                   // 40: sandbox.v3.SetTimeRequest
+	(*SetTimeResponse)(nil),                  // 41: sandbox.v3.SetTimeResponse
+	(*SetupEmulatorRequest)(nil),             // 42: sandbox.v3.SetupEmulatorRequest
+	(*SetupEmulatorResponse)(nil),            // 43: sandbox.v3.SetupEmulatorResponse
+	(*ProxyVsockRequest)(nil),                // 44: sandbox.v3.ProxyVsockRequest
+	(*ProxyVsockResponse)(nil),               // 45: sandbox.v3.ProxyVsockResponse
+	(*StopVsockProxyRequest)(nil),            // 46: sandbox.v3.StopVsockProxyRequest
+	(*StopVsockProxyResponse)(nil),           // 47: sandbox.v3.StopVsockProxyResponse
+	(*IpLinkSetRequest)(nil),                 // 48: sandbox.v3.IpLinkSetRequest
+	(*IpLinkSetResponse)(nil),                // 49: sandbox.v3.IpLinkSetResponse
+	(*IpAddrAddRequest)(nil),                 // 50: sandbox.v3.IpAddrAddRequest
+	(*IpAddrAddResponse)(nil),                // 51: sandbox.v3.IpAddrAddResponse
+	(*IpRouteAddLinkRequest)(nil),            // 52: sandbox.v3.IpRouteAddLinkRequest
+	(*IpRouteAddLinkResponse)(nil),           // 53: sandbox.v3.IpRouteAddLinkResponse
+	(*IpRouteAddDefaultRequest)(nil),         // 54: sandbox.v3.IpRouteAddDefaultRequest
+	(*IpRouteAddDefaultResponse)(nil),        // 55: sandbox.v3.IpRouteAddDefaultResponse
+	(*ConfigureDnsRequest)(nil),              // 56: sandbox.v3.ConfigureDnsRequest
+	(*ConfigureDnsResponse)(nil),             // 57: sandbox.v3.ConfigureDnsResponse
+	(*ConfigureHostsRequest)(nil),            // 58: sandbox.v3.ConfigureHostsRequest
+	(*ConfigureHostsResponse)(nil),           // 59: sandbox.v3.ConfigureHostsResponse
+	(*GetNetworkInterfacesRequest)(nil),      // 60: sandbox.v3.GetNetworkInterfacesRequest
+	(*NetworkInterface)(nil),                 // 61: sandbox.v3.NetworkInterface
+	(*GetNetworkInterfacesResponse)(nil),     // 62: sandbox.v3.GetNetworkInterfacesResponse
+	(*KillRequest)(nil),                      // 63: sandbox.v3.KillRequest
+	(*KillResponse)(nil),                     // 64: sandbox.v3.KillResponse
+	(*SyncRequest)(nil),                      // 65: sandbox.v3.SyncRequest
+	(*SyncResponse)(nil),                     // 66: sandbox.v3.SyncResponse
+	(*ContainerStatisticsRequest)(nil),       // 67: sandbox.v3.ContainerStatisticsRequest
+	(*ContainerStatisticsResponse)(nil),      // 68: sandbox.v3.ContainerStatisticsResponse
+	(*ContainerStats)(nil),                   // 69: sandbox.v3.ContainerStats
+	(*ProcessStats)(nil),                     // 70: sandbox.v3.ProcessStats
+	(*MemoryStats)(nil),                      // 71: sandbox.v3.MemoryStats
+	(*CPUStats)(nil),                         // 72: sandbox.v3.CPUStats
+	(*BlockIOStats)(nil),                     // 73: sandbox.v3.BlockIOStats
+	(*BlockIOEntry)(nil),                     // 74: sandbox.v3.BlockIOEntry
+	(*NetworkStats)(nil),                     // 75: sandbox.v3.NetworkStats
+	(*MemoryEventStats)(nil),                 // 76: sandbox.v3.MemoryEventStats
+	(*WriteFileRequest_WriteFileFlags)(nil),  // 77: sandbox.v3.WriteFileRequest.WriteFileFlags
+	nil,                                      // 78: sandbox.v3.SysctlRequest.SettingsEntry
+	(*ConfigureHostsRequest_HostsEntry)(nil), // 79: sandbox.v3.ConfigureHostsRequest.HostsEntry
+	(*timestamppb.Timestamp)(nil),            // 80: google.protobuf.Timestamp
 }
 var file_sandbox_proto_depIdxs = []int32{
-	77, // 0: sandbox.v3.WaitProcessResponse.exited_at:type_name -> google.protobuf.Timestamp
-	74, // 1: sandbox.v3.WriteFileRequest.flags:type_name -> sandbox.v3.WriteFileRequest.WriteFileFlags
+	80, // 0: sandbox.v3.WaitProcessResponse.exited_at:type_name -> google.protobuf.Timestamp
+	77, // 1: sandbox.v3.WriteFileRequest.flags:type_name -> sandbox.v3.WriteFileRequest.WriteFileFlags
 	26, // 2: sandbox.v3.CopyInChunk.init:type_name -> sandbox.v3.CopyInInit
 	30, // 3: sandbox.v3.CopyOutChunk.init:type_name -> sandbox.v3.CopyOutInit
-	75, // 4: sandbox.v3.SysctlRequest.settings:type_name -> sandbox.v3.SysctlRequest.SettingsEntry
-	1,  // 5: sandbox.v3.ProxyVsockRequest.action:type_name -> sandbox.v3.ProxyVsockRequest.Action
-	76, // 6: sandbox.v3.ConfigureHostsRequest.entries:type_name -> sandbox.v3.ConfigureHostsRequest.HostsEntry
-	58, // 7: sandbox.v3.GetNetworkInterfacesResponse.interfaces:type_name -> sandbox.v3.NetworkInterface
-	0,  // 8: sandbox.v3.ContainerStatisticsRequest.categories:type_name -> sandbox.v3.StatCategory
-	66, // 9: sandbox.v3.ContainerStatisticsResponse.containers:type_name -> sandbox.v3.ContainerStats
-	67, // 10: sandbox.v3.ContainerStats.process:type_name -> sandbox.v3.ProcessStats
-	68, // 11: sandbox.v3.ContainerStats.memory:type_name -> sandbox.v3.MemoryStats
-	69, // 12: sandbox.v3.ContainerStats.cpu:type_name -> sandbox.v3.CPUStats
-	70, // 13: sandbox.v3.ContainerStats.block_io:type_name -> sandbox.v3.BlockIOStats
-	72, // 14: sandbox.v3.ContainerStats.networks:type_name -> sandbox.v3.NetworkStats
-	73, // 15: sandbox.v3.ContainerStats.memory_events:type_name -> sandbox.v3.MemoryEventStats
-	71, // 16: sandbox.v3.BlockIOStats.devices:type_name -> sandbox.v3.BlockIOEntry
-	17, // 17: sandbox.v3.SandboxContext.Mount:input_type -> sandbox.v3.MountRequest
-	19, // 18: sandbox.v3.SandboxContext.Umount:input_type -> sandbox.v3.UmountRequest
-	31, // 19: sandbox.v3.SandboxContext.Setenv:input_type -> sandbox.v3.SetenvRequest
-	33, // 20: sandbox.v3.SandboxContext.Getenv:input_type -> sandbox.v3.GetenvRequest
-	21, // 21: sandbox.v3.SandboxContext.Mkdir:input_type -> sandbox.v3.MkdirRequest
-	35, // 22: sandbox.v3.SandboxContext.Sysctl:input_type -> sandbox.v3.SysctlRequest
-	37, // 23: sandbox.v3.SandboxContext.SetTime:input_type -> sandbox.v3.SetTimeRequest
-	39, // 24: sandbox.v3.SandboxContext.SetupEmulator:input_type -> sandbox.v3.SetupEmulatorRequest
-	23, // 25: sandbox.v3.SandboxContext.WriteFile:input_type -> sandbox.v3.WriteFileRequest
-	25, // 26: sandbox.v3.SandboxContext.CopyIn:input_type -> sandbox.v3.CopyInChunk
-	28, // 27: sandbox.v3.SandboxContext.CopyOut:input_type -> sandbox.v3.CopyOutRequest
-	3,  // 28: sandbox.v3.SandboxContext.CreateProcess:input_type -> sandbox.v3.CreateProcessRequest
-	11, // 29: sandbox.v3.SandboxContext.DeleteProcess:input_type -> sandbox.v3.DeleteProcessRequest
-	5,  // 30: sandbox.v3.SandboxContext.StartProcess:input_type -> sandbox.v3.StartProcessRequest
-	9,  // 31: sandbox.v3.SandboxContext.KillProcess:input_type -> sandbox.v3.KillProcessRequest
-	7,  // 32: sandbox.v3.SandboxContext.WaitProcess:input_type -> sandbox.v3.WaitProcessRequest
-	13, // 33: sandbox.v3.SandboxContext.ResizeProcess:input_type -> sandbox.v3.ResizeProcessRequest
-	15, // 34: sandbox.v3.SandboxContext.CloseProcessStdin:input_type -> sandbox.v3.CloseProcessStdinRequest
-	64, // 35: sandbox.v3.SandboxContext.ContainerStatistics:input_type -> sandbox.v3.ContainerStatisticsRequest
-	41, // 36: sandbox.v3.SandboxContext.ProxyVsock:input_type -> sandbox.v3.ProxyVsockRequest
-	43, // 37: sandbox.v3.SandboxContext.StopVsockProxy:input_type -> sandbox.v3.StopVsockProxyRequest
-	45, // 38: sandbox.v3.SandboxContext.IpLinkSet:input_type -> sandbox.v3.IpLinkSetRequest
-	47, // 39: sandbox.v3.SandboxContext.IpAddrAdd:input_type -> sandbox.v3.IpAddrAddRequest
-	49, // 40: sandbox.v3.SandboxContext.IpRouteAddLink:input_type -> sandbox.v3.IpRouteAddLinkRequest
-	51, // 41: sandbox.v3.SandboxContext.IpRouteAddDefault:input_type -> sandbox.v3.IpRouteAddDefaultRequest
-	53, // 42: sandbox.v3.SandboxContext.ConfigureDns:input_type -> sandbox.v3.ConfigureDnsRequest
-	55, // 43: sandbox.v3.SandboxContext.ConfigureHosts:input_type -> sandbox.v3.ConfigureHostsRequest
-	57, // 44: sandbox.v3.SandboxContext.GetNetworkInterfaces:input_type -> sandbox.v3.GetNetworkInterfacesRequest
-	62, // 45: sandbox.v3.SandboxContext.Sync:input_type -> sandbox.v3.SyncRequest
-	60, // 46: sandbox.v3.SandboxContext.Kill:input_type -> sandbox.v3.KillRequest
-	18, // 47: sandbox.v3.SandboxContext.Mount:output_type -> sandbox.v3.MountResponse
-	20, // 48: sandbox.v3.SandboxContext.Umount:output_type -> sandbox.v3.UmountResponse
-	32, // 49: sandbox.v3.SandboxContext.Setenv:output_type -> sandbox.v3.SetenvResponse
-	34, // 50: sandbox.v3.SandboxContext.Getenv:output_type -> sandbox.v3.GetenvResponse
-	22, // 51: sandbox.v3.SandboxContext.Mkdir:output_type -> sandbox.v3.MkdirResponse
-	36, // 52: sandbox.v3.SandboxContext.Sysctl:output_type -> sandbox.v3.SysctlResponse
-	38, // 53: sandbox.v3.SandboxContext.SetTime:output_type -> sandbox.v3.SetTimeResponse
-	40, // 54: sandbox.v3.SandboxContext.SetupEmulator:output_type -> sandbox.v3.SetupEmulatorResponse
-	24, // 55: sandbox.v3.SandboxContext.WriteFile:output_type -> sandbox.v3.WriteFileResponse
-	27, // 56: sandbox.v3.SandboxContext.CopyIn:output_type -> sandbox.v3.CopyInResponse
-	29, // 57: sandbox.v3.SandboxContext.CopyOut:output_type -> sandbox.v3.CopyOutChunk
-	4,  // 58: sandbox.v3.SandboxContext.CreateProcess:output_type -> sandbox.v3.CreateProcessResponse
-	12, // 59: sandbox.v3.SandboxContext.DeleteProcess:output_type -> sandbox.v3.DeleteProcessResponse
-	6,  // 60: sandbox.v3.SandboxContext.StartProcess:output_type -> sandbox.v3.StartProcessResponse
-	10, // 61: sandbox.v3.SandboxContext.KillProcess:output_type -> sandbox.v3.KillProcessResponse
-	8,  // 62: sandbox.v3.SandboxContext.WaitProcess:output_type -> sandbox.v3.WaitProcessResponse
-	14, // 63: sandbox.v3.SandboxContext.ResizeProcess:output_type -> sandbox.v3.ResizeProcessResponse
-	16, // 64: sandbox.v3.SandboxContext.CloseProcessStdin:output_type -> sandbox.v3.CloseProcessStdinResponse
-	65, // 65: sandbox.v3.SandboxContext.ContainerStatistics:output_type -> sandbox.v3.ContainerStatisticsResponse
-	42, // 66: sandbox.v3.SandboxContext.ProxyVsock:output_type -> sandbox.v3.ProxyVsockResponse
-	44, // 67: sandbox.v3.SandboxContext.StopVsockProxy:output_type -> sandbox.v3.StopVsockProxyResponse
-	46, // 68: sandbox.v3.SandboxContext.IpLinkSet:output_type -> sandbox.v3.IpLinkSetResponse
-	48, // 69: sandbox.v3.SandboxContext.IpAddrAdd:output_type -> sandbox.v3.IpAddrAddResponse
-	50, // 70: sandbox.v3.SandboxContext.IpRouteAddLink:output_type -> sandbox.v3.IpRouteAddLinkResponse
-	52, // 71: sandbox.v3.SandboxContext.IpRouteAddDefault:output_type -> sandbox.v3.IpRouteAddDefaultResponse
-	54, // 72: sandbox.v3.SandboxContext.ConfigureDns:output_type -> sandbox.v3.ConfigureDnsResponse
-	56, // 73: sandbox.v3.SandboxContext.ConfigureHosts:output_type -> sandbox.v3.ConfigureHostsResponse
-	59, // 74: sandbox.v3.SandboxContext.GetNetworkInterfaces:output_type -> sandbox.v3.GetNetworkInterfacesResponse
-	63, // 75: sandbox.v3.SandboxContext.Sync:output_type -> sandbox.v3.SyncResponse
-	61, // 76: sandbox.v3.SandboxContext.Kill:output_type -> sandbox.v3.KillResponse
-	47, // [47:77] is the sub-list for method output_type
-	17, // [17:47] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	80, // 4: sandbox.v3.Stat.atime:type_name -> google.protobuf.Timestamp
+	80, // 5: sandbox.v3.Stat.mtime:type_name -> google.protobuf.Timestamp
+	80, // 6: sandbox.v3.Stat.ctime:type_name -> google.protobuf.Timestamp
+	32, // 7: sandbox.v3.StatResponse.stat:type_name -> sandbox.v3.Stat
+	78, // 8: sandbox.v3.SysctlRequest.settings:type_name -> sandbox.v3.SysctlRequest.SettingsEntry
+	1,  // 9: sandbox.v3.ProxyVsockRequest.action:type_name -> sandbox.v3.ProxyVsockRequest.Action
+	79, // 10: sandbox.v3.ConfigureHostsRequest.entries:type_name -> sandbox.v3.ConfigureHostsRequest.HostsEntry
+	61, // 11: sandbox.v3.GetNetworkInterfacesResponse.interfaces:type_name -> sandbox.v3.NetworkInterface
+	0,  // 12: sandbox.v3.ContainerStatisticsRequest.categories:type_name -> sandbox.v3.StatCategory
+	69, // 13: sandbox.v3.ContainerStatisticsResponse.containers:type_name -> sandbox.v3.ContainerStats
+	70, // 14: sandbox.v3.ContainerStats.process:type_name -> sandbox.v3.ProcessStats
+	71, // 15: sandbox.v3.ContainerStats.memory:type_name -> sandbox.v3.MemoryStats
+	72, // 16: sandbox.v3.ContainerStats.cpu:type_name -> sandbox.v3.CPUStats
+	73, // 17: sandbox.v3.ContainerStats.block_io:type_name -> sandbox.v3.BlockIOStats
+	75, // 18: sandbox.v3.ContainerStats.networks:type_name -> sandbox.v3.NetworkStats
+	76, // 19: sandbox.v3.ContainerStats.memory_events:type_name -> sandbox.v3.MemoryEventStats
+	74, // 20: sandbox.v3.BlockIOStats.devices:type_name -> sandbox.v3.BlockIOEntry
+	17, // 21: sandbox.v3.SandboxContext.Mount:input_type -> sandbox.v3.MountRequest
+	19, // 22: sandbox.v3.SandboxContext.Umount:input_type -> sandbox.v3.UmountRequest
+	34, // 23: sandbox.v3.SandboxContext.Setenv:input_type -> sandbox.v3.SetenvRequest
+	36, // 24: sandbox.v3.SandboxContext.Getenv:input_type -> sandbox.v3.GetenvRequest
+	21, // 25: sandbox.v3.SandboxContext.Mkdir:input_type -> sandbox.v3.MkdirRequest
+	38, // 26: sandbox.v3.SandboxContext.Sysctl:input_type -> sandbox.v3.SysctlRequest
+	40, // 27: sandbox.v3.SandboxContext.SetTime:input_type -> sandbox.v3.SetTimeRequest
+	42, // 28: sandbox.v3.SandboxContext.SetupEmulator:input_type -> sandbox.v3.SetupEmulatorRequest
+	23, // 29: sandbox.v3.SandboxContext.WriteFile:input_type -> sandbox.v3.WriteFileRequest
+	25, // 30: sandbox.v3.SandboxContext.CopyIn:input_type -> sandbox.v3.CopyInChunk
+	28, // 31: sandbox.v3.SandboxContext.CopyOut:input_type -> sandbox.v3.CopyOutRequest
+	31, // 32: sandbox.v3.SandboxContext.Stat:input_type -> sandbox.v3.StatRequest
+	3,  // 33: sandbox.v3.SandboxContext.CreateProcess:input_type -> sandbox.v3.CreateProcessRequest
+	11, // 34: sandbox.v3.SandboxContext.DeleteProcess:input_type -> sandbox.v3.DeleteProcessRequest
+	5,  // 35: sandbox.v3.SandboxContext.StartProcess:input_type -> sandbox.v3.StartProcessRequest
+	9,  // 36: sandbox.v3.SandboxContext.KillProcess:input_type -> sandbox.v3.KillProcessRequest
+	7,  // 37: sandbox.v3.SandboxContext.WaitProcess:input_type -> sandbox.v3.WaitProcessRequest
+	13, // 38: sandbox.v3.SandboxContext.ResizeProcess:input_type -> sandbox.v3.ResizeProcessRequest
+	15, // 39: sandbox.v3.SandboxContext.CloseProcessStdin:input_type -> sandbox.v3.CloseProcessStdinRequest
+	67, // 40: sandbox.v3.SandboxContext.ContainerStatistics:input_type -> sandbox.v3.ContainerStatisticsRequest
+	44, // 41: sandbox.v3.SandboxContext.ProxyVsock:input_type -> sandbox.v3.ProxyVsockRequest
+	46, // 42: sandbox.v3.SandboxContext.StopVsockProxy:input_type -> sandbox.v3.StopVsockProxyRequest
+	48, // 43: sandbox.v3.SandboxContext.IpLinkSet:input_type -> sandbox.v3.IpLinkSetRequest
+	50, // 44: sandbox.v3.SandboxContext.IpAddrAdd:input_type -> sandbox.v3.IpAddrAddRequest
+	52, // 45: sandbox.v3.SandboxContext.IpRouteAddLink:input_type -> sandbox.v3.IpRouteAddLinkRequest
+	54, // 46: sandbox.v3.SandboxContext.IpRouteAddDefault:input_type -> sandbox.v3.IpRouteAddDefaultRequest
+	56, // 47: sandbox.v3.SandboxContext.ConfigureDns:input_type -> sandbox.v3.ConfigureDnsRequest
+	58, // 48: sandbox.v3.SandboxContext.ConfigureHosts:input_type -> sandbox.v3.ConfigureHostsRequest
+	60, // 49: sandbox.v3.SandboxContext.GetNetworkInterfaces:input_type -> sandbox.v3.GetNetworkInterfacesRequest
+	65, // 50: sandbox.v3.SandboxContext.Sync:input_type -> sandbox.v3.SyncRequest
+	63, // 51: sandbox.v3.SandboxContext.Kill:input_type -> sandbox.v3.KillRequest
+	18, // 52: sandbox.v3.SandboxContext.Mount:output_type -> sandbox.v3.MountResponse
+	20, // 53: sandbox.v3.SandboxContext.Umount:output_type -> sandbox.v3.UmountResponse
+	35, // 54: sandbox.v3.SandboxContext.Setenv:output_type -> sandbox.v3.SetenvResponse
+	37, // 55: sandbox.v3.SandboxContext.Getenv:output_type -> sandbox.v3.GetenvResponse
+	22, // 56: sandbox.v3.SandboxContext.Mkdir:output_type -> sandbox.v3.MkdirResponse
+	39, // 57: sandbox.v3.SandboxContext.Sysctl:output_type -> sandbox.v3.SysctlResponse
+	41, // 58: sandbox.v3.SandboxContext.SetTime:output_type -> sandbox.v3.SetTimeResponse
+	43, // 59: sandbox.v3.SandboxContext.SetupEmulator:output_type -> sandbox.v3.SetupEmulatorResponse
+	24, // 60: sandbox.v3.SandboxContext.WriteFile:output_type -> sandbox.v3.WriteFileResponse
+	27, // 61: sandbox.v3.SandboxContext.CopyIn:output_type -> sandbox.v3.CopyInResponse
+	29, // 62: sandbox.v3.SandboxContext.CopyOut:output_type -> sandbox.v3.CopyOutChunk
+	33, // 63: sandbox.v3.SandboxContext.Stat:output_type -> sandbox.v3.StatResponse
+	4,  // 64: sandbox.v3.SandboxContext.CreateProcess:output_type -> sandbox.v3.CreateProcessResponse
+	12, // 65: sandbox.v3.SandboxContext.DeleteProcess:output_type -> sandbox.v3.DeleteProcessResponse
+	6,  // 66: sandbox.v3.SandboxContext.StartProcess:output_type -> sandbox.v3.StartProcessResponse
+	10, // 67: sandbox.v3.SandboxContext.KillProcess:output_type -> sandbox.v3.KillProcessResponse
+	8,  // 68: sandbox.v3.SandboxContext.WaitProcess:output_type -> sandbox.v3.WaitProcessResponse
+	14, // 69: sandbox.v3.SandboxContext.ResizeProcess:output_type -> sandbox.v3.ResizeProcessResponse
+	16, // 70: sandbox.v3.SandboxContext.CloseProcessStdin:output_type -> sandbox.v3.CloseProcessStdinResponse
+	68, // 71: sandbox.v3.SandboxContext.ContainerStatistics:output_type -> sandbox.v3.ContainerStatisticsResponse
+	45, // 72: sandbox.v3.SandboxContext.ProxyVsock:output_type -> sandbox.v3.ProxyVsockResponse
+	47, // 73: sandbox.v3.SandboxContext.StopVsockProxy:output_type -> sandbox.v3.StopVsockProxyResponse
+	49, // 74: sandbox.v3.SandboxContext.IpLinkSet:output_type -> sandbox.v3.IpLinkSetResponse
+	51, // 75: sandbox.v3.SandboxContext.IpAddrAdd:output_type -> sandbox.v3.IpAddrAddResponse
+	53, // 76: sandbox.v3.SandboxContext.IpRouteAddLink:output_type -> sandbox.v3.IpRouteAddLinkResponse
+	55, // 77: sandbox.v3.SandboxContext.IpRouteAddDefault:output_type -> sandbox.v3.IpRouteAddDefaultResponse
+	57, // 78: sandbox.v3.SandboxContext.ConfigureDns:output_type -> sandbox.v3.ConfigureDnsResponse
+	59, // 79: sandbox.v3.SandboxContext.ConfigureHosts:output_type -> sandbox.v3.ConfigureHostsResponse
+	62, // 80: sandbox.v3.SandboxContext.GetNetworkInterfaces:output_type -> sandbox.v3.GetNetworkInterfacesResponse
+	66, // 81: sandbox.v3.SandboxContext.Sync:output_type -> sandbox.v3.SyncResponse
+	64, // 82: sandbox.v3.SandboxContext.Kill:output_type -> sandbox.v3.KillResponse
+	52, // [52:83] is the sub-list for method output_type
+	21, // [21:52] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_sandbox_proto_init() }
@@ -4661,20 +4927,20 @@ func file_sandbox_proto_init() {
 		(*CopyOutChunk_Init)(nil),
 		(*CopyOutChunk_Data)(nil),
 	}
-	file_sandbox_proto_msgTypes[29].OneofWrappers = []any{}
 	file_sandbox_proto_msgTypes[32].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[39].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[43].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[51].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[53].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[74].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[35].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[42].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[46].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[54].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[56].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[77].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sandbox_proto_rawDesc), len(file_sandbox_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   75,
+			NumMessages:   78,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

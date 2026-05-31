@@ -28,6 +28,8 @@ service SandboxContext {
   rpc CopyIn(stream CopyInChunk) returns (CopyInResponse);
   // Copy a file from the guest to the host.
   rpc CopyOut(CopyOutRequest) returns (stream CopyOutChunk);
+  // Stat a path in the guest filesystem.
+  rpc Stat(StatRequest) returns (StatResponse);
 
   // Create a new process inside the container.
   rpc CreateProcess(CreateProcessRequest) returns (CreateProcessResponse);
@@ -228,6 +230,31 @@ message CopyOutInit {
   string name = 3;
   // Data chunks are gzip-compressed (set when the request asked for it).
   bool compressed = 4;
+}
+
+message StatRequest {
+  string path = 1;
+}
+
+message Stat {
+  uint64 dev = 1;
+  uint64 ino = 2;
+  uint32 mode = 3;
+  uint64 nlink = 4;
+  uint32 uid = 5;
+  uint32 gid = 6;
+  uint64 rdev = 7;
+  int64 size = 8;
+  int64 blksize = 9;
+  int64 blocks = 10;
+  google.protobuf.Timestamp atime = 11;
+  google.protobuf.Timestamp mtime = 12;
+  google.protobuf.Timestamp ctime = 13;
+}
+
+message StatResponse {
+  Stat stat = 1;
+  string error = 2;
 }
 
 // Environment messages.
