@@ -3,12 +3,16 @@
 package main
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"syscall"
 )
+
+const vmexecAckPID = "AckPid"
 
 func runChildAndExit(cloneFlags uintptr, args ...string) error {
 	return runChildAndExitWithFiles(cloneFlags, nil, args...)
@@ -23,20 +27,22 @@ func runChildAndExitWithFiles(cloneFlags uintptr, extraFiles []*os.File, args ..
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	files, closeFiles := inheritedProtocolFiles()
-	defer closeFiles()
 	cmd.ExtraFiles = append(files, extraFiles...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags: cloneFlags,
 		Setpgid:    true,
 	}
 	if err := cmd.Start(); err != nil {
+		closeFiles()
 		return fmt.Errorf("start child: %w", err)
 	}
-	if err := writeChildPID(cmd.Process.Pid); err != nil {
+	if err := writeChildPID(files[0], cmd.Process.Pid); err != nil {
+		closeFiles()
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return err
 	}
+	closeFiles()
 	err := cmd.Wait()
 	os.Exit(waitExitCode(err))
 	return nil
@@ -57,14 +63,34 @@ func inheritedProtocolFiles() ([]*os.File, func()) {
 	}
 }
 
-func writeChildPID(pid int) error {
-	f := os.NewFile(6, "pid")
+func writeChildPID(w io.Writer, pid int) error {
+	if pid <= 0 || pid > 1<<31-1 {
+		return fmt.Errorf("invalid child pid %d", pid)
+	}
+	var buf [4]byte
+	binary.NativeEndian.PutUint32(buf[:], uint32(pid))
+	if _, err := w.Write(buf[:]); err != nil {
+		return fmt.Errorf("write child pid: %w", err)
+	}
+	return nil
+}
+
+func waitForPIDAck() error {
+	f := os.NewFile(4, "ack")
 	if f == nil {
-		return nil
+		return fmt.Errorf("ack fd is not open")
 	}
 	defer f.Close()
-	if _, err := fmt.Fprintf(f, "%d\n", pid); err != nil {
-		return fmt.Errorf("write child pid: %w", err)
+	return readPIDAck(f)
+}
+
+func readPIDAck(r io.Reader) error {
+	buf := make([]byte, len(vmexecAckPID))
+	if _, err := io.ReadFull(r, buf); err != nil {
+		return fmt.Errorf("read pid ack: %w", err)
+	}
+	if string(buf) != vmexecAckPID {
+		return fmt.Errorf("invalid pid ack %q", string(buf))
 	}
 	return nil
 }

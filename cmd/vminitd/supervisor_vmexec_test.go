@@ -3,12 +3,14 @@
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -95,25 +97,40 @@ func TestWriteVMExecSpecExecNeedsParent(t *testing.T) {
 }
 
 func TestParseVMExecPID(t *testing.T) {
-	got, err := parseVMExecPID([]byte("123\n"), 99, nil)
+	var data [4]byte
+	binary.NativeEndian.PutUint32(data[:], uint32(123))
+	got, err := readVMExecPID(bytes.NewReader(data[:]))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != 123 {
 		t.Fatalf("pid = %d, want 123", got)
 	}
-	got, err = parseVMExecPID(nil, 99, nil)
-	if err != nil {
+	binary.NativeEndian.PutUint32(data[:], 0)
+	if _, err := readVMExecPID(bytes.NewReader(data[:])); err == nil {
+		t.Fatal("readVMExecPID accepted zero pid")
+	}
+	if _, err := readVMExecPID(bytes.NewReader([]byte{1})); err == nil {
+		t.Fatal("readVMExecPID accepted short read")
+	}
+}
+
+func TestAckVMExecPID(t *testing.T) {
+	var buf bytes.Buffer
+	if err := ackVMExecPID(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if got != 99 {
-		t.Fatalf("fallback pid = %d, want 99", got)
+	if got := buf.String(); got != vmexecAckPID {
+		t.Fatalf("ack = %q, want %q", got, vmexecAckPID)
 	}
-	if _, err := parseVMExecPID([]byte("bad"), 99, nil); err == nil {
-		t.Fatal("parseVMExecPID accepted bad pid")
+}
+
+func TestReadVMExecError(t *testing.T) {
+	if err := readVMExecError(strings.NewReader("")); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := parseVMExecPID(nil, 99, errors.New("read failed")); err == nil {
-		t.Fatal("parseVMExecPID ignored read error")
+	if err := readVMExecError(strings.NewReader("boom\n")); err == nil {
+		t.Fatal("readVMExecError accepted error output")
 	}
 }
 

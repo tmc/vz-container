@@ -11,8 +11,8 @@
 //
 // Communication with vminitd uses file descriptors:
 //
-//	fd 3: sync pipe (read by vmexec, closed by vminitd to signal start)
-//	fd 4: ack pipe (written by vmexec to signal ready)
+//	fd 3: sync pipe (written by vmexec with the child pid)
+//	fd 4: ack pipe (read by vmexec for child pid acknowledgement)
 //	fd 5: error pipe (written by vmexec on failure)
 package main
 
@@ -115,6 +115,9 @@ func cmdRunChild(args []string) error {
 	if err := json.Unmarshal(specData, &spec); err != nil {
 		return fmt.Errorf("parse spec: %w", err)
 	}
+	if err := waitForPIDAck(); err != nil {
+		return err
+	}
 
 	// Prepare and mount rootfs
 	rootfs := rootfsPath(bundlePath, spec.Root.Path)
@@ -201,12 +204,6 @@ func cmdRunChild(args []string) error {
 		}
 	}
 
-	// Signal ready to vminitd via ack pipe (fd 4)
-	signalReady()
-
-	// Wait for start signal from vminitd via sync pipe (fd 3)
-	waitForStart()
-
 	// Set environment
 	os.Clearenv()
 	for _, env := range spec.Process.Env {
@@ -270,6 +267,9 @@ func cmdExecChild(args []string) error {
 	if err := json.Unmarshal(specData, &proc); err != nil {
 		return fmt.Errorf("parse process spec: %w", err)
 	}
+	if err := waitForPIDAck(); err != nil {
+		return err
+	}
 
 	if err := applyCloseExecOnFDs(); err != nil {
 		return fmt.Errorf("set close-on-exec: %w", err)
@@ -311,10 +311,6 @@ func cmdExecChild(args []string) error {
 		}
 	}
 
-	// Signal ready
-	signalReady()
-	waitForStart()
-
 	// Set environment
 	os.Clearenv()
 	for _, env := range proc.Env {
@@ -343,25 +339,6 @@ func readExecChildProcessSpec(opts execChildArgs) ([]byte, error) {
 		return io.ReadAll(f)
 	}
 	return os.ReadFile(opts.processPath)
-}
-
-// signalReady writes to the ack pipe (fd 4) to signal vminitd we're ready.
-func signalReady() {
-	f := os.NewFile(4, "ack")
-	if f != nil {
-		f.Write([]byte{0})
-		f.Close()
-	}
-}
-
-// waitForStart reads from the sync pipe (fd 3) until vminitd closes it.
-func waitForStart() {
-	f := os.NewFile(3, "sync")
-	if f != nil {
-		buf := make([]byte, 1)
-		f.Read(buf)
-		f.Close()
-	}
 }
 
 // writeError writes an error message to the error pipe (fd 5).

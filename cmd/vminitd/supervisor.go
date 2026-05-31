@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -31,6 +32,7 @@ const (
 	HostCID = 2 // VMADDR_CID_HOST
 
 	ociRuntimeRoot = "/run/runc"
+	vmexecAckPID   = "AckPid"
 )
 
 // ManagedProcess represents a process managed by the supervisor.
@@ -852,19 +854,35 @@ func readPidFile(path string) (int, error) {
 	return pid, nil
 }
 
-func parseVMExecPID(data []byte, fallback int, readErr error) (int, error) {
-	if readErr != nil {
-		return 0, fmt.Errorf("read vmexec pid: %w", readErr)
+func readVMExecPID(r io.Reader) (int, error) {
+	var data [4]byte
+	if _, err := io.ReadFull(r, data[:]); err != nil {
+		return 0, fmt.Errorf("read vmexec pid: %w", err)
 	}
-	s := strings.TrimSpace(string(data))
-	if s == "" {
-		return fallback, nil
-	}
-	pid, err := strconv.Atoi(s)
-	if err != nil || pid <= 0 {
-		return 0, fmt.Errorf("invalid vmexec pid %q", s)
+	pid := int(int32(binary.NativeEndian.Uint32(data[:])))
+	if pid <= 0 {
+		return 0, fmt.Errorf("invalid vmexec pid %d", pid)
 	}
 	return pid, nil
+}
+
+func ackVMExecPID(w io.Writer) error {
+	if _, err := io.WriteString(w, vmexecAckPID); err != nil {
+		return fmt.Errorf("ack vmexec pid: %w", err)
+	}
+	return nil
+}
+
+func readVMExecError(r io.Reader) error {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return fmt.Errorf("read vmexec error: %w", err)
+	}
+	msg := strings.TrimSpace(string(data))
+	if msg != "" {
+		return fmt.Errorf("vmexec error: %s", msg)
+	}
+	return nil
 }
 
 func runtimeOutputError(action string, output []byte, err error) error {
@@ -1112,8 +1130,8 @@ func (s *ProcessSupervisor) waitRuntimeProcess(proc *ManagedProcess, pid int) {
 // startViaVMExec launches a process via the vmexec OCI runtime binary.
 // Communication uses pipe synchronization:
 //
-//	fd 3 (sync): read by vmexec, closed by vminitd to signal start
-//	fd 4 (ack): written by vmexec to signal ready
+//	fd 3 (sync): written by vmexec with the child pid
+//	fd 4 (ack): read by vmexec for child pid acknowledgement
 //	fd 5 (error): written by vmexec on failure
 //
 // Caller must hold proc.mu.
@@ -1148,20 +1166,10 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 		ackW.Close()
 		return 0, fmt.Errorf("create error pipe: %w", err)
 	}
-	pidR, pidW, err := os.Pipe()
-	if err != nil {
-		syncR.Close()
-		syncW.Close()
-		ackR.Close()
-		ackW.Close()
-		errR.Close()
-		errW.Close()
-		return 0, fmt.Errorf("create pid pipe: %w", err)
-	}
 
 	// Build vmexec command
 	proc.cmd = exec.Command(proc.VMExecPath, args...)
-	proc.cmd.ExtraFiles = []*os.File{syncR, ackW, errW, pidW} // fd 3, 4, 5, 6
+	proc.cmd.ExtraFiles = []*os.File{syncW, ackR, errW} // fd 3, 4, 5
 
 	// Connect to host's listening ports for stdio
 	var connWg sync.WaitGroup
@@ -1266,8 +1274,12 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 			proc.pty.Close()
 			proc.pty = nil
 		}
-		pidR.Close()
-		pidW.Close()
+		syncR.Close()
+		syncW.Close()
+		ackR.Close()
+		ackW.Close()
+		errR.Close()
+		errW.Close()
 		return 0, fmt.Errorf("start vmexec: %w", err)
 	}
 	if tty != nil {
@@ -1275,40 +1287,31 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	}
 
 	// Close child-side pipe ends
-	syncR.Close()
-	ackW.Close()
-	errW.Close()
-	pidW.Close()
-
-	pidData, pidErr := io.ReadAll(pidR)
-	pidR.Close()
-	processPID, pidErr := parseVMExecPID(pidData, proc.cmd.Process.Pid, pidErr)
-
-	// Wait for vmexec to signal ready (reads from ack pipe)
-	ackBuf := make([]byte, 1)
-	_, ackErr := ackR.Read(ackBuf)
+	syncW.Close()
 	ackR.Close()
+	errW.Close()
 
+	processPID, pidErr := readVMExecPID(syncR)
+	syncR.Close()
 	if pidErr != nil {
+		ackW.Close()
+		errR.Close()
 		return 0, pidErr
-	}
-
-	if ackErr != nil {
-		return 0, fmt.Errorf("vmexec ack: %w", ackErr)
 	}
 
 	s.placeInCgroup(proc.ContainerID, processPID)
 
-	// Signal vmexec to start (close sync pipe). The error pipe is read after
-	// this point so vmexec can either report a setup error or exec and close it.
-	syncW.Close()
+	if err := ackVMExecPID(ackW); err != nil {
+		ackW.Close()
+		errR.Close()
+		return 0, err
+	}
+	ackW.Close()
 
-	// Check for error from vmexec.
-	errBuf := make([]byte, 4096)
-	n, _ := errR.Read(errBuf)
+	err = readVMExecError(errR)
 	errR.Close()
-	if n > 0 {
-		return 0, fmt.Errorf("vmexec error: %s", string(errBuf[:n]))
+	if err != nil {
+		return 0, err
 	}
 
 	if proc.Terminal {
