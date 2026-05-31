@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -314,6 +315,10 @@ func loadOrCreateContainerMachineID(stateDir string) (vz.VZGenericMachineIdentif
 
 // createContainerBootLoader creates a Linux boot loader for the container.
 func createContainerBootLoader(cfg *VMConfig) (vz.VZLinuxBootLoader, error) {
+	if err := checkLinuxKernelImage(cfg.Kernel); err != nil {
+		return vz.VZLinuxBootLoader{}, err
+	}
+
 	kernelURL := newFileURL(cfg.Kernel)
 	bl := vz.NewLinuxBootLoaderWithKernelURL(kernelURL)
 	if bl.ID == 0 {
@@ -332,6 +337,27 @@ func createContainerBootLoader(cfg *VMConfig) (vz.VZLinuxBootLoader, error) {
 	bl.SetCommandLine(cmdline)
 
 	return bl, nil
+}
+
+func checkLinuxKernelImage(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open kernel: %w", err)
+	}
+	defer f.Close()
+
+	var hdr [2]byte
+	n, err := io.ReadFull(f, hdr[:])
+	if err != nil {
+		if err == io.ErrUnexpectedEOF || err == io.EOF {
+			return fmt.Errorf("kernel %s is too short", path)
+		}
+		return fmt.Errorf("read kernel: %w", err)
+	}
+	if n == len(hdr) && hdr == [2]byte{'M', 'Z'} {
+		return fmt.Errorf("kernel %s appears to be an EFI/PE image; virtualization requires a raw Linux kernel Image", path)
+	}
+	return nil
 }
 
 // overrideSerialConsole configures serial console routing.

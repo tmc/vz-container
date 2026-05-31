@@ -53,6 +53,31 @@ func TestVMConfigStateDirUsesExplicitStateDir(t *testing.T) {
 	}
 }
 
+func TestCheckLinuxKernelImageRejectsEFIPE(t *testing.T) {
+	kernel := filepath.Join(t.TempDir(), "vmlinuz")
+	if err := os.WriteFile(kernel, []byte("MZefi"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := checkLinuxKernelImage(kernel)
+	if err == nil {
+		t.Fatal("checkLinuxKernelImage succeeded for EFI/PE kernel")
+	}
+	if !strings.Contains(err.Error(), "EFI/PE") {
+		t.Fatalf("checkLinuxKernelImage error = %v, want EFI/PE", err)
+	}
+}
+
+func TestCheckLinuxKernelImageAcceptsNonPE(t *testing.T) {
+	kernel := filepath.Join(t.TempDir(), "Image")
+	if err := os.WriteFile(kernel, []byte{0x00, 0x00, 0x00, 0x14}, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkLinuxKernelImage(kernel); err != nil {
+		t.Fatalf("checkLinuxKernelImage: %v", err)
+	}
+}
+
 func TestBuildContainerVMConfigNetworkNone(t *testing.T) {
 	dir := t.TempDir()
 	rootfs := filepath.Join(dir, "rootfs")
