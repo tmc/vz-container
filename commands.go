@@ -44,8 +44,14 @@ type RunConfig struct {
 	Interactive bool     // keep stdin open
 }
 
+func commandFlagSet(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	return fs
+}
+
 func cmdRun(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("run", flag.ExitOnError)
+	fs := commandFlagSet("run")
 
 	var cfg RunConfig
 	var ports, volumes, envVars, dns, addHosts, sysctls multiFlag
@@ -139,7 +145,7 @@ func startDetachedContainer() error {
 }
 
 func cmdPull(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("pull", flag.ExitOnError)
+	fs := commandFlagSet("pull")
 	var rootfsSizeMB int64
 	var platformFlag string
 	fs.Int64Var(&rootfsSizeMB, "size", 2048, "rootfs size in MB")
@@ -299,7 +305,7 @@ func isContainerAlive(pid int) bool {
 }
 
 func cmdPS(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("ps", flag.ExitOnError)
+	fs := commandFlagSet("ps")
 	all := fs.Bool("a", false, "show all containers (including stopped)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -353,7 +359,7 @@ func cmdPS(ctx context.Context, args []string) error {
 }
 
 func cmdStop(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("stop", flag.ExitOnError)
+	fs := commandFlagSet("stop")
 	timeout := fs.Int("t", 10, "timeout in seconds before force kill")
 
 	if err := fs.Parse(args); err != nil {
@@ -416,7 +422,7 @@ func cmdStop(ctx context.Context, args []string) error {
 }
 
 func cmdRemove(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("rm", flag.ExitOnError)
+	fs := commandFlagSet("rm")
 	force := fs.Bool("f", false, "force remove (stop if running)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -835,7 +841,7 @@ func validateHostname(name string) error {
 
 // cmdExec executes a command in a running container.
 func cmdExec(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("exec", flag.ExitOnError)
+	fs := commandFlagSet("exec")
 
 	var tty bool
 	var interactive bool
@@ -879,7 +885,7 @@ func cmdExec(ctx context.Context, args []string) error {
 
 // cmdStats prints resource statistics for running containers.
 func cmdStats(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("stats", flag.ExitOnError)
+	fs := commandFlagSet("stats")
 	categoriesFlag := fs.String("categories", "", "comma-separated categories (process,memory,cpu,blockio,network,memory-events)")
 	jsonOutput := fs.Bool("json", false, "write JSON output")
 	if err := fs.Parse(args); err != nil {
@@ -946,7 +952,7 @@ func cmdStats(ctx context.Context, args []string) error {
 
 // cmdCopy copies files between the host and a running container.
 func cmdCopy(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("cp", flag.ExitOnError)
+	fs := commandFlagSet("cp")
 	var compress bool
 	fs.BoolVar(&compress, "z", false, "compress data in transit (gzip)")
 	fs.BoolVar(&compress, "compress", false, "compress data in transit (gzip; alias for -z)")
@@ -1104,7 +1110,7 @@ func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, co
 
 // cmdBoot boots a VM directly from kernel/initrd (for testing).
 func cmdBoot(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("boot", flag.ExitOnError)
+	fs := commandFlagSet("boot")
 
 	var kernelPath, initrdPath, cmdline string
 	var memory uint64

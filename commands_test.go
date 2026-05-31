@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -94,6 +95,31 @@ func TestParseImageRef(t *testing.T) {
 			}
 			if *got != *tt.want {
 				t.Fatalf("parseImageRef(%q) = %+v, want %+v", tt.input, *got, *tt.want)
+			}
+		})
+	}
+}
+
+func TestCommandFlagSetParseErrorsReturn(t *testing.T) {
+	tests := []struct {
+		name string
+		cmd  func(context.Context, []string) error
+		args []string
+	}{
+		{name: "run", cmd: cmdRun, args: []string{"-bogus"}},
+		{name: "pull", cmd: cmdPull, args: []string{"-bogus"}},
+		{name: "ps", cmd: cmdPS, args: []string{"-bogus"}},
+		{name: "stop", cmd: cmdStop, args: []string{"-bogus"}},
+		{name: "rm", cmd: cmdRemove, args: []string{"-bogus"}},
+		{name: "exec", cmd: cmdExec, args: []string{"-bogus"}},
+		{name: "stats", cmd: cmdStats, args: []string{"-bogus"}},
+		{name: "cp", cmd: cmdCopy, args: []string{"-bogus"}},
+		{name: "boot", cmd: cmdBoot, args: []string{"-bogus"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.cmd(context.Background(), tt.args); err == nil {
+				t.Fatalf("%s returned nil for invalid flag", tt.name)
 			}
 		})
 	}
