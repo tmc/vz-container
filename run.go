@@ -156,7 +156,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 	agentSocket := ""
 	ownsVM := !cfg.Detach || daemonOwner
 	if ownsVM {
-		socketPath := filepath.Join(cvm.StateDir, "agent.sock")
+		socketPath := containerSocketPath(containerID, "agent")
 		relay, err = StartAgentRelay(ctx, cvm.VM, cvm.Queue, socketPath)
 		if err != nil {
 			return fmt.Errorf("start agent relay: %w", err)
@@ -199,7 +199,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 
 	var control *ContainerControl
 	if ownsVM {
-		controlPath := filepath.Join(cvm.StateDir, "control.sock")
+		controlPath := containerSocketPath(containerID, "control")
 		control, err = StartContainerControl(ctx, cvm.VM, cvm.Queue, agent, containerID, controlPath)
 		if err != nil {
 			return fmt.Errorf("start container control: %w", err)
@@ -252,6 +252,10 @@ func generateID() string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+func containerSocketPath(containerID, name string) string {
+	return filepath.Join(os.TempDir(), fmt.Sprintf("vz-%s-%s.sock", shortContainerID(containerID), name))
 }
 
 func findKernel() string {

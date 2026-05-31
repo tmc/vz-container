@@ -333,6 +333,22 @@ func TestSaveContainerStateAndStatus(t *testing.T) {
 	}
 }
 
+func TestContainerSocketPathUsesShortTempPath(t *testing.T) {
+	t.Setenv("TMPDIR", "/tmp")
+	id := "cccccccccccccccccccccccccccccccc"
+	path := containerSocketPath(id, "agent")
+
+	if len(path) >= 100 {
+		t.Fatalf("socket path length = %d, want under 100: %s", len(path), path)
+	}
+	if strings.Contains(path, id) {
+		t.Fatalf("socket path contains full container id: %s", path)
+	}
+	if !strings.Contains(filepath.Base(path), shortContainerID(id)) {
+		t.Fatalf("socket path = %s, want short id %s", path, shortContainerID(id))
+	}
+}
+
 func TestParseStatCategories(t *testing.T) {
 	tests := []struct {
 		name    string
