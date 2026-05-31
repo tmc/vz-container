@@ -945,21 +945,11 @@ func (s *SandboxServer) StopVsockProxy(ctx context.Context, req *pb.StopVsockPro
 func (s *SandboxServer) SetupEmulator(ctx context.Context, req *pb.SetupEmulatorRequest) (*pb.SetupEmulatorResponse, error) {
 	log.Printf("SetupEmulator: name=%s type=%s binary=%s", req.Name, req.Type, req.BinaryPath)
 
-	// Register via binfmt_misc
-	// Format: :name:type:offset:magic:mask:interpreter:flags
-	entry := fmt.Sprintf(":%s:%s:%s:%s:%s:%s:%s",
-		req.Name,
-		req.Type,
-		req.Offset,
-		req.Magic,
-		req.Mask,
-		req.BinaryPath,
-		req.Flags,
-	)
-
-	registerPath := "/proc/sys/fs/binfmt_misc/register"
-	if err := os.WriteFile(registerPath, []byte(entry), 0644); err != nil {
-		return nil, fmt.Errorf("register binfmt_misc: %w", err)
+	if !binfmtMounted(binfmtPath) {
+		return nil, status.Error(codes.Internal, binfmtPath+" is not mounted")
+	}
+	if err := registerBinfmt(binfmtPath, req); err != nil {
+		return nil, status.Errorf(codes.Internal, "setupEmulator: failed to register binfmt_misc entry: %v", err)
 	}
 
 	return &pb.SetupEmulatorResponse{}, nil
