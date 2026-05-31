@@ -813,6 +813,9 @@ func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.Contain
 
 	var results []*pb.ContainerStats
 	for _, id := range containerIDs {
+		if len(req.ContainerIds) != 0 && !s.supervisor.ContainerExists(id) {
+			return nil, status.Errorf(codes.NotFound, "container %s not found", id)
+		}
 		cs := &pb.ContainerStats{ContainerId: id}
 		if want(pb.StatCategory_STAT_CATEGORY_PROCESS) {
 			cs.Process = &pb.ProcessStats{
