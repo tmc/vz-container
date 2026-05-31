@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -476,8 +475,10 @@ type OCIProcess struct {
 
 // OCIUser represents a minimal OCI user spec.
 type OCIUser struct {
-	UID uint32 `json:"uid"`
-	GID uint32 `json:"gid"`
+	UID            uint32   `json:"uid"`
+	GID            uint32   `json:"gid"`
+	Username       string   `json:"username,omitempty"`
+	AdditionalGids []uint32 `json:"additionalGids,omitempty"`
 }
 
 // execInContainer executes a command in the container via GRPC.
@@ -488,18 +489,9 @@ func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMac
 	ports := AllocateStdioPorts()
 	logf("Allocated stdio ports: stdin=%d, stdout=%d, stderr=%d", ports.Stdin, ports.Stdout, ports.Stderr)
 
-	// Build OCI process spec
-	process := OCIProcess{
-		Terminal: cfg.TTY,
-		User:     OCIUser{UID: 0, GID: 0},
-		Args:     cfg.Command,
-		Env:      append(defaultEnv(), cfg.Env...),
-		Cwd:      "/",
-	}
-
-	specBytes, err := json.Marshal(process)
+	specBytes, err := initialProcessConfig(containerID, cfg)
 	if err != nil {
-		return -1, fmt.Errorf("marshal process spec: %w", err)
+		return -1, err
 	}
 
 	// Create the process with stdio ports

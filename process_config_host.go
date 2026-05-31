@@ -1,0 +1,112 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+)
+
+const guestRootfsPath = "/rootfs"
+
+type ociSpec struct {
+	Version    string       `json:"ociVersion"`
+	Process    OCIProcess   `json:"process"`
+	Hostname   string       `json:"hostname"`
+	Domainname string       `json:"domainname"`
+	Mounts     []ociMount   `json:"mounts"`
+	Root       ociRoot      `json:"root"`
+	Linux      ociLinuxSpec `json:"linux"`
+}
+
+type ociRoot struct {
+	Path     string `json:"path"`
+	Readonly bool   `json:"readonly"`
+}
+
+type ociMount struct {
+	Destination string   `json:"destination"`
+	Type        string   `json:"type"`
+	Source      string   `json:"source"`
+	Options     []string `json:"options,omitempty"`
+}
+
+type ociLinuxSpec struct {
+	Resources   ociResources   `json:"resources"`
+	CgroupsPath string         `json:"cgroupsPath"`
+	Namespaces  []ociNamespace `json:"namespaces,omitempty"`
+}
+
+type ociNamespace struct {
+	Type string `json:"type"`
+}
+
+type ociResources struct {
+	Memory *ociMemory `json:"memory,omitempty"`
+	CPU    *ociCPU    `json:"cpu,omitempty"`
+}
+
+type ociMemory struct {
+	Limit *int64 `json:"limit,omitempty"`
+}
+
+type ociCPU struct {
+	Quota  *int64 `json:"quota,omitempty"`
+	Period *int64 `json:"period,omitempty"`
+}
+
+func initialProcessConfig(containerID string, cfg *ContainerConfig) ([]byte, error) {
+	spec := ociSpec{
+		Process: OCIProcess{
+			Terminal: cfg.TTY,
+			User:     OCIUser{UID: 0, GID: 0},
+			Args:     cfg.Command,
+			Env:      append(defaultEnv(), cfg.Env...),
+			Cwd:      "/",
+		},
+		Hostname: initialHostname(containerID, cfg.Hostname),
+		Mounts:   []ociMount{},
+		Root: ociRoot{
+			Path: guestRootfsPath,
+		},
+		Linux: ociLinuxSpec{
+			Resources:   ociResourcesForConfig(cfg),
+			CgroupsPath: "/container/" + containerID,
+			Namespaces: []ociNamespace{
+				{Type: "cgroup"},
+				{Type: "ipc"},
+				{Type: "mount"},
+				{Type: "pid"},
+				{Type: "uts"},
+			},
+		},
+	}
+	data, err := json.Marshal(spec)
+	if err != nil {
+		return nil, fmt.Errorf("marshal oci spec: %w", err)
+	}
+	return data, nil
+}
+
+func initialHostname(containerID, hostname string) string {
+	if hostname != "" {
+		return hostname
+	}
+	return containerID
+}
+
+func ociResourcesForConfig(cfg *ContainerConfig) ociResources {
+	var resources ociResources
+	if cfg.Memory != 0 && cfg.Memory <= uint64(math.MaxInt64)/(1024*1024) {
+		limit := int64(cfg.Memory * 1024 * 1024)
+		resources.Memory = &ociMemory{Limit: &limit}
+	}
+	if cfg.CPUs != 0 && uint64(cfg.CPUs) <= uint64(math.MaxInt64/100_000) {
+		quota := int64(cfg.CPUs) * 100_000
+		period := int64(100_000)
+		resources.CPU = &ociCPU{
+			Quota:  &quota,
+			Period: &period,
+		}
+	}
+	return resources
+}
