@@ -41,3 +41,52 @@ func TestRootfsPath(t *testing.T) {
 		})
 	}
 }
+
+func TestParseExecArgs(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want execArgs
+	}{
+		{
+			name: "separate",
+			args: []string{"--parent-pid", "123", "--process-path", "/run/p.json"},
+			want: execArgs{parentPID: 123, processPath: "/run/p.json"},
+		},
+		{
+			name: "equals",
+			args: []string{"--parent-pid=456", "--process-path=/run/other.json"},
+			want: execArgs{parentPID: 456, processPath: "/run/other.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseExecArgs(tt.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("parseExecArgs(%q) = %#v, want %#v", tt.args, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseExecArgsErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "missing parent", args: []string{"--process-path", "/run/p.json"}},
+		{name: "missing process", args: []string{"--parent-pid", "123"}},
+		{name: "bad parent", args: []string{"--parent-pid", "nope", "--process-path", "/run/p.json"}},
+		{name: "unknown", args: []string{"--parent-pid", "123", "--process-path", "/run/p.json", "--bogus"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := parseExecArgs(tt.args); err == nil {
+				t.Fatalf("parseExecArgs(%q) succeeded, want error", tt.args)
+			}
+		})
+	}
+}

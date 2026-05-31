@@ -7,7 +7,7 @@
 // Subcommands:
 //
 //	vmexec run --bundle-path=DIR    Initialize and run a container
-//	vmexec exec --process-path=FILE Execute a process in a running container
+//	vmexec exec --parent-pid=PID --process-path=FILE Execute a process in a running container
 //
 // Communication with vminitd uses file descriptors:
 //
@@ -176,21 +176,12 @@ func cmdRun(args []string) error {
 
 // cmdExec executes a process in a running container.
 func cmdExec(args []string) error {
-	var processPath string
-	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--process-path" && i+1 < len(args):
-			processPath = args[i+1]
-			i++
-		case len(args[i]) > len("--process-path=") && args[i][:len("--process-path=")] == "--process-path=":
-			processPath = args[i][len("--process-path="):]
-		}
-	}
-	if processPath == "" {
-		return fmt.Errorf("--process-path is required")
+	opts, err := parseExecArgs(args)
+	if err != nil {
+		return err
 	}
 
-	specData, err := os.ReadFile(processPath)
+	specData, err := os.ReadFile(opts.processPath)
 	if err != nil {
 		return fmt.Errorf("read process spec: %w", err)
 	}
@@ -198,6 +189,10 @@ func cmdExec(args []string) error {
 	var proc OCIProcess
 	if err := json.Unmarshal(specData, &proc); err != nil {
 		return fmt.Errorf("parse process spec: %w", err)
+	}
+
+	if err := joinParentNamespaces(opts.parentPID); err != nil {
+		return err
 	}
 
 	// Apply resource limits
