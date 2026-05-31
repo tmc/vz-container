@@ -86,3 +86,35 @@ func TestInitialProcessConfigDefaultsHostname(t *testing.T) {
 		t.Fatalf("hostname = %q, want %q", got, want)
 	}
 }
+
+func TestExecProcessConfigUsesRuntimeSpec(t *testing.T) {
+	process := OCIProcess{
+		Args: []string{"/bin/date"},
+		Env:  append(defaultEnv(), "TZ=UTC"),
+		Cwd:  "/",
+		User: OCIUser{UID: 0, GID: 0},
+	}
+	data, err := execProcessConfig("ctr123", process)
+	if err != nil {
+		t.Fatalf("execProcessConfig: %v", err)
+	}
+	var spec ociSpec
+	if err := json.Unmarshal(data, &spec); err != nil {
+		t.Fatalf("unmarshal config: %v", err)
+	}
+	if got, want := spec.Hostname, "ctr123"; got != want {
+		t.Fatalf("hostname = %q, want %q", got, want)
+	}
+	if got, want := spec.Root.Path, guestRootfsPath; got != want {
+		t.Fatalf("root path = %q, want %q", got, want)
+	}
+	if got, want := spec.Linux.CgroupsPath, "/container/ctr123"; got != want {
+		t.Fatalf("cgroups path = %q, want %q", got, want)
+	}
+	if !reflect.DeepEqual(spec.Process.Args, process.Args) {
+		t.Fatalf("args = %#v, want %#v", spec.Process.Args, process.Args)
+	}
+	if spec.Linux.Resources.Memory != nil || spec.Linux.Resources.CPU != nil {
+		t.Fatalf("resources = %+v, want empty", spec.Linux.Resources)
+	}
+}

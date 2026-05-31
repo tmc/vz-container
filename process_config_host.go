@@ -55,21 +55,30 @@ type ociCPU struct {
 }
 
 func initialProcessConfig(containerID string, cfg *ContainerConfig) ([]byte, error) {
+	process := OCIProcess{
+		Terminal: cfg.TTY,
+		User:     OCIUser{UID: 0, GID: 0},
+		Args:     cfg.Command,
+		Env:      append(defaultEnv(), cfg.Env...),
+		Cwd:      "/",
+	}
+	return processConfig(containerID, initialHostname(containerID, cfg.Hostname), process, ociResourcesForConfig(cfg))
+}
+
+func execProcessConfig(containerID string, process OCIProcess) ([]byte, error) {
+	return processConfig(containerID, containerID, process, ociResources{})
+}
+
+func processConfig(containerID, hostname string, process OCIProcess, resources ociResources) ([]byte, error) {
 	spec := ociSpec{
-		Process: OCIProcess{
-			Terminal: cfg.TTY,
-			User:     OCIUser{UID: 0, GID: 0},
-			Args:     cfg.Command,
-			Env:      append(defaultEnv(), cfg.Env...),
-			Cwd:      "/",
-		},
-		Hostname: initialHostname(containerID, cfg.Hostname),
+		Process:  process,
+		Hostname: hostname,
 		Mounts:   []ociMount{},
 		Root: ociRoot{
 			Path: guestRootfsPath,
 		},
 		Linux: ociLinuxSpec{
-			Resources:   ociResourcesForConfig(cfg),
+			Resources:   resources,
 			CgroupsPath: "/container/" + containerID,
 			Namespaces: []ociNamespace{
 				{Type: "cgroup"},

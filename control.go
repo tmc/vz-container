@@ -347,9 +347,9 @@ func (c *ContainerControl) exec(ctx context.Context, reader io.Reader, writer *l
 		Env:      append(defaultEnv(), req.Env...),
 		Cwd:      "/",
 	}
-	specBytes, err := json.Marshal(process)
+	specBytes, err := execProcessConfig(c.containerID, process)
 	if err != nil {
-		return -1, fmt.Errorf("marshal process spec: %w", err)
+		return -1, err
 	}
 
 	stdinPort := ports.Stdin
