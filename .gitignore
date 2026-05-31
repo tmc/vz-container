@@ -5,6 +5,8 @@ vminitd
 vmexec
 initrd.img
 .initrd/
+.boot-smoke-*/
+serial.log
 bin/
 .DS_Store
 .claude/

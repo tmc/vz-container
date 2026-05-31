@@ -21,13 +21,15 @@ vminitd: proto
 # Create initrd with vminitd (no device nodes required, vminitd creates them).
 # The file list is sorted and gzip -n is used so the archive is reproducible.
 INITRD_DIR := .initrd
+BOOT_KERNEL ?=
+BOOT_INITRD ?= initrd.img
 initrd: vminitd
 	rm -rf $(INITRD_DIR)
 	mkdir -p $(INITRD_DIR)/bin $(INITRD_DIR)/dev $(INITRD_DIR)/proc $(INITRD_DIR)/sys $(INITRD_DIR)/run $(INITRD_DIR)/etc $(INITRD_DIR)/tmp $(INITRD_DIR)/root
 	cp vminitd $(INITRD_DIR)/init
 	chmod +x $(INITRD_DIR)/init
 	cd $(INITRD_DIR) && find . | LC_ALL=C sort | cpio -o -H newc --quiet | gzip -n > ../initrd.img
-	@echo "Created initrd.img ($(shell du -h initrd.img | cut -f1))"
+	@size=$$(du -h initrd.img | cut -f1); echo "Created initrd.img ($$size)"
 
 # Fetch and verify the guest kernel into ~/.vz-container/kernel/vmlinuz.
 kernel:
@@ -35,13 +37,12 @@ kernel:
 
 # Boot test with custom initrd
 boot-test: build initrd
-	./vz-container boot -kernel ~/.vz-container/kernel/vmlinuz -initrd initrd.img -v
+	./vz-container boot $(if $(BOOT_KERNEL),-kernel $(BOOT_KERNEL),) -initrd $(BOOT_INITRD) -v
 
 # Clean build artifacts
 clean:
 	rm -f vz-container vminitd initrd.img
 	rm -rf $(INITRD_DIR)
-	rm -f proto/*.pb.go
 
 # Show help
 help:
@@ -53,4 +54,5 @@ help:
 	@echo "  initrd      - Create initrd.img with vminitd"
 	@echo "  kernel      - Fetch and verify the guest kernel (Alpine virt)"
 	@echo "  boot-test   - Boot VM with custom initrd"
+	@echo "                override with BOOT_KERNEL=/path/to/Image BOOT_INITRD=/path/to/initrd"
 	@echo "  clean       - Remove build artifacts"
