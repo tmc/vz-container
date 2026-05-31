@@ -29,8 +29,6 @@ const (
 	SandboxContext_SetupEmulator_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/SetupEmulator"
 	SandboxContext_WriteFile_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/WriteFile"
 	SandboxContext_Copy_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Copy"
-	SandboxContext_CopyIn_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/CopyIn"
-	SandboxContext_CopyOut_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/CopyOut"
 	SandboxContext_Stat_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Stat"
 	SandboxContext_CreateProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/CreateProcess"
 	SandboxContext_DeleteProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/DeleteProcess"
@@ -82,10 +80,6 @@ type SandboxContextClient interface {
 	// Data transfer happens over a dedicated vsock connection; the gRPC stream is
 	// used only for control and metadata.
 	Copy(ctx context.Context, in *CopyRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyResponse], error)
-	// Copy a file from the host into the guest.
-	CopyIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[CopyInChunk, CopyInResponse], error)
-	// Copy a file from the guest to the host.
-	CopyOut(ctx context.Context, in *CopyOutRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyOutChunk], error)
 	// Stat a path in the guest filesystem.
 	Stat(ctx context.Context, in *StatRequest, opts ...grpc.CallOption) (*StatResponse, error)
 	// Create a new process inside the container.
@@ -244,38 +238,6 @@ func (c *sandboxContextClient) Copy(ctx context.Context, in *CopyRequest, opts .
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SandboxContext_CopyClient = grpc.ServerStreamingClient[CopyResponse]
-
-func (c *sandboxContextClient) CopyIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[CopyInChunk, CopyInResponse], error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[1], SandboxContext_CopyIn_FullMethodName, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	x := &grpc.GenericClientStream[CopyInChunk, CopyInResponse]{ClientStream: stream}
-	return x, nil
-}
-
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SandboxContext_CopyInClient = grpc.ClientStreamingClient[CopyInChunk, CopyInResponse]
-
-func (c *sandboxContextClient) CopyOut(ctx context.Context, in *CopyOutRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyOutChunk], error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[2], SandboxContext_CopyOut_FullMethodName, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	x := &grpc.GenericClientStream[CopyOutRequest, CopyOutChunk]{ClientStream: stream}
-	if err := x.ClientStream.SendMsg(in); err != nil {
-		return nil, err
-	}
-	if err := x.ClientStream.CloseSend(); err != nil {
-		return nil, err
-	}
-	return x, nil
-}
-
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SandboxContext_CopyOutClient = grpc.ServerStreamingClient[CopyOutChunk]
 
 func (c *sandboxContextClient) Stat(ctx context.Context, in *StatRequest, opts ...grpc.CallOption) (*StatResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -506,10 +468,6 @@ type SandboxContextServer interface {
 	// Data transfer happens over a dedicated vsock connection; the gRPC stream is
 	// used only for control and metadata.
 	Copy(*CopyRequest, grpc.ServerStreamingServer[CopyResponse]) error
-	// Copy a file from the host into the guest.
-	CopyIn(grpc.ClientStreamingServer[CopyInChunk, CopyInResponse]) error
-	// Copy a file from the guest to the host.
-	CopyOut(*CopyOutRequest, grpc.ServerStreamingServer[CopyOutChunk]) error
 	// Stat a path in the guest filesystem.
 	Stat(context.Context, *StatRequest) (*StatResponse, error)
 	// Create a new process inside the container.
@@ -589,12 +547,6 @@ func (UnimplementedSandboxContextServer) WriteFile(context.Context, *WriteFileRe
 }
 func (UnimplementedSandboxContextServer) Copy(*CopyRequest, grpc.ServerStreamingServer[CopyResponse]) error {
 	return status.Error(codes.Unimplemented, "method Copy not implemented")
-}
-func (UnimplementedSandboxContextServer) CopyIn(grpc.ClientStreamingServer[CopyInChunk, CopyInResponse]) error {
-	return status.Error(codes.Unimplemented, "method CopyIn not implemented")
-}
-func (UnimplementedSandboxContextServer) CopyOut(*CopyOutRequest, grpc.ServerStreamingServer[CopyOutChunk]) error {
-	return status.Error(codes.Unimplemented, "method CopyOut not implemented")
 }
 func (UnimplementedSandboxContextServer) Stat(context.Context, *StatRequest) (*StatResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Stat not implemented")
@@ -849,24 +801,6 @@ func _SandboxContext_Copy_Handler(srv interface{}, stream grpc.ServerStream) err
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SandboxContext_CopyServer = grpc.ServerStreamingServer[CopyResponse]
-
-func _SandboxContext_CopyIn_Handler(srv interface{}, stream grpc.ServerStream) error {
-	return srv.(SandboxContextServer).CopyIn(&grpc.GenericServerStream[CopyInChunk, CopyInResponse]{ServerStream: stream})
-}
-
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SandboxContext_CopyInServer = grpc.ClientStreamingServer[CopyInChunk, CopyInResponse]
-
-func _SandboxContext_CopyOut_Handler(srv interface{}, stream grpc.ServerStream) error {
-	m := new(CopyOutRequest)
-	if err := stream.RecvMsg(m); err != nil {
-		return err
-	}
-	return srv.(SandboxContextServer).CopyOut(m, &grpc.GenericServerStream[CopyOutRequest, CopyOutChunk]{ServerStream: stream})
-}
-
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SandboxContext_CopyOutServer = grpc.ServerStreamingServer[CopyOutChunk]
 
 func _SandboxContext_Stat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(StatRequest)
@@ -1356,16 +1290,6 @@ var SandboxContext_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "Copy",
 			Handler:       _SandboxContext_Copy_Handler,
-			ServerStreams: true,
-		},
-		{
-			StreamName:    "CopyIn",
-			Handler:       _SandboxContext_CopyIn_Handler,
-			ClientStreams: true,
-		},
-		{
-			StreamName:    "CopyOut",
-			Handler:       _SandboxContext_CopyOut_Handler,
 			ServerStreams: true,
 		},
 	},

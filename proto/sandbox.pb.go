@@ -222,7 +222,7 @@ func (x ProxyVsockRequest_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProxyVsockRequest_Action.Descriptor instead.
 func (ProxyVsockRequest_Action) EnumDescriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{44, 0}
+	return file_sandbox_proto_rawDescGZIP(), []int{38, 0}
 }
 
 // Stdio port allocation for process IO.
@@ -1560,418 +1560,6 @@ func (x *CopyResponse) GetError() string {
 	return ""
 }
 
-type CopyInChunk struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Content:
-	//
-	//	*CopyInChunk_Init
-	//	*CopyInChunk_Data
-	Content       isCopyInChunk_Content `protobuf_oneof:"content"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CopyInChunk) Reset() {
-	*x = CopyInChunk{}
-	mi := &file_sandbox_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CopyInChunk) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CopyInChunk) ProtoMessage() {}
-
-func (x *CopyInChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CopyInChunk.ProtoReflect.Descriptor instead.
-func (*CopyInChunk) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *CopyInChunk) GetContent() isCopyInChunk_Content {
-	if x != nil {
-		return x.Content
-	}
-	return nil
-}
-
-func (x *CopyInChunk) GetInit() *CopyInInit {
-	if x != nil {
-		if x, ok := x.Content.(*CopyInChunk_Init); ok {
-			return x.Init
-		}
-	}
-	return nil
-}
-
-func (x *CopyInChunk) GetData() []byte {
-	if x != nil {
-		if x, ok := x.Content.(*CopyInChunk_Data); ok {
-			return x.Data
-		}
-	}
-	return nil
-}
-
-type isCopyInChunk_Content interface {
-	isCopyInChunk_Content()
-}
-
-type CopyInChunk_Init struct {
-	// Initialization message (must be first).
-	Init *CopyInInit `protobuf:"bytes,1,opt,name=init,proto3,oneof"`
-}
-
-type CopyInChunk_Data struct {
-	// File data chunk.
-	Data []byte `protobuf:"bytes,2,opt,name=data,proto3,oneof"`
-}
-
-func (*CopyInChunk_Init) isCopyInChunk_Content() {}
-
-func (*CopyInChunk_Data) isCopyInChunk_Content() {}
-
-type CopyInInit struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Destination path in the guest.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// File mode (defaults to 0644 if not set).
-	Mode uint32 `protobuf:"varint,2,opt,name=mode,proto3" json:"mode,omitempty"`
-	// Create parent directories if they don't exist.
-	CreateParents bool `protobuf:"varint,3,opt,name=create_parents,json=createParents,proto3" json:"create_parents,omitempty"`
-	// Data chunks contain an uncompressed tar archive to extract at path.
-	Archive bool `protobuf:"varint,4,opt,name=archive,proto3" json:"archive,omitempty"`
-	// Data chunks are gzip-compressed (applied around the tar archive or raw
-	// file data). Defaults to false for backward compatibility.
-	Compressed    bool `protobuf:"varint,5,opt,name=compressed,proto3" json:"compressed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CopyInInit) Reset() {
-	*x = CopyInInit{}
-	mi := &file_sandbox_proto_msgTypes[26]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CopyInInit) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CopyInInit) ProtoMessage() {}
-
-func (x *CopyInInit) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[26]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CopyInInit.ProtoReflect.Descriptor instead.
-func (*CopyInInit) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{26}
-}
-
-func (x *CopyInInit) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *CopyInInit) GetMode() uint32 {
-	if x != nil {
-		return x.Mode
-	}
-	return 0
-}
-
-func (x *CopyInInit) GetCreateParents() bool {
-	if x != nil {
-		return x.CreateParents
-	}
-	return false
-}
-
-func (x *CopyInInit) GetArchive() bool {
-	if x != nil {
-		return x.Archive
-	}
-	return false
-}
-
-func (x *CopyInInit) GetCompressed() bool {
-	if x != nil {
-		return x.Compressed
-	}
-	return false
-}
-
-type CopyInResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CopyInResponse) Reset() {
-	*x = CopyInResponse{}
-	mi := &file_sandbox_proto_msgTypes[27]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CopyInResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CopyInResponse) ProtoMessage() {}
-
-func (x *CopyInResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[27]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CopyInResponse.ProtoReflect.Descriptor instead.
-func (*CopyInResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{27}
-}
-
-type CopyOutRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Source path in the guest.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Request gzip-compressed data chunks in the response. Defaults to false.
-	Compressed    bool `protobuf:"varint,2,opt,name=compressed,proto3" json:"compressed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CopyOutRequest) Reset() {
-	*x = CopyOutRequest{}
-	mi := &file_sandbox_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CopyOutRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CopyOutRequest) ProtoMessage() {}
-
-func (x *CopyOutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CopyOutRequest.ProtoReflect.Descriptor instead.
-func (*CopyOutRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *CopyOutRequest) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *CopyOutRequest) GetCompressed() bool {
-	if x != nil {
-		return x.Compressed
-	}
-	return false
-}
-
-type CopyOutChunk struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Content:
-	//
-	//	*CopyOutChunk_Init
-	//	*CopyOutChunk_Data
-	Content       isCopyOutChunk_Content `protobuf_oneof:"content"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CopyOutChunk) Reset() {
-	*x = CopyOutChunk{}
-	mi := &file_sandbox_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CopyOutChunk) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CopyOutChunk) ProtoMessage() {}
-
-func (x *CopyOutChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CopyOutChunk.ProtoReflect.Descriptor instead.
-func (*CopyOutChunk) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *CopyOutChunk) GetContent() isCopyOutChunk_Content {
-	if x != nil {
-		return x.Content
-	}
-	return nil
-}
-
-func (x *CopyOutChunk) GetInit() *CopyOutInit {
-	if x != nil {
-		if x, ok := x.Content.(*CopyOutChunk_Init); ok {
-			return x.Init
-		}
-	}
-	return nil
-}
-
-func (x *CopyOutChunk) GetData() []byte {
-	if x != nil {
-		if x, ok := x.Content.(*CopyOutChunk_Data); ok {
-			return x.Data
-		}
-	}
-	return nil
-}
-
-type isCopyOutChunk_Content interface {
-	isCopyOutChunk_Content()
-}
-
-type CopyOutChunk_Init struct {
-	// Initialization message with metadata (first chunk).
-	Init *CopyOutInit `protobuf:"bytes,1,opt,name=init,proto3,oneof"`
-}
-
-type CopyOutChunk_Data struct {
-	// File data chunk.
-	Data []byte `protobuf:"bytes,2,opt,name=data,proto3,oneof"`
-}
-
-func (*CopyOutChunk_Init) isCopyOutChunk_Content() {}
-
-func (*CopyOutChunk_Data) isCopyOutChunk_Content() {}
-
-type CopyOutInit struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Total file size in bytes.
-	TotalSize uint64 `protobuf:"varint,1,opt,name=total_size,json=totalSize,proto3" json:"total_size,omitempty"`
-	// Data chunks contain an uncompressed tar archive.
-	Archive bool `protobuf:"varint,2,opt,name=archive,proto3" json:"archive,omitempty"`
-	// Base name of the copied file or directory.
-	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	// Data chunks are gzip-compressed (set when the request asked for it).
-	Compressed    bool `protobuf:"varint,4,opt,name=compressed,proto3" json:"compressed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CopyOutInit) Reset() {
-	*x = CopyOutInit{}
-	mi := &file_sandbox_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CopyOutInit) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CopyOutInit) ProtoMessage() {}
-
-func (x *CopyOutInit) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CopyOutInit.ProtoReflect.Descriptor instead.
-func (*CopyOutInit) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *CopyOutInit) GetTotalSize() uint64 {
-	if x != nil {
-		return x.TotalSize
-	}
-	return 0
-}
-
-func (x *CopyOutInit) GetArchive() bool {
-	if x != nil {
-		return x.Archive
-	}
-	return false
-}
-
-func (x *CopyOutInit) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CopyOutInit) GetCompressed() bool {
-	if x != nil {
-		return x.Compressed
-	}
-	return false
-}
-
 type StatRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -1981,7 +1569,7 @@ type StatRequest struct {
 
 func (x *StatRequest) Reset() {
 	*x = StatRequest{}
-	mi := &file_sandbox_proto_msgTypes[31]
+	mi := &file_sandbox_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +1581,7 @@ func (x *StatRequest) String() string {
 func (*StatRequest) ProtoMessage() {}
 
 func (x *StatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[31]
+	mi := &file_sandbox_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +1594,7 @@ func (x *StatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatRequest.ProtoReflect.Descriptor instead.
 func (*StatRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{31}
+	return file_sandbox_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StatRequest) GetPath() string {
@@ -2037,7 +1625,7 @@ type Stat struct {
 
 func (x *Stat) Reset() {
 	*x = Stat{}
-	mi := &file_sandbox_proto_msgTypes[32]
+	mi := &file_sandbox_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2049,7 +1637,7 @@ func (x *Stat) String() string {
 func (*Stat) ProtoMessage() {}
 
 func (x *Stat) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[32]
+	mi := &file_sandbox_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2062,7 +1650,7 @@ func (x *Stat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Stat.ProtoReflect.Descriptor instead.
 func (*Stat) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{32}
+	return file_sandbox_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Stat) GetDev() uint64 {
@@ -2166,7 +1754,7 @@ type StatResponse struct {
 
 func (x *StatResponse) Reset() {
 	*x = StatResponse{}
-	mi := &file_sandbox_proto_msgTypes[33]
+	mi := &file_sandbox_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2178,7 +1766,7 @@ func (x *StatResponse) String() string {
 func (*StatResponse) ProtoMessage() {}
 
 func (x *StatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[33]
+	mi := &file_sandbox_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2191,7 +1779,7 @@ func (x *StatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatResponse.ProtoReflect.Descriptor instead.
 func (*StatResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{33}
+	return file_sandbox_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *StatResponse) GetStat() *Stat {
@@ -2218,7 +1806,7 @@ type SetenvRequest struct {
 
 func (x *SetenvRequest) Reset() {
 	*x = SetenvRequest{}
-	mi := &file_sandbox_proto_msgTypes[34]
+	mi := &file_sandbox_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2230,7 +1818,7 @@ func (x *SetenvRequest) String() string {
 func (*SetenvRequest) ProtoMessage() {}
 
 func (x *SetenvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[34]
+	mi := &file_sandbox_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2243,7 +1831,7 @@ func (x *SetenvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetenvRequest.ProtoReflect.Descriptor instead.
 func (*SetenvRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{34}
+	return file_sandbox_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SetenvRequest) GetKey() string {
@@ -2268,7 +1856,7 @@ type SetenvResponse struct {
 
 func (x *SetenvResponse) Reset() {
 	*x = SetenvResponse{}
-	mi := &file_sandbox_proto_msgTypes[35]
+	mi := &file_sandbox_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2280,7 +1868,7 @@ func (x *SetenvResponse) String() string {
 func (*SetenvResponse) ProtoMessage() {}
 
 func (x *SetenvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[35]
+	mi := &file_sandbox_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2293,7 +1881,7 @@ func (x *SetenvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetenvResponse.ProtoReflect.Descriptor instead.
 func (*SetenvResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{35}
+	return file_sandbox_proto_rawDescGZIP(), []int{29}
 }
 
 type GetenvRequest struct {
@@ -2305,7 +1893,7 @@ type GetenvRequest struct {
 
 func (x *GetenvRequest) Reset() {
 	*x = GetenvRequest{}
-	mi := &file_sandbox_proto_msgTypes[36]
+	mi := &file_sandbox_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2317,7 +1905,7 @@ func (x *GetenvRequest) String() string {
 func (*GetenvRequest) ProtoMessage() {}
 
 func (x *GetenvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[36]
+	mi := &file_sandbox_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2330,7 +1918,7 @@ func (x *GetenvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetenvRequest.ProtoReflect.Descriptor instead.
 func (*GetenvRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{36}
+	return file_sandbox_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetenvRequest) GetKey() string {
@@ -2349,7 +1937,7 @@ type GetenvResponse struct {
 
 func (x *GetenvResponse) Reset() {
 	*x = GetenvResponse{}
-	mi := &file_sandbox_proto_msgTypes[37]
+	mi := &file_sandbox_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2361,7 +1949,7 @@ func (x *GetenvResponse) String() string {
 func (*GetenvResponse) ProtoMessage() {}
 
 func (x *GetenvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[37]
+	mi := &file_sandbox_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2374,7 +1962,7 @@ func (x *GetenvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetenvResponse.ProtoReflect.Descriptor instead.
 func (*GetenvResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{37}
+	return file_sandbox_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetenvResponse) GetValue() string {
@@ -2393,7 +1981,7 @@ type SysctlRequest struct {
 
 func (x *SysctlRequest) Reset() {
 	*x = SysctlRequest{}
-	mi := &file_sandbox_proto_msgTypes[38]
+	mi := &file_sandbox_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2405,7 +1993,7 @@ func (x *SysctlRequest) String() string {
 func (*SysctlRequest) ProtoMessage() {}
 
 func (x *SysctlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[38]
+	mi := &file_sandbox_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2418,7 +2006,7 @@ func (x *SysctlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SysctlRequest.ProtoReflect.Descriptor instead.
 func (*SysctlRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{38}
+	return file_sandbox_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SysctlRequest) GetSettings() map[string]string {
@@ -2436,7 +2024,7 @@ type SysctlResponse struct {
 
 func (x *SysctlResponse) Reset() {
 	*x = SysctlResponse{}
-	mi := &file_sandbox_proto_msgTypes[39]
+	mi := &file_sandbox_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2448,7 +2036,7 @@ func (x *SysctlResponse) String() string {
 func (*SysctlResponse) ProtoMessage() {}
 
 func (x *SysctlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[39]
+	mi := &file_sandbox_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2461,7 +2049,7 @@ func (x *SysctlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SysctlResponse.ProtoReflect.Descriptor instead.
 func (*SysctlResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{39}
+	return file_sandbox_proto_rawDescGZIP(), []int{33}
 }
 
 type SetTimeRequest struct {
@@ -2474,7 +2062,7 @@ type SetTimeRequest struct {
 
 func (x *SetTimeRequest) Reset() {
 	*x = SetTimeRequest{}
-	mi := &file_sandbox_proto_msgTypes[40]
+	mi := &file_sandbox_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2486,7 +2074,7 @@ func (x *SetTimeRequest) String() string {
 func (*SetTimeRequest) ProtoMessage() {}
 
 func (x *SetTimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[40]
+	mi := &file_sandbox_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2499,7 +2087,7 @@ func (x *SetTimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTimeRequest.ProtoReflect.Descriptor instead.
 func (*SetTimeRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{40}
+	return file_sandbox_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetTimeRequest) GetSec() int64 {
@@ -2524,7 +2112,7 @@ type SetTimeResponse struct {
 
 func (x *SetTimeResponse) Reset() {
 	*x = SetTimeResponse{}
-	mi := &file_sandbox_proto_msgTypes[41]
+	mi := &file_sandbox_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2536,7 +2124,7 @@ func (x *SetTimeResponse) String() string {
 func (*SetTimeResponse) ProtoMessage() {}
 
 func (x *SetTimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[41]
+	mi := &file_sandbox_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2549,7 +2137,7 @@ func (x *SetTimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTimeResponse.ProtoReflect.Descriptor instead.
 func (*SetTimeResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{41}
+	return file_sandbox_proto_rawDescGZIP(), []int{35}
 }
 
 type SetupEmulatorRequest struct {
@@ -2567,7 +2155,7 @@ type SetupEmulatorRequest struct {
 
 func (x *SetupEmulatorRequest) Reset() {
 	*x = SetupEmulatorRequest{}
-	mi := &file_sandbox_proto_msgTypes[42]
+	mi := &file_sandbox_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2579,7 +2167,7 @@ func (x *SetupEmulatorRequest) String() string {
 func (*SetupEmulatorRequest) ProtoMessage() {}
 
 func (x *SetupEmulatorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[42]
+	mi := &file_sandbox_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2592,7 +2180,7 @@ func (x *SetupEmulatorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupEmulatorRequest.ProtoReflect.Descriptor instead.
 func (*SetupEmulatorRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{42}
+	return file_sandbox_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetupEmulatorRequest) GetBinaryPath() string {
@@ -2652,7 +2240,7 @@ type SetupEmulatorResponse struct {
 
 func (x *SetupEmulatorResponse) Reset() {
 	*x = SetupEmulatorResponse{}
-	mi := &file_sandbox_proto_msgTypes[43]
+	mi := &file_sandbox_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2664,7 +2252,7 @@ func (x *SetupEmulatorResponse) String() string {
 func (*SetupEmulatorResponse) ProtoMessage() {}
 
 func (x *SetupEmulatorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[43]
+	mi := &file_sandbox_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2677,7 +2265,7 @@ func (x *SetupEmulatorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupEmulatorResponse.ProtoReflect.Descriptor instead.
 func (*SetupEmulatorResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{43}
+	return file_sandbox_proto_rawDescGZIP(), []int{37}
 }
 
 type ProxyVsockRequest struct {
@@ -2693,7 +2281,7 @@ type ProxyVsockRequest struct {
 
 func (x *ProxyVsockRequest) Reset() {
 	*x = ProxyVsockRequest{}
-	mi := &file_sandbox_proto_msgTypes[44]
+	mi := &file_sandbox_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2705,7 +2293,7 @@ func (x *ProxyVsockRequest) String() string {
 func (*ProxyVsockRequest) ProtoMessage() {}
 
 func (x *ProxyVsockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[44]
+	mi := &file_sandbox_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2718,7 +2306,7 @@ func (x *ProxyVsockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxyVsockRequest.ProtoReflect.Descriptor instead.
 func (*ProxyVsockRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{44}
+	return file_sandbox_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ProxyVsockRequest) GetId() string {
@@ -2764,7 +2352,7 @@ type ProxyVsockResponse struct {
 
 func (x *ProxyVsockResponse) Reset() {
 	*x = ProxyVsockResponse{}
-	mi := &file_sandbox_proto_msgTypes[45]
+	mi := &file_sandbox_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2776,7 +2364,7 @@ func (x *ProxyVsockResponse) String() string {
 func (*ProxyVsockResponse) ProtoMessage() {}
 
 func (x *ProxyVsockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[45]
+	mi := &file_sandbox_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2789,7 +2377,7 @@ func (x *ProxyVsockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxyVsockResponse.ProtoReflect.Descriptor instead.
 func (*ProxyVsockResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{45}
+	return file_sandbox_proto_rawDescGZIP(), []int{39}
 }
 
 type StopVsockProxyRequest struct {
@@ -2801,7 +2389,7 @@ type StopVsockProxyRequest struct {
 
 func (x *StopVsockProxyRequest) Reset() {
 	*x = StopVsockProxyRequest{}
-	mi := &file_sandbox_proto_msgTypes[46]
+	mi := &file_sandbox_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +2401,7 @@ func (x *StopVsockProxyRequest) String() string {
 func (*StopVsockProxyRequest) ProtoMessage() {}
 
 func (x *StopVsockProxyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[46]
+	mi := &file_sandbox_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +2414,7 @@ func (x *StopVsockProxyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopVsockProxyRequest.ProtoReflect.Descriptor instead.
 func (*StopVsockProxyRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{46}
+	return file_sandbox_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *StopVsockProxyRequest) GetId() string {
@@ -2844,7 +2432,7 @@ type StopVsockProxyResponse struct {
 
 func (x *StopVsockProxyResponse) Reset() {
 	*x = StopVsockProxyResponse{}
-	mi := &file_sandbox_proto_msgTypes[47]
+	mi := &file_sandbox_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2856,7 +2444,7 @@ func (x *StopVsockProxyResponse) String() string {
 func (*StopVsockProxyResponse) ProtoMessage() {}
 
 func (x *StopVsockProxyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[47]
+	mi := &file_sandbox_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2869,7 +2457,7 @@ func (x *StopVsockProxyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopVsockProxyResponse.ProtoReflect.Descriptor instead.
 func (*StopVsockProxyResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{47}
+	return file_sandbox_proto_rawDescGZIP(), []int{41}
 }
 
 type IpLinkSetRequest struct {
@@ -2883,7 +2471,7 @@ type IpLinkSetRequest struct {
 
 func (x *IpLinkSetRequest) Reset() {
 	*x = IpLinkSetRequest{}
-	mi := &file_sandbox_proto_msgTypes[48]
+	mi := &file_sandbox_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2895,7 +2483,7 @@ func (x *IpLinkSetRequest) String() string {
 func (*IpLinkSetRequest) ProtoMessage() {}
 
 func (x *IpLinkSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[48]
+	mi := &file_sandbox_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2908,7 +2496,7 @@ func (x *IpLinkSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpLinkSetRequest.ProtoReflect.Descriptor instead.
 func (*IpLinkSetRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{48}
+	return file_sandbox_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *IpLinkSetRequest) GetInterface() string {
@@ -2940,7 +2528,7 @@ type IpLinkSetResponse struct {
 
 func (x *IpLinkSetResponse) Reset() {
 	*x = IpLinkSetResponse{}
-	mi := &file_sandbox_proto_msgTypes[49]
+	mi := &file_sandbox_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2952,7 +2540,7 @@ func (x *IpLinkSetResponse) String() string {
 func (*IpLinkSetResponse) ProtoMessage() {}
 
 func (x *IpLinkSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[49]
+	mi := &file_sandbox_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2965,7 +2553,7 @@ func (x *IpLinkSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpLinkSetResponse.ProtoReflect.Descriptor instead.
 func (*IpLinkSetResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{49}
+	return file_sandbox_proto_rawDescGZIP(), []int{43}
 }
 
 type IpAddrAddRequest struct {
@@ -2978,7 +2566,7 @@ type IpAddrAddRequest struct {
 
 func (x *IpAddrAddRequest) Reset() {
 	*x = IpAddrAddRequest{}
-	mi := &file_sandbox_proto_msgTypes[50]
+	mi := &file_sandbox_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2990,7 +2578,7 @@ func (x *IpAddrAddRequest) String() string {
 func (*IpAddrAddRequest) ProtoMessage() {}
 
 func (x *IpAddrAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[50]
+	mi := &file_sandbox_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3003,7 +2591,7 @@ func (x *IpAddrAddRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpAddrAddRequest.ProtoReflect.Descriptor instead.
 func (*IpAddrAddRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{50}
+	return file_sandbox_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *IpAddrAddRequest) GetInterface() string {
@@ -3028,7 +2616,7 @@ type IpAddrAddResponse struct {
 
 func (x *IpAddrAddResponse) Reset() {
 	*x = IpAddrAddResponse{}
-	mi := &file_sandbox_proto_msgTypes[51]
+	mi := &file_sandbox_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3040,7 +2628,7 @@ func (x *IpAddrAddResponse) String() string {
 func (*IpAddrAddResponse) ProtoMessage() {}
 
 func (x *IpAddrAddResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[51]
+	mi := &file_sandbox_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3053,7 +2641,7 @@ func (x *IpAddrAddResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpAddrAddResponse.ProtoReflect.Descriptor instead.
 func (*IpAddrAddResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{51}
+	return file_sandbox_proto_rawDescGZIP(), []int{45}
 }
 
 type IpRouteAddLinkRequest struct {
@@ -3067,7 +2655,7 @@ type IpRouteAddLinkRequest struct {
 
 func (x *IpRouteAddLinkRequest) Reset() {
 	*x = IpRouteAddLinkRequest{}
-	mi := &file_sandbox_proto_msgTypes[52]
+	mi := &file_sandbox_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3079,7 +2667,7 @@ func (x *IpRouteAddLinkRequest) String() string {
 func (*IpRouteAddLinkRequest) ProtoMessage() {}
 
 func (x *IpRouteAddLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[52]
+	mi := &file_sandbox_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3092,7 +2680,7 @@ func (x *IpRouteAddLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddLinkRequest.ProtoReflect.Descriptor instead.
 func (*IpRouteAddLinkRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{52}
+	return file_sandbox_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *IpRouteAddLinkRequest) GetInterface() string {
@@ -3124,7 +2712,7 @@ type IpRouteAddLinkResponse struct {
 
 func (x *IpRouteAddLinkResponse) Reset() {
 	*x = IpRouteAddLinkResponse{}
-	mi := &file_sandbox_proto_msgTypes[53]
+	mi := &file_sandbox_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3136,7 +2724,7 @@ func (x *IpRouteAddLinkResponse) String() string {
 func (*IpRouteAddLinkResponse) ProtoMessage() {}
 
 func (x *IpRouteAddLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[53]
+	mi := &file_sandbox_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3149,7 +2737,7 @@ func (x *IpRouteAddLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddLinkResponse.ProtoReflect.Descriptor instead.
 func (*IpRouteAddLinkResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{53}
+	return file_sandbox_proto_rawDescGZIP(), []int{47}
 }
 
 type IpRouteAddDefaultRequest struct {
@@ -3162,7 +2750,7 @@ type IpRouteAddDefaultRequest struct {
 
 func (x *IpRouteAddDefaultRequest) Reset() {
 	*x = IpRouteAddDefaultRequest{}
-	mi := &file_sandbox_proto_msgTypes[54]
+	mi := &file_sandbox_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3174,7 +2762,7 @@ func (x *IpRouteAddDefaultRequest) String() string {
 func (*IpRouteAddDefaultRequest) ProtoMessage() {}
 
 func (x *IpRouteAddDefaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[54]
+	mi := &file_sandbox_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3187,7 +2775,7 @@ func (x *IpRouteAddDefaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddDefaultRequest.ProtoReflect.Descriptor instead.
 func (*IpRouteAddDefaultRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{54}
+	return file_sandbox_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *IpRouteAddDefaultRequest) GetInterface() string {
@@ -3212,7 +2800,7 @@ type IpRouteAddDefaultResponse struct {
 
 func (x *IpRouteAddDefaultResponse) Reset() {
 	*x = IpRouteAddDefaultResponse{}
-	mi := &file_sandbox_proto_msgTypes[55]
+	mi := &file_sandbox_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3224,7 +2812,7 @@ func (x *IpRouteAddDefaultResponse) String() string {
 func (*IpRouteAddDefaultResponse) ProtoMessage() {}
 
 func (x *IpRouteAddDefaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[55]
+	mi := &file_sandbox_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3237,7 +2825,7 @@ func (x *IpRouteAddDefaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IpRouteAddDefaultResponse.ProtoReflect.Descriptor instead.
 func (*IpRouteAddDefaultResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{55}
+	return file_sandbox_proto_rawDescGZIP(), []int{49}
 }
 
 type ConfigureDnsRequest struct {
@@ -3253,7 +2841,7 @@ type ConfigureDnsRequest struct {
 
 func (x *ConfigureDnsRequest) Reset() {
 	*x = ConfigureDnsRequest{}
-	mi := &file_sandbox_proto_msgTypes[56]
+	mi := &file_sandbox_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3265,7 +2853,7 @@ func (x *ConfigureDnsRequest) String() string {
 func (*ConfigureDnsRequest) ProtoMessage() {}
 
 func (x *ConfigureDnsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[56]
+	mi := &file_sandbox_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3278,7 +2866,7 @@ func (x *ConfigureDnsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureDnsRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureDnsRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{56}
+	return file_sandbox_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ConfigureDnsRequest) GetLocation() string {
@@ -3324,7 +2912,7 @@ type ConfigureDnsResponse struct {
 
 func (x *ConfigureDnsResponse) Reset() {
 	*x = ConfigureDnsResponse{}
-	mi := &file_sandbox_proto_msgTypes[57]
+	mi := &file_sandbox_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3336,7 +2924,7 @@ func (x *ConfigureDnsResponse) String() string {
 func (*ConfigureDnsResponse) ProtoMessage() {}
 
 func (x *ConfigureDnsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[57]
+	mi := &file_sandbox_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3349,7 +2937,7 @@ func (x *ConfigureDnsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureDnsResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureDnsResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{57}
+	return file_sandbox_proto_rawDescGZIP(), []int{51}
 }
 
 type ConfigureHostsRequest struct {
@@ -3363,7 +2951,7 @@ type ConfigureHostsRequest struct {
 
 func (x *ConfigureHostsRequest) Reset() {
 	*x = ConfigureHostsRequest{}
-	mi := &file_sandbox_proto_msgTypes[58]
+	mi := &file_sandbox_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3375,7 +2963,7 @@ func (x *ConfigureHostsRequest) String() string {
 func (*ConfigureHostsRequest) ProtoMessage() {}
 
 func (x *ConfigureHostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[58]
+	mi := &file_sandbox_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3388,7 +2976,7 @@ func (x *ConfigureHostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureHostsRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureHostsRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{58}
+	return file_sandbox_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ConfigureHostsRequest) GetLocation() string {
@@ -3420,7 +3008,7 @@ type ConfigureHostsResponse struct {
 
 func (x *ConfigureHostsResponse) Reset() {
 	*x = ConfigureHostsResponse{}
-	mi := &file_sandbox_proto_msgTypes[59]
+	mi := &file_sandbox_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3432,7 +3020,7 @@ func (x *ConfigureHostsResponse) String() string {
 func (*ConfigureHostsResponse) ProtoMessage() {}
 
 func (x *ConfigureHostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[59]
+	mi := &file_sandbox_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3445,7 +3033,7 @@ func (x *ConfigureHostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureHostsResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureHostsResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{59}
+	return file_sandbox_proto_rawDescGZIP(), []int{53}
 }
 
 type GetNetworkInterfacesRequest struct {
@@ -3456,7 +3044,7 @@ type GetNetworkInterfacesRequest struct {
 
 func (x *GetNetworkInterfacesRequest) Reset() {
 	*x = GetNetworkInterfacesRequest{}
-	mi := &file_sandbox_proto_msgTypes[60]
+	mi := &file_sandbox_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3468,7 +3056,7 @@ func (x *GetNetworkInterfacesRequest) String() string {
 func (*GetNetworkInterfacesRequest) ProtoMessage() {}
 
 func (x *GetNetworkInterfacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[60]
+	mi := &file_sandbox_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3481,7 +3069,7 @@ func (x *GetNetworkInterfacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkInterfacesRequest.ProtoReflect.Descriptor instead.
 func (*GetNetworkInterfacesRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{60}
+	return file_sandbox_proto_rawDescGZIP(), []int{54}
 }
 
 type NetworkInterface struct {
@@ -3495,7 +3083,7 @@ type NetworkInterface struct {
 
 func (x *NetworkInterface) Reset() {
 	*x = NetworkInterface{}
-	mi := &file_sandbox_proto_msgTypes[61]
+	mi := &file_sandbox_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3507,7 +3095,7 @@ func (x *NetworkInterface) String() string {
 func (*NetworkInterface) ProtoMessage() {}
 
 func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[61]
+	mi := &file_sandbox_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3520,7 +3108,7 @@ func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkInterface.ProtoReflect.Descriptor instead.
 func (*NetworkInterface) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{61}
+	return file_sandbox_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *NetworkInterface) GetName() string {
@@ -3553,7 +3141,7 @@ type GetNetworkInterfacesResponse struct {
 
 func (x *GetNetworkInterfacesResponse) Reset() {
 	*x = GetNetworkInterfacesResponse{}
-	mi := &file_sandbox_proto_msgTypes[62]
+	mi := &file_sandbox_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3565,7 +3153,7 @@ func (x *GetNetworkInterfacesResponse) String() string {
 func (*GetNetworkInterfacesResponse) ProtoMessage() {}
 
 func (x *GetNetworkInterfacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[62]
+	mi := &file_sandbox_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3578,7 +3166,7 @@ func (x *GetNetworkInterfacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkInterfacesResponse.ProtoReflect.Descriptor instead.
 func (*GetNetworkInterfacesResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{62}
+	return file_sandbox_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GetNetworkInterfacesResponse) GetInterfaces() []*NetworkInterface {
@@ -3598,7 +3186,7 @@ type KillRequest struct {
 
 func (x *KillRequest) Reset() {
 	*x = KillRequest{}
-	mi := &file_sandbox_proto_msgTypes[63]
+	mi := &file_sandbox_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3610,7 +3198,7 @@ func (x *KillRequest) String() string {
 func (*KillRequest) ProtoMessage() {}
 
 func (x *KillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[63]
+	mi := &file_sandbox_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3623,7 +3211,7 @@ func (x *KillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillRequest.ProtoReflect.Descriptor instead.
 func (*KillRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{63}
+	return file_sandbox_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *KillRequest) GetPid() int32 {
@@ -3649,7 +3237,7 @@ type KillResponse struct {
 
 func (x *KillResponse) Reset() {
 	*x = KillResponse{}
-	mi := &file_sandbox_proto_msgTypes[64]
+	mi := &file_sandbox_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3661,7 +3249,7 @@ func (x *KillResponse) String() string {
 func (*KillResponse) ProtoMessage() {}
 
 func (x *KillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[64]
+	mi := &file_sandbox_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3674,7 +3262,7 @@ func (x *KillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillResponse.ProtoReflect.Descriptor instead.
 func (*KillResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{64}
+	return file_sandbox_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *KillResponse) GetResult() int32 {
@@ -3692,7 +3280,7 @@ type SyncRequest struct {
 
 func (x *SyncRequest) Reset() {
 	*x = SyncRequest{}
-	mi := &file_sandbox_proto_msgTypes[65]
+	mi := &file_sandbox_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3704,7 +3292,7 @@ func (x *SyncRequest) String() string {
 func (*SyncRequest) ProtoMessage() {}
 
 func (x *SyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[65]
+	mi := &file_sandbox_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3717,7 +3305,7 @@ func (x *SyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncRequest.ProtoReflect.Descriptor instead.
 func (*SyncRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{65}
+	return file_sandbox_proto_rawDescGZIP(), []int{59}
 }
 
 type SyncResponse struct {
@@ -3728,7 +3316,7 @@ type SyncResponse struct {
 
 func (x *SyncResponse) Reset() {
 	*x = SyncResponse{}
-	mi := &file_sandbox_proto_msgTypes[66]
+	mi := &file_sandbox_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3740,7 +3328,7 @@ func (x *SyncResponse) String() string {
 func (*SyncResponse) ProtoMessage() {}
 
 func (x *SyncResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[66]
+	mi := &file_sandbox_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3753,7 +3341,7 @@ func (x *SyncResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncResponse.ProtoReflect.Descriptor instead.
 func (*SyncResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{66}
+	return file_sandbox_proto_rawDescGZIP(), []int{60}
 }
 
 type ContainerStatisticsRequest struct {
@@ -3766,7 +3354,7 @@ type ContainerStatisticsRequest struct {
 
 func (x *ContainerStatisticsRequest) Reset() {
 	*x = ContainerStatisticsRequest{}
-	mi := &file_sandbox_proto_msgTypes[67]
+	mi := &file_sandbox_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3778,7 +3366,7 @@ func (x *ContainerStatisticsRequest) String() string {
 func (*ContainerStatisticsRequest) ProtoMessage() {}
 
 func (x *ContainerStatisticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[67]
+	mi := &file_sandbox_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3791,7 +3379,7 @@ func (x *ContainerStatisticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStatisticsRequest.ProtoReflect.Descriptor instead.
 func (*ContainerStatisticsRequest) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{67}
+	return file_sandbox_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ContainerStatisticsRequest) GetContainerIds() []string {
@@ -3817,7 +3405,7 @@ type ContainerStatisticsResponse struct {
 
 func (x *ContainerStatisticsResponse) Reset() {
 	*x = ContainerStatisticsResponse{}
-	mi := &file_sandbox_proto_msgTypes[68]
+	mi := &file_sandbox_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3829,7 +3417,7 @@ func (x *ContainerStatisticsResponse) String() string {
 func (*ContainerStatisticsResponse) ProtoMessage() {}
 
 func (x *ContainerStatisticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[68]
+	mi := &file_sandbox_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3842,7 +3430,7 @@ func (x *ContainerStatisticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStatisticsResponse.ProtoReflect.Descriptor instead.
 func (*ContainerStatisticsResponse) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{68}
+	return file_sandbox_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ContainerStatisticsResponse) GetContainers() []*ContainerStats {
@@ -3867,7 +3455,7 @@ type ContainerStats struct {
 
 func (x *ContainerStats) Reset() {
 	*x = ContainerStats{}
-	mi := &file_sandbox_proto_msgTypes[69]
+	mi := &file_sandbox_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3879,7 +3467,7 @@ func (x *ContainerStats) String() string {
 func (*ContainerStats) ProtoMessage() {}
 
 func (x *ContainerStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[69]
+	mi := &file_sandbox_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3892,7 +3480,7 @@ func (x *ContainerStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStats.ProtoReflect.Descriptor instead.
 func (*ContainerStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{69}
+	return file_sandbox_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ContainerStats) GetContainerId() string {
@@ -3954,7 +3542,7 @@ type ProcessStats struct {
 
 func (x *ProcessStats) Reset() {
 	*x = ProcessStats{}
-	mi := &file_sandbox_proto_msgTypes[70]
+	mi := &file_sandbox_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3966,7 +3554,7 @@ func (x *ProcessStats) String() string {
 func (*ProcessStats) ProtoMessage() {}
 
 func (x *ProcessStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[70]
+	mi := &file_sandbox_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3979,7 +3567,7 @@ func (x *ProcessStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessStats.ProtoReflect.Descriptor instead.
 func (*ProcessStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{70}
+	return file_sandbox_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ProcessStats) GetCurrent() uint64 {
@@ -4015,7 +3603,7 @@ type MemoryStats struct {
 
 func (x *MemoryStats) Reset() {
 	*x = MemoryStats{}
-	mi := &file_sandbox_proto_msgTypes[71]
+	mi := &file_sandbox_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4027,7 +3615,7 @@ func (x *MemoryStats) String() string {
 func (*MemoryStats) ProtoMessage() {}
 
 func (x *MemoryStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[71]
+	mi := &file_sandbox_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4040,7 +3628,7 @@ func (x *MemoryStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryStats.ProtoReflect.Descriptor instead.
 func (*MemoryStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{71}
+	return file_sandbox_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *MemoryStats) GetUsageBytes() uint64 {
@@ -4134,7 +3722,7 @@ type CPUStats struct {
 
 func (x *CPUStats) Reset() {
 	*x = CPUStats{}
-	mi := &file_sandbox_proto_msgTypes[72]
+	mi := &file_sandbox_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4146,7 +3734,7 @@ func (x *CPUStats) String() string {
 func (*CPUStats) ProtoMessage() {}
 
 func (x *CPUStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[72]
+	mi := &file_sandbox_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4159,7 +3747,7 @@ func (x *CPUStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUStats.ProtoReflect.Descriptor instead.
 func (*CPUStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{72}
+	return file_sandbox_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *CPUStats) GetUsageUsec() uint64 {
@@ -4213,7 +3801,7 @@ type BlockIOStats struct {
 
 func (x *BlockIOStats) Reset() {
 	*x = BlockIOStats{}
-	mi := &file_sandbox_proto_msgTypes[73]
+	mi := &file_sandbox_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4225,7 +3813,7 @@ func (x *BlockIOStats) String() string {
 func (*BlockIOStats) ProtoMessage() {}
 
 func (x *BlockIOStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[73]
+	mi := &file_sandbox_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4238,7 +3826,7 @@ func (x *BlockIOStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockIOStats.ProtoReflect.Descriptor instead.
 func (*BlockIOStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{73}
+	return file_sandbox_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *BlockIOStats) GetDevices() []*BlockIOEntry {
@@ -4262,7 +3850,7 @@ type BlockIOEntry struct {
 
 func (x *BlockIOEntry) Reset() {
 	*x = BlockIOEntry{}
-	mi := &file_sandbox_proto_msgTypes[74]
+	mi := &file_sandbox_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4274,7 +3862,7 @@ func (x *BlockIOEntry) String() string {
 func (*BlockIOEntry) ProtoMessage() {}
 
 func (x *BlockIOEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[74]
+	mi := &file_sandbox_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4287,7 +3875,7 @@ func (x *BlockIOEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockIOEntry.ProtoReflect.Descriptor instead.
 func (*BlockIOEntry) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{74}
+	return file_sandbox_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *BlockIOEntry) GetMajor() uint64 {
@@ -4347,7 +3935,7 @@ type NetworkStats struct {
 
 func (x *NetworkStats) Reset() {
 	*x = NetworkStats{}
-	mi := &file_sandbox_proto_msgTypes[75]
+	mi := &file_sandbox_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4359,7 +3947,7 @@ func (x *NetworkStats) String() string {
 func (*NetworkStats) ProtoMessage() {}
 
 func (x *NetworkStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[75]
+	mi := &file_sandbox_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4372,7 +3960,7 @@ func (x *NetworkStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkStats.ProtoReflect.Descriptor instead.
 func (*NetworkStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{75}
+	return file_sandbox_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *NetworkStats) GetInterface() string {
@@ -4439,7 +4027,7 @@ type MemoryEventStats struct {
 
 func (x *MemoryEventStats) Reset() {
 	*x = MemoryEventStats{}
-	mi := &file_sandbox_proto_msgTypes[76]
+	mi := &file_sandbox_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4451,7 +4039,7 @@ func (x *MemoryEventStats) String() string {
 func (*MemoryEventStats) ProtoMessage() {}
 
 func (x *MemoryEventStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[76]
+	mi := &file_sandbox_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4464,7 +4052,7 @@ func (x *MemoryEventStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryEventStats.ProtoReflect.Descriptor instead.
 func (*MemoryEventStats) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{76}
+	return file_sandbox_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *MemoryEventStats) GetLow() uint64 {
@@ -4520,7 +4108,7 @@ type WriteFileRequest_WriteFileFlags struct {
 
 func (x *WriteFileRequest_WriteFileFlags) Reset() {
 	*x = WriteFileRequest_WriteFileFlags{}
-	mi := &file_sandbox_proto_msgTypes[77]
+	mi := &file_sandbox_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4532,7 +4120,7 @@ func (x *WriteFileRequest_WriteFileFlags) String() string {
 func (*WriteFileRequest_WriteFileFlags) ProtoMessage() {}
 
 func (x *WriteFileRequest_WriteFileFlags) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[77]
+	mi := &file_sandbox_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4580,7 +4168,7 @@ type ConfigureHostsRequest_HostsEntry struct {
 
 func (x *ConfigureHostsRequest_HostsEntry) Reset() {
 	*x = ConfigureHostsRequest_HostsEntry{}
-	mi := &file_sandbox_proto_msgTypes[79]
+	mi := &file_sandbox_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4592,7 +4180,7 @@ func (x *ConfigureHostsRequest_HostsEntry) String() string {
 func (*ConfigureHostsRequest_HostsEntry) ProtoMessage() {}
 
 func (x *ConfigureHostsRequest_HostsEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_sandbox_proto_msgTypes[79]
+	mi := &file_sandbox_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4605,7 +4193,7 @@ func (x *ConfigureHostsRequest_HostsEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureHostsRequest_HostsEntry.ProtoReflect.Descriptor instead.
 func (*ConfigureHostsRequest_HostsEntry) Descriptor() ([]byte, []int) {
-	return file_sandbox_proto_rawDescGZIP(), []int{58, 0}
+	return file_sandbox_proto_rawDescGZIP(), []int{52, 0}
 }
 
 func (x *ConfigureHostsRequest_HostsEntry) GetIpAddress() string {
@@ -4746,38 +4334,7 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x05error\x18\x04 \x01(\tR\x05error\"$\n" +
 	"\x06Status\x12\f\n" +
 	"\bMETADATA\x10\x00\x12\f\n" +
-	"\bCOMPLETE\x10\x01\"w\n" +
-	"\vCopyInChunk\x12G\n" +
-	"\x04init\x18\x01 \x01(\v21.com.apple.containerization.sandbox.v3.CopyInInitH\x00R\x04init\x12\x14\n" +
-	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\t\n" +
-	"\acontent\"\x95\x01\n" +
-	"\n" +
-	"CopyInInit\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04mode\x18\x02 \x01(\rR\x04mode\x12%\n" +
-	"\x0ecreate_parents\x18\x03 \x01(\bR\rcreateParents\x12\x18\n" +
-	"\aarchive\x18\x04 \x01(\bR\aarchive\x12\x1e\n" +
-	"\n" +
-	"compressed\x18\x05 \x01(\bR\n" +
-	"compressed\"\x10\n" +
-	"\x0eCopyInResponse\"D\n" +
-	"\x0eCopyOutRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1e\n" +
-	"\n" +
-	"compressed\x18\x02 \x01(\bR\n" +
-	"compressed\"y\n" +
-	"\fCopyOutChunk\x12H\n" +
-	"\x04init\x18\x01 \x01(\v22.com.apple.containerization.sandbox.v3.CopyOutInitH\x00R\x04init\x12\x14\n" +
-	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\t\n" +
-	"\acontent\"z\n" +
-	"\vCopyOutInit\x12\x1d\n" +
-	"\n" +
-	"total_size\x18\x01 \x01(\x04R\ttotalSize\x12\x18\n" +
-	"\aarchive\x18\x02 \x01(\bR\aarchive\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1e\n" +
-	"\n" +
-	"compressed\x18\x04 \x01(\bR\n" +
-	"compressed\"!\n" +
+	"\bCOMPLETE\x10\x01\"!\n" +
 	"\vStatRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\xe8\x02\n" +
 	"\x04Stat\x12\x10\n" +
@@ -4981,7 +4538,7 @@ const file_sandbox_proto_rawDesc = "" +
 	"\x11STAT_CATEGORY_CPU\x10\x03\x12\x1a\n" +
 	"\x16STAT_CATEGORY_BLOCK_IO\x10\x04\x12\x19\n" +
 	"\x15STAT_CATEGORY_NETWORK\x10\x05\x12\x1f\n" +
-	"\x1bSTAT_CATEGORY_MEMORY_EVENTS\x10\x062\x81!\n" +
+	"\x1bSTAT_CATEGORY_MEMORY_EVENTS\x10\x062\x91\x1f\n" +
 	"\x0eSandboxContext\x12r\n" +
 	"\x05Mount\x123.com.apple.containerization.sandbox.v3.MountRequest\x1a4.com.apple.containerization.sandbox.v3.MountResponse\x12u\n" +
 	"\x06Umount\x124.com.apple.containerization.sandbox.v3.UmountRequest\x1a5.com.apple.containerization.sandbox.v3.UmountResponse\x12u\n" +
@@ -4992,9 +4549,7 @@ const file_sandbox_proto_rawDesc = "" +
 	"\aSetTime\x125.com.apple.containerization.sandbox.v3.SetTimeRequest\x1a6.com.apple.containerization.sandbox.v3.SetTimeResponse\x12\x8a\x01\n" +
 	"\rSetupEmulator\x12;.com.apple.containerization.sandbox.v3.SetupEmulatorRequest\x1a<.com.apple.containerization.sandbox.v3.SetupEmulatorResponse\x12~\n" +
 	"\tWriteFile\x127.com.apple.containerization.sandbox.v3.WriteFileRequest\x1a8.com.apple.containerization.sandbox.v3.WriteFileResponse\x12q\n" +
-	"\x04Copy\x122.com.apple.containerization.sandbox.v3.CopyRequest\x1a3.com.apple.containerization.sandbox.v3.CopyResponse0\x01\x12u\n" +
-	"\x06CopyIn\x122.com.apple.containerization.sandbox.v3.CopyInChunk\x1a5.com.apple.containerization.sandbox.v3.CopyInResponse(\x01\x12w\n" +
-	"\aCopyOut\x125.com.apple.containerization.sandbox.v3.CopyOutRequest\x1a3.com.apple.containerization.sandbox.v3.CopyOutChunk0\x01\x12o\n" +
+	"\x04Copy\x122.com.apple.containerization.sandbox.v3.CopyRequest\x1a3.com.apple.containerization.sandbox.v3.CopyResponse0\x01\x12o\n" +
 	"\x04Stat\x122.com.apple.containerization.sandbox.v3.StatRequest\x1a3.com.apple.containerization.sandbox.v3.StatResponse\x12\x8a\x01\n" +
 	"\rCreateProcess\x12;.com.apple.containerization.sandbox.v3.CreateProcessRequest\x1a<.com.apple.containerization.sandbox.v3.CreateProcessResponse\x12\x8a\x01\n" +
 	"\rDeleteProcess\x12;.com.apple.containerization.sandbox.v3.DeleteProcessRequest\x1a<.com.apple.containerization.sandbox.v3.DeleteProcessResponse\x12\x87\x01\n" +
@@ -5030,7 +4585,7 @@ func file_sandbox_proto_rawDescGZIP() []byte {
 }
 
 var file_sandbox_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
+var file_sandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
 var file_sandbox_proto_goTypes = []any{
 	(StatCategory)(0),                        // 0: com.apple.containerization.sandbox.v3.StatCategory
 	(CopyRequest_Direction)(0),               // 1: com.apple.containerization.sandbox.v3.CopyRequest.Direction
@@ -5061,156 +4616,144 @@ var file_sandbox_proto_goTypes = []any{
 	(*WriteFileResponse)(nil),                // 26: com.apple.containerization.sandbox.v3.WriteFileResponse
 	(*CopyRequest)(nil),                      // 27: com.apple.containerization.sandbox.v3.CopyRequest
 	(*CopyResponse)(nil),                     // 28: com.apple.containerization.sandbox.v3.CopyResponse
-	(*CopyInChunk)(nil),                      // 29: com.apple.containerization.sandbox.v3.CopyInChunk
-	(*CopyInInit)(nil),                       // 30: com.apple.containerization.sandbox.v3.CopyInInit
-	(*CopyInResponse)(nil),                   // 31: com.apple.containerization.sandbox.v3.CopyInResponse
-	(*CopyOutRequest)(nil),                   // 32: com.apple.containerization.sandbox.v3.CopyOutRequest
-	(*CopyOutChunk)(nil),                     // 33: com.apple.containerization.sandbox.v3.CopyOutChunk
-	(*CopyOutInit)(nil),                      // 34: com.apple.containerization.sandbox.v3.CopyOutInit
-	(*StatRequest)(nil),                      // 35: com.apple.containerization.sandbox.v3.StatRequest
-	(*Stat)(nil),                             // 36: com.apple.containerization.sandbox.v3.Stat
-	(*StatResponse)(nil),                     // 37: com.apple.containerization.sandbox.v3.StatResponse
-	(*SetenvRequest)(nil),                    // 38: com.apple.containerization.sandbox.v3.SetenvRequest
-	(*SetenvResponse)(nil),                   // 39: com.apple.containerization.sandbox.v3.SetenvResponse
-	(*GetenvRequest)(nil),                    // 40: com.apple.containerization.sandbox.v3.GetenvRequest
-	(*GetenvResponse)(nil),                   // 41: com.apple.containerization.sandbox.v3.GetenvResponse
-	(*SysctlRequest)(nil),                    // 42: com.apple.containerization.sandbox.v3.SysctlRequest
-	(*SysctlResponse)(nil),                   // 43: com.apple.containerization.sandbox.v3.SysctlResponse
-	(*SetTimeRequest)(nil),                   // 44: com.apple.containerization.sandbox.v3.SetTimeRequest
-	(*SetTimeResponse)(nil),                  // 45: com.apple.containerization.sandbox.v3.SetTimeResponse
-	(*SetupEmulatorRequest)(nil),             // 46: com.apple.containerization.sandbox.v3.SetupEmulatorRequest
-	(*SetupEmulatorResponse)(nil),            // 47: com.apple.containerization.sandbox.v3.SetupEmulatorResponse
-	(*ProxyVsockRequest)(nil),                // 48: com.apple.containerization.sandbox.v3.ProxyVsockRequest
-	(*ProxyVsockResponse)(nil),               // 49: com.apple.containerization.sandbox.v3.ProxyVsockResponse
-	(*StopVsockProxyRequest)(nil),            // 50: com.apple.containerization.sandbox.v3.StopVsockProxyRequest
-	(*StopVsockProxyResponse)(nil),           // 51: com.apple.containerization.sandbox.v3.StopVsockProxyResponse
-	(*IpLinkSetRequest)(nil),                 // 52: com.apple.containerization.sandbox.v3.IpLinkSetRequest
-	(*IpLinkSetResponse)(nil),                // 53: com.apple.containerization.sandbox.v3.IpLinkSetResponse
-	(*IpAddrAddRequest)(nil),                 // 54: com.apple.containerization.sandbox.v3.IpAddrAddRequest
-	(*IpAddrAddResponse)(nil),                // 55: com.apple.containerization.sandbox.v3.IpAddrAddResponse
-	(*IpRouteAddLinkRequest)(nil),            // 56: com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest
-	(*IpRouteAddLinkResponse)(nil),           // 57: com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse
-	(*IpRouteAddDefaultRequest)(nil),         // 58: com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest
-	(*IpRouteAddDefaultResponse)(nil),        // 59: com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse
-	(*ConfigureDnsRequest)(nil),              // 60: com.apple.containerization.sandbox.v3.ConfigureDnsRequest
-	(*ConfigureDnsResponse)(nil),             // 61: com.apple.containerization.sandbox.v3.ConfigureDnsResponse
-	(*ConfigureHostsRequest)(nil),            // 62: com.apple.containerization.sandbox.v3.ConfigureHostsRequest
-	(*ConfigureHostsResponse)(nil),           // 63: com.apple.containerization.sandbox.v3.ConfigureHostsResponse
-	(*GetNetworkInterfacesRequest)(nil),      // 64: com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest
-	(*NetworkInterface)(nil),                 // 65: com.apple.containerization.sandbox.v3.NetworkInterface
-	(*GetNetworkInterfacesResponse)(nil),     // 66: com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse
-	(*KillRequest)(nil),                      // 67: com.apple.containerization.sandbox.v3.KillRequest
-	(*KillResponse)(nil),                     // 68: com.apple.containerization.sandbox.v3.KillResponse
-	(*SyncRequest)(nil),                      // 69: com.apple.containerization.sandbox.v3.SyncRequest
-	(*SyncResponse)(nil),                     // 70: com.apple.containerization.sandbox.v3.SyncResponse
-	(*ContainerStatisticsRequest)(nil),       // 71: com.apple.containerization.sandbox.v3.ContainerStatisticsRequest
-	(*ContainerStatisticsResponse)(nil),      // 72: com.apple.containerization.sandbox.v3.ContainerStatisticsResponse
-	(*ContainerStats)(nil),                   // 73: com.apple.containerization.sandbox.v3.ContainerStats
-	(*ProcessStats)(nil),                     // 74: com.apple.containerization.sandbox.v3.ProcessStats
-	(*MemoryStats)(nil),                      // 75: com.apple.containerization.sandbox.v3.MemoryStats
-	(*CPUStats)(nil),                         // 76: com.apple.containerization.sandbox.v3.CPUStats
-	(*BlockIOStats)(nil),                     // 77: com.apple.containerization.sandbox.v3.BlockIOStats
-	(*BlockIOEntry)(nil),                     // 78: com.apple.containerization.sandbox.v3.BlockIOEntry
-	(*NetworkStats)(nil),                     // 79: com.apple.containerization.sandbox.v3.NetworkStats
-	(*MemoryEventStats)(nil),                 // 80: com.apple.containerization.sandbox.v3.MemoryEventStats
-	(*WriteFileRequest_WriteFileFlags)(nil),  // 81: com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlags
-	nil,                                      // 82: com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntry
-	(*ConfigureHostsRequest_HostsEntry)(nil), // 83: com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntry
-	(*timestamppb.Timestamp)(nil),            // 84: google.protobuf.Timestamp
+	(*StatRequest)(nil),                      // 29: com.apple.containerization.sandbox.v3.StatRequest
+	(*Stat)(nil),                             // 30: com.apple.containerization.sandbox.v3.Stat
+	(*StatResponse)(nil),                     // 31: com.apple.containerization.sandbox.v3.StatResponse
+	(*SetenvRequest)(nil),                    // 32: com.apple.containerization.sandbox.v3.SetenvRequest
+	(*SetenvResponse)(nil),                   // 33: com.apple.containerization.sandbox.v3.SetenvResponse
+	(*GetenvRequest)(nil),                    // 34: com.apple.containerization.sandbox.v3.GetenvRequest
+	(*GetenvResponse)(nil),                   // 35: com.apple.containerization.sandbox.v3.GetenvResponse
+	(*SysctlRequest)(nil),                    // 36: com.apple.containerization.sandbox.v3.SysctlRequest
+	(*SysctlResponse)(nil),                   // 37: com.apple.containerization.sandbox.v3.SysctlResponse
+	(*SetTimeRequest)(nil),                   // 38: com.apple.containerization.sandbox.v3.SetTimeRequest
+	(*SetTimeResponse)(nil),                  // 39: com.apple.containerization.sandbox.v3.SetTimeResponse
+	(*SetupEmulatorRequest)(nil),             // 40: com.apple.containerization.sandbox.v3.SetupEmulatorRequest
+	(*SetupEmulatorResponse)(nil),            // 41: com.apple.containerization.sandbox.v3.SetupEmulatorResponse
+	(*ProxyVsockRequest)(nil),                // 42: com.apple.containerization.sandbox.v3.ProxyVsockRequest
+	(*ProxyVsockResponse)(nil),               // 43: com.apple.containerization.sandbox.v3.ProxyVsockResponse
+	(*StopVsockProxyRequest)(nil),            // 44: com.apple.containerization.sandbox.v3.StopVsockProxyRequest
+	(*StopVsockProxyResponse)(nil),           // 45: com.apple.containerization.sandbox.v3.StopVsockProxyResponse
+	(*IpLinkSetRequest)(nil),                 // 46: com.apple.containerization.sandbox.v3.IpLinkSetRequest
+	(*IpLinkSetResponse)(nil),                // 47: com.apple.containerization.sandbox.v3.IpLinkSetResponse
+	(*IpAddrAddRequest)(nil),                 // 48: com.apple.containerization.sandbox.v3.IpAddrAddRequest
+	(*IpAddrAddResponse)(nil),                // 49: com.apple.containerization.sandbox.v3.IpAddrAddResponse
+	(*IpRouteAddLinkRequest)(nil),            // 50: com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest
+	(*IpRouteAddLinkResponse)(nil),           // 51: com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse
+	(*IpRouteAddDefaultRequest)(nil),         // 52: com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest
+	(*IpRouteAddDefaultResponse)(nil),        // 53: com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse
+	(*ConfigureDnsRequest)(nil),              // 54: com.apple.containerization.sandbox.v3.ConfigureDnsRequest
+	(*ConfigureDnsResponse)(nil),             // 55: com.apple.containerization.sandbox.v3.ConfigureDnsResponse
+	(*ConfigureHostsRequest)(nil),            // 56: com.apple.containerization.sandbox.v3.ConfigureHostsRequest
+	(*ConfigureHostsResponse)(nil),           // 57: com.apple.containerization.sandbox.v3.ConfigureHostsResponse
+	(*GetNetworkInterfacesRequest)(nil),      // 58: com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest
+	(*NetworkInterface)(nil),                 // 59: com.apple.containerization.sandbox.v3.NetworkInterface
+	(*GetNetworkInterfacesResponse)(nil),     // 60: com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse
+	(*KillRequest)(nil),                      // 61: com.apple.containerization.sandbox.v3.KillRequest
+	(*KillResponse)(nil),                     // 62: com.apple.containerization.sandbox.v3.KillResponse
+	(*SyncRequest)(nil),                      // 63: com.apple.containerization.sandbox.v3.SyncRequest
+	(*SyncResponse)(nil),                     // 64: com.apple.containerization.sandbox.v3.SyncResponse
+	(*ContainerStatisticsRequest)(nil),       // 65: com.apple.containerization.sandbox.v3.ContainerStatisticsRequest
+	(*ContainerStatisticsResponse)(nil),      // 66: com.apple.containerization.sandbox.v3.ContainerStatisticsResponse
+	(*ContainerStats)(nil),                   // 67: com.apple.containerization.sandbox.v3.ContainerStats
+	(*ProcessStats)(nil),                     // 68: com.apple.containerization.sandbox.v3.ProcessStats
+	(*MemoryStats)(nil),                      // 69: com.apple.containerization.sandbox.v3.MemoryStats
+	(*CPUStats)(nil),                         // 70: com.apple.containerization.sandbox.v3.CPUStats
+	(*BlockIOStats)(nil),                     // 71: com.apple.containerization.sandbox.v3.BlockIOStats
+	(*BlockIOEntry)(nil),                     // 72: com.apple.containerization.sandbox.v3.BlockIOEntry
+	(*NetworkStats)(nil),                     // 73: com.apple.containerization.sandbox.v3.NetworkStats
+	(*MemoryEventStats)(nil),                 // 74: com.apple.containerization.sandbox.v3.MemoryEventStats
+	(*WriteFileRequest_WriteFileFlags)(nil),  // 75: com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlags
+	nil,                                      // 76: com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntry
+	(*ConfigureHostsRequest_HostsEntry)(nil), // 77: com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntry
+	(*timestamppb.Timestamp)(nil),            // 78: google.protobuf.Timestamp
 }
 var file_sandbox_proto_depIdxs = []int32{
-	84, // 0: com.apple.containerization.sandbox.v3.WaitProcessResponse.exited_at:type_name -> google.protobuf.Timestamp
-	81, // 1: com.apple.containerization.sandbox.v3.WriteFileRequest.flags:type_name -> com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlags
+	78, // 0: com.apple.containerization.sandbox.v3.WaitProcessResponse.exited_at:type_name -> google.protobuf.Timestamp
+	75, // 1: com.apple.containerization.sandbox.v3.WriteFileRequest.flags:type_name -> com.apple.containerization.sandbox.v3.WriteFileRequest.WriteFileFlags
 	1,  // 2: com.apple.containerization.sandbox.v3.CopyRequest.direction:type_name -> com.apple.containerization.sandbox.v3.CopyRequest.Direction
 	2,  // 3: com.apple.containerization.sandbox.v3.CopyResponse.status:type_name -> com.apple.containerization.sandbox.v3.CopyResponse.Status
-	30, // 4: com.apple.containerization.sandbox.v3.CopyInChunk.init:type_name -> com.apple.containerization.sandbox.v3.CopyInInit
-	34, // 5: com.apple.containerization.sandbox.v3.CopyOutChunk.init:type_name -> com.apple.containerization.sandbox.v3.CopyOutInit
-	84, // 6: com.apple.containerization.sandbox.v3.Stat.atime:type_name -> google.protobuf.Timestamp
-	84, // 7: com.apple.containerization.sandbox.v3.Stat.mtime:type_name -> google.protobuf.Timestamp
-	84, // 8: com.apple.containerization.sandbox.v3.Stat.ctime:type_name -> google.protobuf.Timestamp
-	36, // 9: com.apple.containerization.sandbox.v3.StatResponse.stat:type_name -> com.apple.containerization.sandbox.v3.Stat
-	82, // 10: com.apple.containerization.sandbox.v3.SysctlRequest.settings:type_name -> com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntry
-	3,  // 11: com.apple.containerization.sandbox.v3.ProxyVsockRequest.action:type_name -> com.apple.containerization.sandbox.v3.ProxyVsockRequest.Action
-	83, // 12: com.apple.containerization.sandbox.v3.ConfigureHostsRequest.entries:type_name -> com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntry
-	65, // 13: com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse.interfaces:type_name -> com.apple.containerization.sandbox.v3.NetworkInterface
-	0,  // 14: com.apple.containerization.sandbox.v3.ContainerStatisticsRequest.categories:type_name -> com.apple.containerization.sandbox.v3.StatCategory
-	73, // 15: com.apple.containerization.sandbox.v3.ContainerStatisticsResponse.containers:type_name -> com.apple.containerization.sandbox.v3.ContainerStats
-	74, // 16: com.apple.containerization.sandbox.v3.ContainerStats.process:type_name -> com.apple.containerization.sandbox.v3.ProcessStats
-	75, // 17: com.apple.containerization.sandbox.v3.ContainerStats.memory:type_name -> com.apple.containerization.sandbox.v3.MemoryStats
-	76, // 18: com.apple.containerization.sandbox.v3.ContainerStats.cpu:type_name -> com.apple.containerization.sandbox.v3.CPUStats
-	77, // 19: com.apple.containerization.sandbox.v3.ContainerStats.block_io:type_name -> com.apple.containerization.sandbox.v3.BlockIOStats
-	79, // 20: com.apple.containerization.sandbox.v3.ContainerStats.networks:type_name -> com.apple.containerization.sandbox.v3.NetworkStats
-	80, // 21: com.apple.containerization.sandbox.v3.ContainerStats.memory_events:type_name -> com.apple.containerization.sandbox.v3.MemoryEventStats
-	78, // 22: com.apple.containerization.sandbox.v3.BlockIOStats.devices:type_name -> com.apple.containerization.sandbox.v3.BlockIOEntry
-	19, // 23: com.apple.containerization.sandbox.v3.SandboxContext.Mount:input_type -> com.apple.containerization.sandbox.v3.MountRequest
-	21, // 24: com.apple.containerization.sandbox.v3.SandboxContext.Umount:input_type -> com.apple.containerization.sandbox.v3.UmountRequest
-	38, // 25: com.apple.containerization.sandbox.v3.SandboxContext.Setenv:input_type -> com.apple.containerization.sandbox.v3.SetenvRequest
-	40, // 26: com.apple.containerization.sandbox.v3.SandboxContext.Getenv:input_type -> com.apple.containerization.sandbox.v3.GetenvRequest
-	23, // 27: com.apple.containerization.sandbox.v3.SandboxContext.Mkdir:input_type -> com.apple.containerization.sandbox.v3.MkdirRequest
-	42, // 28: com.apple.containerization.sandbox.v3.SandboxContext.Sysctl:input_type -> com.apple.containerization.sandbox.v3.SysctlRequest
-	44, // 29: com.apple.containerization.sandbox.v3.SandboxContext.SetTime:input_type -> com.apple.containerization.sandbox.v3.SetTimeRequest
-	46, // 30: com.apple.containerization.sandbox.v3.SandboxContext.SetupEmulator:input_type -> com.apple.containerization.sandbox.v3.SetupEmulatorRequest
-	25, // 31: com.apple.containerization.sandbox.v3.SandboxContext.WriteFile:input_type -> com.apple.containerization.sandbox.v3.WriteFileRequest
-	27, // 32: com.apple.containerization.sandbox.v3.SandboxContext.Copy:input_type -> com.apple.containerization.sandbox.v3.CopyRequest
-	29, // 33: com.apple.containerization.sandbox.v3.SandboxContext.CopyIn:input_type -> com.apple.containerization.sandbox.v3.CopyInChunk
-	32, // 34: com.apple.containerization.sandbox.v3.SandboxContext.CopyOut:input_type -> com.apple.containerization.sandbox.v3.CopyOutRequest
-	35, // 35: com.apple.containerization.sandbox.v3.SandboxContext.Stat:input_type -> com.apple.containerization.sandbox.v3.StatRequest
-	5,  // 36: com.apple.containerization.sandbox.v3.SandboxContext.CreateProcess:input_type -> com.apple.containerization.sandbox.v3.CreateProcessRequest
-	13, // 37: com.apple.containerization.sandbox.v3.SandboxContext.DeleteProcess:input_type -> com.apple.containerization.sandbox.v3.DeleteProcessRequest
-	7,  // 38: com.apple.containerization.sandbox.v3.SandboxContext.StartProcess:input_type -> com.apple.containerization.sandbox.v3.StartProcessRequest
-	11, // 39: com.apple.containerization.sandbox.v3.SandboxContext.KillProcess:input_type -> com.apple.containerization.sandbox.v3.KillProcessRequest
-	9,  // 40: com.apple.containerization.sandbox.v3.SandboxContext.WaitProcess:input_type -> com.apple.containerization.sandbox.v3.WaitProcessRequest
-	15, // 41: com.apple.containerization.sandbox.v3.SandboxContext.ResizeProcess:input_type -> com.apple.containerization.sandbox.v3.ResizeProcessRequest
-	17, // 42: com.apple.containerization.sandbox.v3.SandboxContext.CloseProcessStdin:input_type -> com.apple.containerization.sandbox.v3.CloseProcessStdinRequest
-	71, // 43: com.apple.containerization.sandbox.v3.SandboxContext.ContainerStatistics:input_type -> com.apple.containerization.sandbox.v3.ContainerStatisticsRequest
-	48, // 44: com.apple.containerization.sandbox.v3.SandboxContext.ProxyVsock:input_type -> com.apple.containerization.sandbox.v3.ProxyVsockRequest
-	50, // 45: com.apple.containerization.sandbox.v3.SandboxContext.StopVsockProxy:input_type -> com.apple.containerization.sandbox.v3.StopVsockProxyRequest
-	52, // 46: com.apple.containerization.sandbox.v3.SandboxContext.IpLinkSet:input_type -> com.apple.containerization.sandbox.v3.IpLinkSetRequest
-	54, // 47: com.apple.containerization.sandbox.v3.SandboxContext.IpAddrAdd:input_type -> com.apple.containerization.sandbox.v3.IpAddrAddRequest
-	56, // 48: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddLink:input_type -> com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest
-	58, // 49: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddDefault:input_type -> com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest
-	60, // 50: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureDns:input_type -> com.apple.containerization.sandbox.v3.ConfigureDnsRequest
-	62, // 51: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureHosts:input_type -> com.apple.containerization.sandbox.v3.ConfigureHostsRequest
-	64, // 52: com.apple.containerization.sandbox.v3.SandboxContext.GetNetworkInterfaces:input_type -> com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest
-	69, // 53: com.apple.containerization.sandbox.v3.SandboxContext.Sync:input_type -> com.apple.containerization.sandbox.v3.SyncRequest
-	67, // 54: com.apple.containerization.sandbox.v3.SandboxContext.Kill:input_type -> com.apple.containerization.sandbox.v3.KillRequest
-	20, // 55: com.apple.containerization.sandbox.v3.SandboxContext.Mount:output_type -> com.apple.containerization.sandbox.v3.MountResponse
-	22, // 56: com.apple.containerization.sandbox.v3.SandboxContext.Umount:output_type -> com.apple.containerization.sandbox.v3.UmountResponse
-	39, // 57: com.apple.containerization.sandbox.v3.SandboxContext.Setenv:output_type -> com.apple.containerization.sandbox.v3.SetenvResponse
-	41, // 58: com.apple.containerization.sandbox.v3.SandboxContext.Getenv:output_type -> com.apple.containerization.sandbox.v3.GetenvResponse
-	24, // 59: com.apple.containerization.sandbox.v3.SandboxContext.Mkdir:output_type -> com.apple.containerization.sandbox.v3.MkdirResponse
-	43, // 60: com.apple.containerization.sandbox.v3.SandboxContext.Sysctl:output_type -> com.apple.containerization.sandbox.v3.SysctlResponse
-	45, // 61: com.apple.containerization.sandbox.v3.SandboxContext.SetTime:output_type -> com.apple.containerization.sandbox.v3.SetTimeResponse
-	47, // 62: com.apple.containerization.sandbox.v3.SandboxContext.SetupEmulator:output_type -> com.apple.containerization.sandbox.v3.SetupEmulatorResponse
-	26, // 63: com.apple.containerization.sandbox.v3.SandboxContext.WriteFile:output_type -> com.apple.containerization.sandbox.v3.WriteFileResponse
-	28, // 64: com.apple.containerization.sandbox.v3.SandboxContext.Copy:output_type -> com.apple.containerization.sandbox.v3.CopyResponse
-	31, // 65: com.apple.containerization.sandbox.v3.SandboxContext.CopyIn:output_type -> com.apple.containerization.sandbox.v3.CopyInResponse
-	33, // 66: com.apple.containerization.sandbox.v3.SandboxContext.CopyOut:output_type -> com.apple.containerization.sandbox.v3.CopyOutChunk
-	37, // 67: com.apple.containerization.sandbox.v3.SandboxContext.Stat:output_type -> com.apple.containerization.sandbox.v3.StatResponse
-	6,  // 68: com.apple.containerization.sandbox.v3.SandboxContext.CreateProcess:output_type -> com.apple.containerization.sandbox.v3.CreateProcessResponse
-	14, // 69: com.apple.containerization.sandbox.v3.SandboxContext.DeleteProcess:output_type -> com.apple.containerization.sandbox.v3.DeleteProcessResponse
-	8,  // 70: com.apple.containerization.sandbox.v3.SandboxContext.StartProcess:output_type -> com.apple.containerization.sandbox.v3.StartProcessResponse
-	12, // 71: com.apple.containerization.sandbox.v3.SandboxContext.KillProcess:output_type -> com.apple.containerization.sandbox.v3.KillProcessResponse
-	10, // 72: com.apple.containerization.sandbox.v3.SandboxContext.WaitProcess:output_type -> com.apple.containerization.sandbox.v3.WaitProcessResponse
-	16, // 73: com.apple.containerization.sandbox.v3.SandboxContext.ResizeProcess:output_type -> com.apple.containerization.sandbox.v3.ResizeProcessResponse
-	18, // 74: com.apple.containerization.sandbox.v3.SandboxContext.CloseProcessStdin:output_type -> com.apple.containerization.sandbox.v3.CloseProcessStdinResponse
-	72, // 75: com.apple.containerization.sandbox.v3.SandboxContext.ContainerStatistics:output_type -> com.apple.containerization.sandbox.v3.ContainerStatisticsResponse
-	49, // 76: com.apple.containerization.sandbox.v3.SandboxContext.ProxyVsock:output_type -> com.apple.containerization.sandbox.v3.ProxyVsockResponse
-	51, // 77: com.apple.containerization.sandbox.v3.SandboxContext.StopVsockProxy:output_type -> com.apple.containerization.sandbox.v3.StopVsockProxyResponse
-	53, // 78: com.apple.containerization.sandbox.v3.SandboxContext.IpLinkSet:output_type -> com.apple.containerization.sandbox.v3.IpLinkSetResponse
-	55, // 79: com.apple.containerization.sandbox.v3.SandboxContext.IpAddrAdd:output_type -> com.apple.containerization.sandbox.v3.IpAddrAddResponse
-	57, // 80: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddLink:output_type -> com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse
-	59, // 81: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddDefault:output_type -> com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse
-	61, // 82: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureDns:output_type -> com.apple.containerization.sandbox.v3.ConfigureDnsResponse
-	63, // 83: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureHosts:output_type -> com.apple.containerization.sandbox.v3.ConfigureHostsResponse
-	66, // 84: com.apple.containerization.sandbox.v3.SandboxContext.GetNetworkInterfaces:output_type -> com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse
-	70, // 85: com.apple.containerization.sandbox.v3.SandboxContext.Sync:output_type -> com.apple.containerization.sandbox.v3.SyncResponse
-	68, // 86: com.apple.containerization.sandbox.v3.SandboxContext.Kill:output_type -> com.apple.containerization.sandbox.v3.KillResponse
-	55, // [55:87] is the sub-list for method output_type
-	23, // [23:55] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	78, // 4: com.apple.containerization.sandbox.v3.Stat.atime:type_name -> google.protobuf.Timestamp
+	78, // 5: com.apple.containerization.sandbox.v3.Stat.mtime:type_name -> google.protobuf.Timestamp
+	78, // 6: com.apple.containerization.sandbox.v3.Stat.ctime:type_name -> google.protobuf.Timestamp
+	30, // 7: com.apple.containerization.sandbox.v3.StatResponse.stat:type_name -> com.apple.containerization.sandbox.v3.Stat
+	76, // 8: com.apple.containerization.sandbox.v3.SysctlRequest.settings:type_name -> com.apple.containerization.sandbox.v3.SysctlRequest.SettingsEntry
+	3,  // 9: com.apple.containerization.sandbox.v3.ProxyVsockRequest.action:type_name -> com.apple.containerization.sandbox.v3.ProxyVsockRequest.Action
+	77, // 10: com.apple.containerization.sandbox.v3.ConfigureHostsRequest.entries:type_name -> com.apple.containerization.sandbox.v3.ConfigureHostsRequest.HostsEntry
+	59, // 11: com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse.interfaces:type_name -> com.apple.containerization.sandbox.v3.NetworkInterface
+	0,  // 12: com.apple.containerization.sandbox.v3.ContainerStatisticsRequest.categories:type_name -> com.apple.containerization.sandbox.v3.StatCategory
+	67, // 13: com.apple.containerization.sandbox.v3.ContainerStatisticsResponse.containers:type_name -> com.apple.containerization.sandbox.v3.ContainerStats
+	68, // 14: com.apple.containerization.sandbox.v3.ContainerStats.process:type_name -> com.apple.containerization.sandbox.v3.ProcessStats
+	69, // 15: com.apple.containerization.sandbox.v3.ContainerStats.memory:type_name -> com.apple.containerization.sandbox.v3.MemoryStats
+	70, // 16: com.apple.containerization.sandbox.v3.ContainerStats.cpu:type_name -> com.apple.containerization.sandbox.v3.CPUStats
+	71, // 17: com.apple.containerization.sandbox.v3.ContainerStats.block_io:type_name -> com.apple.containerization.sandbox.v3.BlockIOStats
+	73, // 18: com.apple.containerization.sandbox.v3.ContainerStats.networks:type_name -> com.apple.containerization.sandbox.v3.NetworkStats
+	74, // 19: com.apple.containerization.sandbox.v3.ContainerStats.memory_events:type_name -> com.apple.containerization.sandbox.v3.MemoryEventStats
+	72, // 20: com.apple.containerization.sandbox.v3.BlockIOStats.devices:type_name -> com.apple.containerization.sandbox.v3.BlockIOEntry
+	19, // 21: com.apple.containerization.sandbox.v3.SandboxContext.Mount:input_type -> com.apple.containerization.sandbox.v3.MountRequest
+	21, // 22: com.apple.containerization.sandbox.v3.SandboxContext.Umount:input_type -> com.apple.containerization.sandbox.v3.UmountRequest
+	32, // 23: com.apple.containerization.sandbox.v3.SandboxContext.Setenv:input_type -> com.apple.containerization.sandbox.v3.SetenvRequest
+	34, // 24: com.apple.containerization.sandbox.v3.SandboxContext.Getenv:input_type -> com.apple.containerization.sandbox.v3.GetenvRequest
+	23, // 25: com.apple.containerization.sandbox.v3.SandboxContext.Mkdir:input_type -> com.apple.containerization.sandbox.v3.MkdirRequest
+	36, // 26: com.apple.containerization.sandbox.v3.SandboxContext.Sysctl:input_type -> com.apple.containerization.sandbox.v3.SysctlRequest
+	38, // 27: com.apple.containerization.sandbox.v3.SandboxContext.SetTime:input_type -> com.apple.containerization.sandbox.v3.SetTimeRequest
+	40, // 28: com.apple.containerization.sandbox.v3.SandboxContext.SetupEmulator:input_type -> com.apple.containerization.sandbox.v3.SetupEmulatorRequest
+	25, // 29: com.apple.containerization.sandbox.v3.SandboxContext.WriteFile:input_type -> com.apple.containerization.sandbox.v3.WriteFileRequest
+	27, // 30: com.apple.containerization.sandbox.v3.SandboxContext.Copy:input_type -> com.apple.containerization.sandbox.v3.CopyRequest
+	29, // 31: com.apple.containerization.sandbox.v3.SandboxContext.Stat:input_type -> com.apple.containerization.sandbox.v3.StatRequest
+	5,  // 32: com.apple.containerization.sandbox.v3.SandboxContext.CreateProcess:input_type -> com.apple.containerization.sandbox.v3.CreateProcessRequest
+	13, // 33: com.apple.containerization.sandbox.v3.SandboxContext.DeleteProcess:input_type -> com.apple.containerization.sandbox.v3.DeleteProcessRequest
+	7,  // 34: com.apple.containerization.sandbox.v3.SandboxContext.StartProcess:input_type -> com.apple.containerization.sandbox.v3.StartProcessRequest
+	11, // 35: com.apple.containerization.sandbox.v3.SandboxContext.KillProcess:input_type -> com.apple.containerization.sandbox.v3.KillProcessRequest
+	9,  // 36: com.apple.containerization.sandbox.v3.SandboxContext.WaitProcess:input_type -> com.apple.containerization.sandbox.v3.WaitProcessRequest
+	15, // 37: com.apple.containerization.sandbox.v3.SandboxContext.ResizeProcess:input_type -> com.apple.containerization.sandbox.v3.ResizeProcessRequest
+	17, // 38: com.apple.containerization.sandbox.v3.SandboxContext.CloseProcessStdin:input_type -> com.apple.containerization.sandbox.v3.CloseProcessStdinRequest
+	65, // 39: com.apple.containerization.sandbox.v3.SandboxContext.ContainerStatistics:input_type -> com.apple.containerization.sandbox.v3.ContainerStatisticsRequest
+	42, // 40: com.apple.containerization.sandbox.v3.SandboxContext.ProxyVsock:input_type -> com.apple.containerization.sandbox.v3.ProxyVsockRequest
+	44, // 41: com.apple.containerization.sandbox.v3.SandboxContext.StopVsockProxy:input_type -> com.apple.containerization.sandbox.v3.StopVsockProxyRequest
+	46, // 42: com.apple.containerization.sandbox.v3.SandboxContext.IpLinkSet:input_type -> com.apple.containerization.sandbox.v3.IpLinkSetRequest
+	48, // 43: com.apple.containerization.sandbox.v3.SandboxContext.IpAddrAdd:input_type -> com.apple.containerization.sandbox.v3.IpAddrAddRequest
+	50, // 44: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddLink:input_type -> com.apple.containerization.sandbox.v3.IpRouteAddLinkRequest
+	52, // 45: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddDefault:input_type -> com.apple.containerization.sandbox.v3.IpRouteAddDefaultRequest
+	54, // 46: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureDns:input_type -> com.apple.containerization.sandbox.v3.ConfigureDnsRequest
+	56, // 47: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureHosts:input_type -> com.apple.containerization.sandbox.v3.ConfigureHostsRequest
+	58, // 48: com.apple.containerization.sandbox.v3.SandboxContext.GetNetworkInterfaces:input_type -> com.apple.containerization.sandbox.v3.GetNetworkInterfacesRequest
+	63, // 49: com.apple.containerization.sandbox.v3.SandboxContext.Sync:input_type -> com.apple.containerization.sandbox.v3.SyncRequest
+	61, // 50: com.apple.containerization.sandbox.v3.SandboxContext.Kill:input_type -> com.apple.containerization.sandbox.v3.KillRequest
+	20, // 51: com.apple.containerization.sandbox.v3.SandboxContext.Mount:output_type -> com.apple.containerization.sandbox.v3.MountResponse
+	22, // 52: com.apple.containerization.sandbox.v3.SandboxContext.Umount:output_type -> com.apple.containerization.sandbox.v3.UmountResponse
+	33, // 53: com.apple.containerization.sandbox.v3.SandboxContext.Setenv:output_type -> com.apple.containerization.sandbox.v3.SetenvResponse
+	35, // 54: com.apple.containerization.sandbox.v3.SandboxContext.Getenv:output_type -> com.apple.containerization.sandbox.v3.GetenvResponse
+	24, // 55: com.apple.containerization.sandbox.v3.SandboxContext.Mkdir:output_type -> com.apple.containerization.sandbox.v3.MkdirResponse
+	37, // 56: com.apple.containerization.sandbox.v3.SandboxContext.Sysctl:output_type -> com.apple.containerization.sandbox.v3.SysctlResponse
+	39, // 57: com.apple.containerization.sandbox.v3.SandboxContext.SetTime:output_type -> com.apple.containerization.sandbox.v3.SetTimeResponse
+	41, // 58: com.apple.containerization.sandbox.v3.SandboxContext.SetupEmulator:output_type -> com.apple.containerization.sandbox.v3.SetupEmulatorResponse
+	26, // 59: com.apple.containerization.sandbox.v3.SandboxContext.WriteFile:output_type -> com.apple.containerization.sandbox.v3.WriteFileResponse
+	28, // 60: com.apple.containerization.sandbox.v3.SandboxContext.Copy:output_type -> com.apple.containerization.sandbox.v3.CopyResponse
+	31, // 61: com.apple.containerization.sandbox.v3.SandboxContext.Stat:output_type -> com.apple.containerization.sandbox.v3.StatResponse
+	6,  // 62: com.apple.containerization.sandbox.v3.SandboxContext.CreateProcess:output_type -> com.apple.containerization.sandbox.v3.CreateProcessResponse
+	14, // 63: com.apple.containerization.sandbox.v3.SandboxContext.DeleteProcess:output_type -> com.apple.containerization.sandbox.v3.DeleteProcessResponse
+	8,  // 64: com.apple.containerization.sandbox.v3.SandboxContext.StartProcess:output_type -> com.apple.containerization.sandbox.v3.StartProcessResponse
+	12, // 65: com.apple.containerization.sandbox.v3.SandboxContext.KillProcess:output_type -> com.apple.containerization.sandbox.v3.KillProcessResponse
+	10, // 66: com.apple.containerization.sandbox.v3.SandboxContext.WaitProcess:output_type -> com.apple.containerization.sandbox.v3.WaitProcessResponse
+	16, // 67: com.apple.containerization.sandbox.v3.SandboxContext.ResizeProcess:output_type -> com.apple.containerization.sandbox.v3.ResizeProcessResponse
+	18, // 68: com.apple.containerization.sandbox.v3.SandboxContext.CloseProcessStdin:output_type -> com.apple.containerization.sandbox.v3.CloseProcessStdinResponse
+	66, // 69: com.apple.containerization.sandbox.v3.SandboxContext.ContainerStatistics:output_type -> com.apple.containerization.sandbox.v3.ContainerStatisticsResponse
+	43, // 70: com.apple.containerization.sandbox.v3.SandboxContext.ProxyVsock:output_type -> com.apple.containerization.sandbox.v3.ProxyVsockResponse
+	45, // 71: com.apple.containerization.sandbox.v3.SandboxContext.StopVsockProxy:output_type -> com.apple.containerization.sandbox.v3.StopVsockProxyResponse
+	47, // 72: com.apple.containerization.sandbox.v3.SandboxContext.IpLinkSet:output_type -> com.apple.containerization.sandbox.v3.IpLinkSetResponse
+	49, // 73: com.apple.containerization.sandbox.v3.SandboxContext.IpAddrAdd:output_type -> com.apple.containerization.sandbox.v3.IpAddrAddResponse
+	51, // 74: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddLink:output_type -> com.apple.containerization.sandbox.v3.IpRouteAddLinkResponse
+	53, // 75: com.apple.containerization.sandbox.v3.SandboxContext.IpRouteAddDefault:output_type -> com.apple.containerization.sandbox.v3.IpRouteAddDefaultResponse
+	55, // 76: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureDns:output_type -> com.apple.containerization.sandbox.v3.ConfigureDnsResponse
+	57, // 77: com.apple.containerization.sandbox.v3.SandboxContext.ConfigureHosts:output_type -> com.apple.containerization.sandbox.v3.ConfigureHostsResponse
+	60, // 78: com.apple.containerization.sandbox.v3.SandboxContext.GetNetworkInterfaces:output_type -> com.apple.containerization.sandbox.v3.GetNetworkInterfacesResponse
+	64, // 79: com.apple.containerization.sandbox.v3.SandboxContext.Sync:output_type -> com.apple.containerization.sandbox.v3.SyncResponse
+	62, // 80: com.apple.containerization.sandbox.v3.SandboxContext.Kill:output_type -> com.apple.containerization.sandbox.v3.KillResponse
+	51, // [51:81] is the sub-list for method output_type
+	21, // [21:51] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_sandbox_proto_init() }
@@ -5226,28 +4769,20 @@ func file_sandbox_proto_init() {
 	file_sandbox_proto_msgTypes[9].OneofWrappers = []any{}
 	file_sandbox_proto_msgTypes[11].OneofWrappers = []any{}
 	file_sandbox_proto_msgTypes[13].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[25].OneofWrappers = []any{
-		(*CopyInChunk_Init)(nil),
-		(*CopyInChunk_Data)(nil),
-	}
-	file_sandbox_proto_msgTypes[29].OneofWrappers = []any{
-		(*CopyOutChunk_Init)(nil),
-		(*CopyOutChunk_Data)(nil),
-	}
-	file_sandbox_proto_msgTypes[34].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[37].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[44].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[48].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[56].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[58].OneofWrappers = []any{}
-	file_sandbox_proto_msgTypes[79].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[28].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[31].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[38].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[42].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[50].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[52].OneofWrappers = []any{}
+	file_sandbox_proto_msgTypes[73].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sandbox_proto_rawDesc), len(file_sandbox_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   80,
+			NumMessages:   74,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

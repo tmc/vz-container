@@ -948,14 +948,11 @@ func cmdStats(ctx context.Context, args []string) error {
 // cmdCopy copies files between the host and a running container.
 func cmdCopy(ctx context.Context, args []string) error {
 	fs := commandFlagSet("cp")
-	var compress bool
-	fs.BoolVar(&compress, "z", false, "compress data in transit (gzip)")
-	fs.BoolVar(&compress, "compress", false, "compress data in transit (gzip; alias for -z)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf("usage: vz-container cp [-z] SRC DEST")
+		return fmt.Errorf("usage: vz-container cp SRC DEST")
 	}
 
 	spec, err := parseCpSpec(fs.Arg(0), fs.Arg(1))
@@ -978,9 +975,9 @@ func cmdCopy(ctx context.Context, args []string) error {
 
 	switch spec.Direction {
 	case cpToContainer:
-		return copyIntoContainer(ctx, agent, spec, compress)
+		return copyIntoContainer(ctx, agent, spec)
 	case cpFromContainer:
-		return copyFromContainer(ctx, agent, spec, compress)
+		return copyFromContainer(ctx, agent, spec)
 	default:
 		return fmt.Errorf("unknown copy direction")
 	}
@@ -1031,7 +1028,7 @@ func formatBytes(n uint64) string {
 	return fmt.Sprintf("%.1fPiB", value/unit)
 }
 
-func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, compress bool) error {
+func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
 	info, err := os.Stat(spec.HostPath)
 	if err != nil {
 		return fmt.Errorf("stat source: %w", err)
@@ -1046,7 +1043,7 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, co
 		go func() {
 			pw.CloseWithError(tarcopy.WriteDir(pw, spec.HostPath))
 		}()
-		if err := agent.CopyInWith(ctx, target, CopyInOptions{Archive: true, Compress: compress}, pr); err != nil {
+		if err := agent.CopyInWith(ctx, target, CopyInOptions{Archive: true}, pr); err != nil {
 			pr.CloseWithError(err)
 			return fmt.Errorf("copy archive in: %w", err)
 		}
@@ -1062,7 +1059,6 @@ func copyIntoContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, co
 	return agent.CopyInWith(ctx, target, CopyInOptions{
 		Mode:          uint32(info.Mode().Perm()),
 		CreateParents: true,
-		Compress:      compress,
 	}, f)
 }
 
@@ -1107,7 +1103,7 @@ func isLinuxDir(mode uint32) bool {
 	return mode&linuxSIFMT == linuxSIFDIR
 }
 
-func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, compress bool) error {
+func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec) error {
 	handle := func(info CopyOutInfo, r io.Reader) error {
 		target := spec.HostPath
 		name := info.Name
@@ -1137,9 +1133,6 @@ func copyFromContainer(ctx context.Context, agent *AgentClient, spec *cpSpec, co
 			return fmt.Errorf("close destination: %w", closeErr)
 		}
 		return nil
-	}
-	if compress {
-		return agent.CopyOutToCompressed(ctx, spec.ContainerPath, handle)
 	}
 	return agent.CopyOutTo(ctx, spec.ContainerPath, handle)
 }

@@ -403,9 +403,6 @@ design (one VM per container, an init daemon as PID 1, gRPC over vsock,
 per-container cgroups). Intentional differences that remain, deferred as
 follow-ups:
 
-- **Copy transport.** Apple streams copy archives over a dedicated vsock data
-  port. vz-container currently carries copy traffic over the existing gRPC
-  stream, with optional gzip compression for `cp`.
 - **Rootfs storage.** Apple centers block-image workflows. vz-container defaults
   to unpacked OCI layers shared over virtiofs and offers `--rootfs ext4` as an
   opt-in block-device mode built by the pure-Go formatter in `internal/ext4`,

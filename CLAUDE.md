@@ -151,13 +151,10 @@ and the package docs as the source of truth when details drift.
       (`scripts/bootstrap-kernel.sh`, `make kernel`, reproducible initrd)
 - [x] Rootfs caching (idempotent, atomic `BuildRootfs`); lazy layer loading
       still deferred
-- [x] Optional `cp` compression (`-z`/`--compress`, gzip over the gRPC stream)
 - [x] Pure-Go ext4 formatter (`internal/ext4`) — removes the e2fsprogs dependency
 
 ### Deferred Apple-alignment follow-ups
 
-- **Copy compression codec.** `cp -z` now gzips the stream; zstd and Apple's
-  dedicated-vsock-data-port pax transport remain deferred until measured.
 - **Lazy layer loading.** Rootfs is now cached and built atomically, but layers
   are still unpacked eagerly; FUSE/overlay-style lazy loading is deferred.
 - **Dedicated-address networking** (host-only/bridged/vmnet) is wired but
