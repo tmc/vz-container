@@ -264,19 +264,8 @@ func (s *SandboxServer) Getenv(ctx context.Context, req *pb.GetenvRequest) (*pb.
 func (s *SandboxServer) Sysctl(ctx context.Context, req *pb.SysctlRequest) (*pb.SysctlResponse, error) {
 	log.Printf("Sysctl: %d settings", len(req.Settings))
 
-	for key, value := range req.Settings {
-		// Convert sysctl key to /proc/sys path
-		// e.g., "net.ipv4.ip_forward" -> "/proc/sys/net/ipv4/ip_forward"
-		path := "/proc/sys/" + key
-		for i := 0; i < len(path); i++ {
-			if path[i] == '.' {
-				path = path[:i] + "/" + path[i+1:]
-			}
-		}
-
-		if err := os.WriteFile(path, []byte(value), 0644); err != nil {
-			return nil, fmt.Errorf("sysctl %s: %w", key, err)
-		}
+	if err := writeSysctls("/proc/sys", req.Settings); err != nil {
+		return nil, status.Errorf(codes.Internal, "sysctl: failed to set sysctl: %v", err)
 	}
 
 	return &pb.SysctlResponse{}, nil
