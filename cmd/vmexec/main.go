@@ -81,6 +81,15 @@ func cmdRun(args []string) error {
 	// Set up the container environment
 	rootfs := rootfsPath(bundlePath, spec.Root.Path)
 
+	if err := setupNamespaces(spec.Linux.Namespaces); err != nil {
+		return err
+	}
+	if spec.Hostname != "" {
+		if err := unix.Sethostname([]byte(spec.Hostname)); err != nil {
+			return fmt.Errorf("set hostname: %w", err)
+		}
+	}
+
 	// Prepare and mount rootfs
 	if err := prepareRoot(rootfs, spec.Root.Readonly); err != nil {
 		return fmt.Errorf("prepare root: %w", err)

@@ -13,6 +13,10 @@ import (
 
 // prepareRoot makes the rootfs a mount point and optionally read-only.
 func prepareRoot(rootfs string, readonly bool) error {
+	if err := unix.Mount("", "/", "", unix.MS_SLAVE|unix.MS_REC, ""); err != nil {
+		return fmt.Errorf("mount slave: %w", err)
+	}
+
 	// Make rootfs a mount point (bind mount to self)
 	if err := unix.Mount(rootfs, rootfs, "", unix.MS_BIND|unix.MS_REC, ""); err != nil {
 		return fmt.Errorf("bind mount rootfs: %w", err)

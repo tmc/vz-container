@@ -4,10 +4,11 @@ package main
 
 // OCISpec is a minimal OCI runtime spec (config.json).
 type OCISpec struct {
-	Root    OCIRoot    `json:"root"`
-	Process OCIProcess `json:"process"`
-	Mounts  []OCIMount `json:"mounts"`
-	Linux   OCILinux   `json:"linux"`
+	Root     OCIRoot    `json:"root"`
+	Process  OCIProcess `json:"process"`
+	Hostname string     `json:"hostname,omitempty"`
+	Mounts   []OCIMount `json:"mounts"`
+	Linux    OCILinux   `json:"linux"`
 }
 
 // OCIRoot describes the container's root filesystem.
@@ -18,13 +19,13 @@ type OCIRoot struct {
 
 // OCIProcess describes the process to run inside the container.
 type OCIProcess struct {
-	Terminal     bool              `json:"terminal"`
-	User         OCIUser           `json:"user"`
-	Args         []string          `json:"args"`
-	Env          []string          `json:"env"`
-	Cwd          string            `json:"cwd"`
-	Capabilities *OCICapabilities  `json:"capabilities,omitempty"`
-	Rlimits      []OCIRlimit       `json:"rlimits,omitempty"`
+	Terminal     bool             `json:"terminal"`
+	User         OCIUser          `json:"user"`
+	Args         []string         `json:"args"`
+	Env          []string         `json:"env"`
+	Cwd          string           `json:"cwd"`
+	Capabilities *OCICapabilities `json:"capabilities,omitempty"`
+	Rlimits      []OCIRlimit      `json:"rlimits,omitempty"`
 }
 
 // OCIUser describes the user identity for a process.
@@ -60,8 +61,15 @@ type OCIMount struct {
 
 // OCILinux contains Linux-specific configuration.
 type OCILinux struct {
-	Sysctl    map[string]string `json:"sysctl,omitempty"`
-	Resources *OCIResources     `json:"resources,omitempty"`
+	Sysctl     map[string]string `json:"sysctl,omitempty"`
+	Resources  *OCIResources     `json:"resources,omitempty"`
+	Namespaces []OCINamespace    `json:"namespaces,omitempty"`
+}
+
+// OCINamespace describes a Linux namespace entry.
+type OCINamespace struct {
+	Type string `json:"type"`
+	Path string `json:"path,omitempty"`
 }
 
 // OCIResources describes cgroup resource limits.
