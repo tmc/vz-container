@@ -139,7 +139,9 @@ func cmdRunChild(args []string) error {
 	}
 
 	// Set up device symlinks (/dev/fd, /dev/stdin, etc.)
-	setDevSymlinks(rootfs)
+	if err := setDevSymlinks(rootfs); err != nil {
+		return fmt.Errorf("set dev symlinks: %w", err)
+	}
 
 	// Pivot root
 	if err := pivotRoot(rootfs); err != nil {

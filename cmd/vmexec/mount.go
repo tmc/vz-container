@@ -207,17 +207,21 @@ func parseMountOptions(options []string) (uintptr, string) {
 }
 
 // setDevSymlinks creates standard /dev symlinks.
-func setDevSymlinks(rootfs string) {
+func setDevSymlinks(rootfs string) error {
 	links := [][2]string{
 		{"/proc/self/fd", "/dev/fd"},
 		{"/proc/self/fd/0", "/dev/stdin"},
 		{"/proc/self/fd/1", "/dev/stdout"},
 		{"/proc/self/fd/2", "/dev/stderr"},
+		{"/dev/rtc0", "/dev/rtc"},
 	}
 	for _, link := range links {
 		target := filepath.Join(rootfs, link[1])
-		os.Symlink(link[0], target)
+		if err := os.Symlink(link[0], target); err != nil && !os.IsExist(err) {
+			return fmt.Errorf("symlink %s to %s: %w", link[1], link[0], err)
+		}
 	}
+	return nil
 }
 
 // pivotRoot switches the root filesystem to rootfs.

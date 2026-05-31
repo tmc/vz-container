@@ -31,6 +31,39 @@ func TestConfigureConsoleSetsPtmxSymlink(t *testing.T) {
 	}
 }
 
+func TestSetDevSymlinks(t *testing.T) {
+	root := t.TempDir()
+	dev := filepath.Join(root, "dev")
+	if err := os.MkdirAll(dev, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := setDevSymlinks(root); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		path string
+		want string
+	}{
+		{path: "fd", want: "/proc/self/fd"},
+		{path: "stdin", want: "/proc/self/fd/0"},
+		{path: "stdout", want: "/proc/self/fd/1"},
+		{path: "stderr", want: "/proc/self/fd/2"},
+		{path: "rtc", want: "/dev/rtc0"},
+	}
+	for _, tt := range tests {
+		got, err := os.Readlink(filepath.Join(dev, tt.path))
+		if err != nil {
+			t.Fatalf("readlink %s: %v", tt.path, err)
+		}
+		if got != tt.want {
+			t.Fatalf("%s = %q, want %q", tt.path, got, tt.want)
+		}
+	}
+	if err := setDevSymlinks(root); err != nil {
+		t.Fatalf("second setDevSymlinks: %v", err)
+	}
+}
+
 func TestReopenDevNullFDs(t *testing.T) {
 	devNull, err := os.OpenFile("/dev/null", os.O_RDWR, 0)
 	if err != nil {
