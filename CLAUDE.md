@@ -24,14 +24,15 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
 │  - VZVirtioBlockDeviceConfiguration for rootfs     │
 │  - VZVirtioFileSystemDeviceConfiguration for mounts │
 ├─────────────────────────────────────────────────────┤
-│  Communication Layer (vsock.go)                     │
+│  Communication Layer (agent.go, vsock.go, proto/)   │
 │  - VZVirtioSocketDevice for host-guest comms       │
-│  - JSON protocol for exec, signals, stdio          │
+│  - gRPC control plane over vsock                    │
+│  - Dedicated vsock ports for stdio/data relays      │
 ├─────────────────────────────────────────────────────┤
-│  OCI Layer (TODO: from session 23B6)               │
+│  OCI Layer (oci.go, rootfs.go)                      │
 │  - Registry client for image pulling               │
 │  - Layer deduplication and caching                 │
-│  - EXT4 rootfs unpacker                            │
+│  - Directory and EXT4 rootfs builders              │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -102,45 +103,35 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
 
 ## Vsock Protocol
 
-Host-guest communication uses JSON messages over vsock:
+Host-guest control traffic uses the `sandbox.v3` gRPC service in
+`proto/sandbox.proto` over vsock port 1024. The host-side client is in
+`agent.go`; the guest-side server runs in `cmd/vminitd`.
 
-```go
-// Message types
-const (
-    MsgTypeExec   = "exec"   // Execute command
-    MsgTypeSignal = "signal" // Send signal
-    MsgTypeResize = "resize" // TTY resize
-    MsgTypeExit   = "exit"   // Process exited
-    MsgTypeStdin  = "stdin"  // Stdin data
-    MsgTypeStdout = "stdout" // Stdout data
-    MsgTypeStderr = "stderr" // Stderr data
-)
-
-// Wire format: 4-byte length prefix + JSON payload
-```
+Process stdio, copy streams, and proxy traffic use dedicated vsock ports or
+guest Unix-socket bridges negotiated by the control service. The old JSON
+message protocol is no longer the runtime control plane.
 
 ## Guest Init Process
 
 The container init process runs inside the VM:
 1. Mount proc, sys, dev filesystems
 2. Set up networking (dhcp or static from metadata)
-3. Listen on vsock for exec requests
-4. Fork/exec container processes
-5. Handle signals and zombie reaping
+3. Listen on vsock for the sandbox gRPC service
+4. Fork/exec container processes and relay stdio
+5. Handle copy, stats, signals, proxies, and zombie reaping
 
 ## Dependencies
 
-- github.com/tmc/appledocs/generated/virtualization - VZ bindings
-- github.com/tmc/appledocs/generated/foundation - Foundation types
-- OCI image handling (TODO: integrate from session 23B6 work)
+- github.com/tmc/apple/x/vzkit - VZ helper layer and Apple bindings
+- github.com/mdlayher/vsock - vsock support
+- google.golang.org/grpc and google.golang.org/protobuf - guest control plane
+- github.com/creack/pty - PTY support
+- github.com/insomniacslk/dhcp and github.com/jsimonetti/rtnetlink - guest networking
 
 ## Collaboration Notes
 
-This example is being developed collaboratively:
-- **Session 29FC**: VZ VM configuration, vsock protocol, CLI
-- **Session 23B6**: OCI registry client, EXT4 unpacker, image handling
-
-The two components will merge to create a complete container runtime.
+This file is a compact implementation map. Treat README.md, proto/sandbox.proto,
+and the package docs as the source of truth when details drift.
 
 ## TODO
 
