@@ -10,18 +10,35 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// LinkSetUp brings a network interface up by name.
-func (s *Session) LinkSetUp(name string) error {
+// LinkSet applies link state and optional MTU to a network interface by name.
+func (s *Session) LinkSet(name string, up bool, mtu *uint32) error {
 	iface, err := net.InterfaceByName(name)
 	if err != nil {
 		return fmt.Errorf("interface %s: %w", name, err)
 	}
-	return s.conn.Link.Set(&rtnetlink.LinkMessage{
+	return s.conn.Link.Set(linkSetMessage(uint32(iface.Index), up, mtu))
+}
+
+// LinkSetUp brings a network interface up by name.
+func (s *Session) LinkSetUp(name string) error {
+	return s.LinkSet(name, true, nil)
+}
+
+func linkSetMessage(index uint32, up bool, mtu *uint32) *rtnetlink.LinkMessage {
+	flags := uint32(0)
+	if up {
+		flags = unix.IFF_UP
+	}
+	msg := &rtnetlink.LinkMessage{
 		Family: unix.AF_UNSPEC,
-		Index:  uint32(iface.Index),
-		Flags:  unix.IFF_UP,
-		Change: unix.IFF_UP,
-	})
+		Index:  index,
+		Flags:  flags,
+		Change: ^uint32(0),
+	}
+	if mtu != nil {
+		msg.Attributes = &rtnetlink.LinkAttributes{MTU: *mtu}
+	}
+	return msg
 }
 
 // LinkSetMTU sets the MTU of a network interface.

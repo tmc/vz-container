@@ -89,12 +89,17 @@ func configureDNS(nameservers []string) error {
 
 // LinkSetUp brings a network interface up.
 func LinkSetUp(name string) error {
+	return LinkSet(name, true, nil)
+}
+
+// LinkSet applies link state and optional MTU to a network interface.
+func LinkSet(name string, up bool, mtu *uint32) error {
 	nl, err := netlink.Open()
 	if err != nil {
 		return err
 	}
 	defer nl.Close()
-	return nl.LinkSetUp(name)
+	return nl.LinkSet(name, up, mtu)
 }
 
 // LinkSetMTU sets the MTU of a network interface.

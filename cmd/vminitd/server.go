@@ -302,16 +302,8 @@ func (s *SandboxServer) IpLinkSet(ctx context.Context, req *pb.IpLinkSetRequest)
 	iface := req.GetInterface()
 	log.Printf("IpLinkSet: %s up=%v mtu=%d", iface, req.Up, mtu)
 
-	if req.Up {
-		if err := LinkSetUp(iface); err != nil {
-			return nil, fmt.Errorf("link set up: %w", err)
-		}
-	}
-
-	if mtu > 0 {
-		if err := LinkSetMTU(iface, int(mtu)); err != nil {
-			return nil, fmt.Errorf("link set mtu: %w", err)
-		}
+	if err := LinkSet(iface, req.Up, req.Mtu); err != nil {
+		return nil, fmt.Errorf("link set: %w", err)
 	}
 
 	return &pb.IpLinkSetResponse{}, nil
