@@ -17,6 +17,7 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/mdlayher/vsock"
+	"google.golang.org/grpc/codes"
 
 	"github.com/tmc/vz-container/internal/cgroup"
 )
@@ -157,6 +158,9 @@ func (s *ProcessSupervisor) AddProcess(proc *ManagedProcess) error {
 	defer s.mu.Unlock()
 
 	key := processKey(proc.ContainerID, proc.ID)
+	if _, ok := s.processes[key]; ok {
+		return processErrorf(codes.AlreadyExists, "process %s already exists", key)
+	}
 	proc.exitCh = make(chan processExitStatus, 1)
 	s.processes[key] = proc
 	return nil
@@ -170,23 +174,42 @@ func (s *ProcessSupervisor) GetProcess(containerID, processID string) (*ManagedP
 	key := processKey(containerID, processID)
 	proc, ok := s.processes[key]
 	if !ok {
-		return nil, fmt.Errorf("process not found: %s", key)
+		return nil, s.processLookupErrorLocked(containerID, processID)
 	}
 	return proc, nil
+}
+
+func (s *ProcessSupervisor) processLookupErrorLocked(containerID, processID string) error {
+	if s.containerExistsLocked(containerID) {
+		return processErrorf(codes.FailedPrecondition, "exec %s does not exist in container %s", processID, containerID)
+	}
+	return processErrorf(codes.NotFound, "container %s not found", containerID)
+}
+
+func (s *ProcessSupervisor) containerExistsLocked(containerID string) bool {
+	prefix := containerID + "/"
+	for key := range s.processes {
+		if strings.HasPrefix(key, prefix) {
+			return true
+		}
+	}
+	_, ok := s.cgroups[containerID]
+	return ok
 }
 
 // DeleteProcess removes a process from tracking after ensuring it is no longer
 // running and its stdio connections are closed. If the process is still alive
 // it is sent SIGKILL. Once a container has no remaining tracked processes its
 // cgroup is removed.
-func (s *ProcessSupervisor) DeleteProcess(containerID, processID string) {
+func (s *ProcessSupervisor) DeleteProcess(containerID, processID string) error {
 	key := processKey(containerID, processID)
 
 	s.mu.Lock()
 	proc, ok := s.processes[key]
 	if !ok {
+		err := s.processLookupErrorLocked(containerID, processID)
 		s.mu.Unlock()
-		return
+		return err
 	}
 	delete(s.processes, key)
 	s.mu.Unlock()
@@ -207,6 +230,7 @@ func (s *ProcessSupervisor) DeleteProcess(containerID, processID string) {
 
 	// Tear down the container cgroup once nothing references it anymore.
 	s.removeCgroup(containerID)
+	return nil
 }
 
 // CountProcesses returns the number of tracked processes for a container.
@@ -877,7 +901,7 @@ func (s *ProcessSupervisor) KillProcess(containerID, processID string, sig sysca
 	defer proc.mu.Unlock()
 
 	if proc.cmd == nil || proc.cmd.Process == nil {
-		return 0, fmt.Errorf("process not started")
+		return 0, processErrorf(codes.FailedPrecondition, "process %s/%s not started", containerID, processID)
 	}
 
 	pid := proc.cmd.Process.Pid
@@ -901,7 +925,7 @@ func (s *ProcessSupervisor) ResizeProcess(containerID, processID string, rows, c
 	defer proc.mu.Unlock()
 
 	if proc.pty == nil {
-		return fmt.Errorf("process has no pty")
+		return processErrorf(codes.Unimplemented, "resize not supported")
 	}
 
 	return pty.Setsize(proc.pty, &pty.Winsize{

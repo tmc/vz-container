@@ -88,7 +88,7 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 	}
 
 	if err := s.supervisor.AddProcess(proc); err != nil {
-		return nil, fmt.Errorf("add process: %w", err)
+		return nil, processStatusError(fmt.Errorf("add process: %w", err))
 	}
 	return &pb.CreateProcessResponse{}, nil
 }
@@ -103,7 +103,7 @@ func (s *SandboxServer) StartProcess(ctx context.Context, req *pb.StartProcessRe
 
 	pid, err := s.supervisor.StartProcess(containerID, req.Id)
 	if err != nil {
-		return nil, err
+		return nil, processStatusError(err)
 	}
 
 	return &pb.StartProcessResponse{Pid: int32(pid)}, nil
@@ -119,7 +119,7 @@ func (s *SandboxServer) WaitProcess(ctx context.Context, req *pb.WaitProcessRequ
 
 	status, err := s.supervisor.WaitProcess(containerID, req.Id, 0)
 	if err != nil {
-		return nil, err
+		return nil, processStatusError(err)
 	}
 
 	return &pb.WaitProcessResponse{
@@ -138,7 +138,7 @@ func (s *SandboxServer) KillProcess(ctx context.Context, req *pb.KillProcessRequ
 
 	result, err := s.supervisor.KillProcess(containerID, req.Id, syscall.Signal(req.Signal))
 	if err != nil {
-		return nil, err
+		return nil, processStatusError(err)
 	}
 
 	return &pb.KillProcessResponse{Result: int32(result)}, nil
@@ -152,7 +152,9 @@ func (s *SandboxServer) DeleteProcess(ctx context.Context, req *pb.DeleteProcess
 	}
 	log.Printf("DeleteProcess: id=%s container=%s", req.Id, containerID)
 
-	s.supervisor.DeleteProcess(containerID, req.Id)
+	if err := s.supervisor.DeleteProcess(containerID, req.Id); err != nil {
+		return nil, processStatusError(err)
+	}
 	return &pb.DeleteProcessResponse{}, nil
 }
 
@@ -165,7 +167,7 @@ func (s *SandboxServer) ResizeProcess(ctx context.Context, req *pb.ResizeProcess
 	log.Printf("ResizeProcess: id=%s rows=%d cols=%d", req.Id, req.Rows, req.Columns)
 
 	if err := s.supervisor.ResizeProcess(containerID, req.Id, int(req.Rows), int(req.Columns)); err != nil {
-		return nil, err
+		return nil, processStatusError(err)
 	}
 
 	return &pb.ResizeProcessResponse{}, nil
@@ -180,7 +182,7 @@ func (s *SandboxServer) CloseProcessStdin(ctx context.Context, req *pb.CloseProc
 	log.Printf("CloseProcessStdin: id=%s", req.Id)
 
 	if err := s.supervisor.CloseProcessStdin(containerID, req.Id); err != nil {
-		return nil, err
+		return nil, processStatusError(err)
 	}
 
 	return &pb.CloseProcessStdinResponse{}, nil

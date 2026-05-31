@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"testing"
 
 	"google.golang.org/grpc/codes"
@@ -39,5 +40,15 @@ func TestRequiredContainerID(t *testing.T) {
 				t.Fatalf("requiredContainerID() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestProcessStatusError(t *testing.T) {
+	err := processStatusError(fmt.Errorf("wrap: %w", processErrorf(codes.NotFound, "container ctr not found")))
+	if code := status.Code(err); code != codes.NotFound {
+		t.Fatalf("processStatusError code = %v, want %v", code, codes.NotFound)
+	}
+	if got, want := status.Convert(err).Message(), "wrap: container ctr not found"; got != want {
+		t.Fatalf("processStatusError message = %q, want %q", got, want)
 	}
 }
