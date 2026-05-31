@@ -82,20 +82,20 @@ service SandboxContext {
 
 // Stdio port allocation for process IO.
 message Stdio {
-  optional int32 stdin_port = 1;
-  optional int32 stdout_port = 2;
-  optional int32 stderr_port = 3;
+  optional int32 stdinPort = 1;
+  optional int32 stdoutPort = 2;
+  optional int32 stderrPort = 3;
 }
 
 // Process lifecycle messages.
 
 message CreateProcessRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
   optional uint32 stdin = 3;
   optional uint32 stdout = 4;
   optional uint32 stderr = 5;
-  optional string oci_runtime_path = 6;
+  optional string ociRuntimePath = 6;
   bytes configuration = 7;
   optional bytes options = 8;
 }
@@ -103,7 +103,7 @@ message CreateProcessResponse {}
 
 message StartProcessRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
 }
 message StartProcessResponse {
   int32 pid = 1;
@@ -111,16 +111,16 @@ message StartProcessResponse {
 
 message WaitProcessRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
 }
 message WaitProcessResponse {
-  int32 exit_code = 1;
+  int32 exitCode = 1;
   google.protobuf.Timestamp exited_at = 2;
 }
 
 message KillProcessRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
   int32 signal = 3;
 }
 message KillProcessResponse {
@@ -129,13 +129,13 @@ message KillProcessResponse {
 
 message DeleteProcessRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
 }
 message DeleteProcessResponse {}
 
 message ResizeProcessRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
   uint32 rows = 3;
   uint32 columns = 4;
 }
@@ -143,7 +143,7 @@ message ResizeProcessResponse {}
 
 message CloseProcessStdinRequest {
   string id = 1;
-  optional string container_id = 2;
+  optional string containerID = 2;
 }
 message CloseProcessStdinResponse {}
 

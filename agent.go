@@ -178,7 +178,7 @@ func (a *AgentClient) CreateProcess(ctx context.Context, req *pb.CreateProcessRe
 func (a *AgentClient) StartProcess(ctx context.Context, id, containerID string) (int32, error) {
 	resp, err := a.client.StartProcess(ctx, &pb.StartProcessRequest{
 		Id:          id,
-		ContainerId: &containerID,
+		ContainerID: &containerID,
 	})
 	if err != nil {
 		return 0, err
@@ -190,7 +190,7 @@ func (a *AgentClient) StartProcess(ctx context.Context, id, containerID string) 
 func (a *AgentClient) WaitProcess(ctx context.Context, id, containerID string) (int32, error) {
 	resp, err := a.client.WaitProcess(ctx, &pb.WaitProcessRequest{
 		Id:          id,
-		ContainerId: &containerID,
+		ContainerID: &containerID,
 	})
 	if err != nil {
 		return -1, err
@@ -202,7 +202,7 @@ func (a *AgentClient) WaitProcess(ctx context.Context, id, containerID string) (
 func (a *AgentClient) KillProcess(ctx context.Context, id, containerID string, signal int32) error {
 	_, err := a.client.KillProcess(ctx, &pb.KillProcessRequest{
 		Id:          id,
-		ContainerId: &containerID,
+		ContainerID: &containerID,
 		Signal:      signal,
 	})
 	return err
@@ -212,7 +212,7 @@ func (a *AgentClient) KillProcess(ctx context.Context, id, containerID string, s
 func (a *AgentClient) DeleteProcess(ctx context.Context, id, containerID string) error {
 	_, err := a.client.DeleteProcess(ctx, &pb.DeleteProcessRequest{
 		Id:          id,
-		ContainerId: &containerID,
+		ContainerID: &containerID,
 	})
 	return err
 }
@@ -221,7 +221,7 @@ func (a *AgentClient) DeleteProcess(ctx context.Context, id, containerID string)
 func (a *AgentClient) CloseProcessStdin(ctx context.Context, id, containerID string) error {
 	_, err := a.client.CloseProcessStdin(ctx, &pb.CloseProcessStdinRequest{
 		Id:          id,
-		ContainerId: &containerID,
+		ContainerID: &containerID,
 	})
 	return err
 }
@@ -290,7 +290,7 @@ func (a *AgentClient) ContainerStatistics(ctx context.Context, ids []string, cat
 func (a *AgentClient) SetWindowSize(ctx context.Context, processID, containerID string, rows, cols uint16) error {
 	_, err := a.client.ResizeProcess(ctx, &pb.ResizeProcessRequest{
 		Id:          processID,
-		ContainerId: &containerID,
+		ContainerID: &containerID,
 		Rows:        uint32(rows),
 		Columns:     uint32(cols),
 	})

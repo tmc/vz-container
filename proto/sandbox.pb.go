@@ -228,9 +228,9 @@ func (ProxyVsockRequest_Action) EnumDescriptor() ([]byte, []int) {
 // Stdio port allocation for process IO.
 type Stdio struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	StdinPort     *int32                 `protobuf:"varint,1,opt,name=stdin_port,json=stdinPort,proto3,oneof" json:"stdin_port,omitempty"`
-	StdoutPort    *int32                 `protobuf:"varint,2,opt,name=stdout_port,json=stdoutPort,proto3,oneof" json:"stdout_port,omitempty"`
-	StderrPort    *int32                 `protobuf:"varint,3,opt,name=stderr_port,json=stderrPort,proto3,oneof" json:"stderr_port,omitempty"`
+	StdinPort     *int32                 `protobuf:"varint,1,opt,name=stdinPort,proto3,oneof" json:"stdinPort,omitempty"`
+	StdoutPort    *int32                 `protobuf:"varint,2,opt,name=stdoutPort,proto3,oneof" json:"stdoutPort,omitempty"`
+	StderrPort    *int32                 `protobuf:"varint,3,opt,name=stderrPort,proto3,oneof" json:"stderrPort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -289,11 +289,11 @@ func (x *Stdio) GetStderrPort() int32 {
 type CreateProcessRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId    *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID    *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	Stdin          *uint32                `protobuf:"varint,3,opt,name=stdin,proto3,oneof" json:"stdin,omitempty"`
 	Stdout         *uint32                `protobuf:"varint,4,opt,name=stdout,proto3,oneof" json:"stdout,omitempty"`
 	Stderr         *uint32                `protobuf:"varint,5,opt,name=stderr,proto3,oneof" json:"stderr,omitempty"`
-	OciRuntimePath *string                `protobuf:"bytes,6,opt,name=oci_runtime_path,json=ociRuntimePath,proto3,oneof" json:"oci_runtime_path,omitempty"`
+	OciRuntimePath *string                `protobuf:"bytes,6,opt,name=ociRuntimePath,proto3,oneof" json:"ociRuntimePath,omitempty"`
 	Configuration  []byte                 `protobuf:"bytes,7,opt,name=configuration,proto3" json:"configuration,omitempty"`
 	Options        []byte                 `protobuf:"bytes,8,opt,name=options,proto3,oneof" json:"options,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -337,9 +337,9 @@ func (x *CreateProcessRequest) GetId() string {
 	return ""
 }
 
-func (x *CreateProcessRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *CreateProcessRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
@@ -425,7 +425,7 @@ func (*CreateProcessResponse) Descriptor() ([]byte, []int) {
 type StartProcessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId   *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID   *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -467,9 +467,9 @@ func (x *StartProcessRequest) GetId() string {
 	return ""
 }
 
-func (x *StartProcessRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *StartProcessRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
@@ -521,7 +521,7 @@ func (x *StartProcessResponse) GetPid() int32 {
 type WaitProcessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId   *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID   *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -563,16 +563,16 @@ func (x *WaitProcessRequest) GetId() string {
 	return ""
 }
 
-func (x *WaitProcessRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *WaitProcessRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
 
 type WaitProcessResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ExitCode      int32                  `protobuf:"varint,1,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	ExitCode      int32                  `protobuf:"varint,1,opt,name=exitCode,proto3" json:"exitCode,omitempty"`
 	ExitedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=exited_at,json=exitedAt,proto3" json:"exited_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -625,7 +625,7 @@ func (x *WaitProcessResponse) GetExitedAt() *timestamppb.Timestamp {
 type KillProcessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId   *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID   *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	Signal        int32                  `protobuf:"varint,3,opt,name=signal,proto3" json:"signal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -668,9 +668,9 @@ func (x *KillProcessRequest) GetId() string {
 	return ""
 }
 
-func (x *KillProcessRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *KillProcessRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
@@ -729,7 +729,7 @@ func (x *KillProcessResponse) GetResult() int32 {
 type DeleteProcessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId   *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID   *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -771,9 +771,9 @@ func (x *DeleteProcessRequest) GetId() string {
 	return ""
 }
 
-func (x *DeleteProcessRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *DeleteProcessRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
@@ -817,7 +817,7 @@ func (*DeleteProcessResponse) Descriptor() ([]byte, []int) {
 type ResizeProcessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId   *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID   *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	Rows          uint32                 `protobuf:"varint,3,opt,name=rows,proto3" json:"rows,omitempty"`
 	Columns       uint32                 `protobuf:"varint,4,opt,name=columns,proto3" json:"columns,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -861,9 +861,9 @@ func (x *ResizeProcessRequest) GetId() string {
 	return ""
 }
 
-func (x *ResizeProcessRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *ResizeProcessRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
@@ -921,7 +921,7 @@ func (*ResizeProcessResponse) Descriptor() ([]byte, []int) {
 type CloseProcessStdinRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ContainerId   *string                `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3,oneof" json:"container_id,omitempty"`
+	ContainerID   *string                `protobuf:"bytes,2,opt,name=containerID,proto3,oneof" json:"containerID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -963,9 +963,9 @@ func (x *CloseProcessStdinRequest) GetId() string {
 	return ""
 }
 
-func (x *CloseProcessStdinRequest) GetContainerId() string {
-	if x != nil && x.ContainerId != nil {
-		return *x.ContainerId
+func (x *CloseProcessStdinRequest) GetContainerID() string {
+	if x != nil && x.ContainerID != nil {
+		return *x.ContainerID
 	}
 	return ""
 }
@@ -4617,70 +4617,72 @@ var File_sandbox_proto protoreflect.FileDescriptor
 
 const file_sandbox_proto_rawDesc = "" +
 	"\n" +
-	"\rsandbox.proto\x12%com.apple.containerization.sandbox.v3\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x01\n" +
-	"\x05Stdio\x12\"\n" +
+	"\rsandbox.proto\x12%com.apple.containerization.sandbox.v3\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\x01\n" +
+	"\x05Stdio\x12!\n" +
+	"\tstdinPort\x18\x01 \x01(\x05H\x00R\tstdinPort\x88\x01\x01\x12#\n" +
 	"\n" +
-	"stdin_port\x18\x01 \x01(\x05H\x00R\tstdinPort\x88\x01\x01\x12$\n" +
-	"\vstdout_port\x18\x02 \x01(\x05H\x01R\n" +
-	"stdoutPort\x88\x01\x01\x12$\n" +
-	"\vstderr_port\x18\x03 \x01(\x05H\x02R\n" +
-	"stderrPort\x88\x01\x01B\r\n" +
-	"\v_stdin_portB\x0e\n" +
-	"\f_stdout_portB\x0e\n" +
-	"\f_stderr_port\"\xe9\x02\n" +
+	"stdoutPort\x18\x02 \x01(\x05H\x01R\n" +
+	"stdoutPort\x88\x01\x01\x12#\n" +
+	"\n" +
+	"stderrPort\x18\x03 \x01(\x05H\x02R\n" +
+	"stderrPort\x88\x01\x01B\f\n" +
+	"\n" +
+	"_stdinPortB\r\n" +
+	"\v_stdoutPortB\r\n" +
+	"\v_stderrPort\"\xe3\x02\n" +
 	"\x14CreateProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01\x12\x19\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01\x12\x19\n" +
 	"\x05stdin\x18\x03 \x01(\rH\x01R\x05stdin\x88\x01\x01\x12\x1b\n" +
 	"\x06stdout\x18\x04 \x01(\rH\x02R\x06stdout\x88\x01\x01\x12\x1b\n" +
-	"\x06stderr\x18\x05 \x01(\rH\x03R\x06stderr\x88\x01\x01\x12-\n" +
-	"\x10oci_runtime_path\x18\x06 \x01(\tH\x04R\x0eociRuntimePath\x88\x01\x01\x12$\n" +
+	"\x06stderr\x18\x05 \x01(\rH\x03R\x06stderr\x88\x01\x01\x12+\n" +
+	"\x0eociRuntimePath\x18\x06 \x01(\tH\x04R\x0eociRuntimePath\x88\x01\x01\x12$\n" +
 	"\rconfiguration\x18\a \x01(\fR\rconfiguration\x12\x1d\n" +
-	"\aoptions\x18\b \x01(\fH\x05R\aoptions\x88\x01\x01B\x0f\n" +
-	"\r_container_idB\b\n" +
+	"\aoptions\x18\b \x01(\fH\x05R\aoptions\x88\x01\x01B\x0e\n" +
+	"\f_containerIDB\b\n" +
 	"\x06_stdinB\t\n" +
 	"\a_stdoutB\t\n" +
-	"\a_stderrB\x13\n" +
-	"\x11_oci_runtime_pathB\n" +
+	"\a_stderrB\x11\n" +
+	"\x0f_ociRuntimePathB\n" +
 	"\n" +
 	"\b_options\"\x17\n" +
-	"\x15CreateProcessResponse\"^\n" +
+	"\x15CreateProcessResponse\"\\\n" +
 	"\x13StartProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01B\x0f\n" +
-	"\r_container_id\"(\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01B\x0e\n" +
+	"\f_containerID\"(\n" +
 	"\x14StartProcessResponse\x12\x10\n" +
-	"\x03pid\x18\x01 \x01(\x05R\x03pid\"]\n" +
+	"\x03pid\x18\x01 \x01(\x05R\x03pid\"[\n" +
 	"\x12WaitProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01B\x0f\n" +
-	"\r_container_id\"k\n" +
-	"\x13WaitProcessResponse\x12\x1b\n" +
-	"\texit_code\x18\x01 \x01(\x05R\bexitCode\x127\n" +
-	"\texited_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bexitedAt\"u\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01B\x0e\n" +
+	"\f_containerID\"j\n" +
+	"\x13WaitProcessResponse\x12\x1a\n" +
+	"\bexitCode\x18\x01 \x01(\x05R\bexitCode\x127\n" +
+	"\texited_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bexitedAt\"s\n" +
 	"\x12KillProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01\x12\x16\n" +
-	"\x06signal\x18\x03 \x01(\x05R\x06signalB\x0f\n" +
-	"\r_container_id\"-\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01\x12\x16\n" +
+	"\x06signal\x18\x03 \x01(\x05R\x06signalB\x0e\n" +
+	"\f_containerID\"-\n" +
 	"\x13KillProcessResponse\x12\x16\n" +
-	"\x06result\x18\x01 \x01(\x05R\x06result\"_\n" +
+	"\x06result\x18\x01 \x01(\x05R\x06result\"]\n" +
 	"\x14DeleteProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01B\x0f\n" +
-	"\r_container_id\"\x17\n" +
-	"\x15DeleteProcessResponse\"\x8d\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01B\x0e\n" +
+	"\f_containerID\"\x17\n" +
+	"\x15DeleteProcessResponse\"\x8b\x01\n" +
 	"\x14ResizeProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01\x12\x12\n" +
 	"\x04rows\x18\x03 \x01(\rR\x04rows\x12\x18\n" +
-	"\acolumns\x18\x04 \x01(\rR\acolumnsB\x0f\n" +
-	"\r_container_id\"\x17\n" +
-	"\x15ResizeProcessResponse\"c\n" +
+	"\acolumns\x18\x04 \x01(\rR\acolumnsB\x0e\n" +
+	"\f_containerID\"\x17\n" +
+	"\x15ResizeProcessResponse\"a\n" +
 	"\x18CloseProcessStdinRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
-	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x88\x01\x01B\x0f\n" +
-	"\r_container_id\"\x1b\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\vcontainerID\x18\x02 \x01(\tH\x00R\vcontainerID\x88\x01\x01B\x0e\n" +
+	"\f_containerID\"\x1b\n" +
 	"\x19CloseProcessStdinResponse\"v\n" +
 	"\fMountRequest\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +

@@ -509,7 +509,7 @@ func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMac
 	stderrPort := ports.Stderr
 	if err := agent.CreateProcess(ctx, &pb.CreateProcessRequest{
 		Id:            processID,
-		ContainerId:   &containerID,
+		ContainerID:   &containerID,
 		Stdin:         &stdinPort,
 		Stdout:        &stdoutPort,
 		Stderr:        &stderrPort,

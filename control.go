@@ -357,7 +357,7 @@ func (c *ContainerControl) exec(ctx context.Context, reader io.Reader, writer *l
 	stderrPort := ports.Stderr
 	if err := c.agent.CreateProcess(ctx, &pb.CreateProcessRequest{
 		Id:            processID,
-		ContainerId:   &c.containerID,
+		ContainerID:   &c.containerID,
 		Stdin:         &stdinPort,
 		Stdout:        &stdoutPort,
 		Stderr:        &stderrPort,
