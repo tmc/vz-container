@@ -20,7 +20,14 @@ func TestParseProcessConfigSupportsFullOCI(t *testing.T) {
 	data := []byte(`{
 		"hostname": "guest",
 		"root": {"path": "` + root + `"},
-		"linux": {"cgroupsPath": ""},
+		"linux": {
+			"cgroupsPath": "",
+			"resources": {
+				"memory": {"limit": 134217728, "swap": 268435456},
+				"cpu": {"quota": 200000, "period": 100000},
+				"pids": {"limit": 64}
+			}
+		},
 		"process": {
 			"terminal": true,
 			"args": ["/bin/sh"],
@@ -49,6 +56,24 @@ func TestParseProcessConfigSupportsFullOCI(t *testing.T) {
 	}
 	if got, want := cfg.Spec.Env, []string{"PATH=/bin", "HOME=/root", "TERM=xterm"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("env = %#v, want %#v", got, want)
+	}
+	if cfg.Resources == nil {
+		t.Fatalf("resources = nil")
+	}
+	if got, want := *cfg.Resources.Memory.Limit, int64(134217728); got != want {
+		t.Fatalf("memory limit = %d, want %d", got, want)
+	}
+	if got, want := *cfg.Resources.Memory.Swap, int64(268435456); got != want {
+		t.Fatalf("memory swap = %d, want %d", got, want)
+	}
+	if got, want := *cfg.Resources.CPU.Quota, int64(200000); got != want {
+		t.Fatalf("cpu quota = %d, want %d", got, want)
+	}
+	if got, want := *cfg.Resources.CPU.Period, int64(100000); got != want {
+		t.Fatalf("cpu period = %d, want %d", got, want)
+	}
+	if got, want := *cfg.Resources.Pids.Limit, int64(64); got != want {
+		t.Fatalf("pids limit = %d, want %d", got, want)
 	}
 }
 

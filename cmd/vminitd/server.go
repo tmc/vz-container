@@ -94,6 +94,7 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 		OCIRuntimePath: req.GetOciRuntimePath(),
 		Configuration:  req.Configuration,
 		FullOCI:        config.FullOCI,
+		Resources:      config.Resources,
 	}
 
 	if err := s.supervisor.AddProcess(proc); err != nil {

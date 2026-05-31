@@ -16,14 +16,39 @@ import (
 const linuxDefaultPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 type parsedProcessConfig struct {
-	Spec     ProcessSpec
-	FullOCI  bool
-	RootPath string
-	Hostname string
+	Spec      ProcessSpec
+	FullOCI   bool
+	RootPath  string
+	Hostname  string
+	Resources *ResourceSpec
 }
 
 type ociRootSpec struct {
 	Path string `json:"path"`
+}
+
+type ociLinuxSpec struct {
+	Resources *ResourceSpec `json:"resources,omitempty"`
+}
+
+type ResourceSpec struct {
+	Memory *MemoryResourceSpec `json:"memory,omitempty"`
+	CPU    *CPUResourceSpec    `json:"cpu,omitempty"`
+	Pids   *PidsResourceSpec   `json:"pids,omitempty"`
+}
+
+type MemoryResourceSpec struct {
+	Limit *int64 `json:"limit,omitempty"`
+	Swap  *int64 `json:"swap,omitempty"`
+}
+
+type CPUResourceSpec struct {
+	Quota  *int64 `json:"quota,omitempty"`
+	Period *int64 `json:"period,omitempty"`
+}
+
+type PidsResourceSpec struct {
+	Limit *int64 `json:"limit,omitempty"`
 }
 
 func parseProcessConfig(data []byte) (parsedProcessConfig, error) {
@@ -63,6 +88,13 @@ func parseProcessConfig(data []byte) (parsedProcessConfig, error) {
 	var root ociRootSpec
 	if err := json.Unmarshal(probe.Root, &root); err != nil {
 		return cfg, fmt.Errorf("parse oci root: %w", err)
+	}
+	if len(probe.Linux) != 0 {
+		var linux ociLinuxSpec
+		if err := json.Unmarshal(probe.Linux, &linux); err != nil {
+			return cfg, fmt.Errorf("parse oci linux: %w", err)
+		}
+		cfg.Resources = linux.Resources
 	}
 	if err := applyOCIProcessDefaults(&cfg.Spec, root.Path); err != nil {
 		return cfg, err

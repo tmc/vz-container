@@ -45,6 +45,7 @@ type ManagedProcess struct {
 	// Configuration is the raw OCI process spec JSON bytes.
 	Configuration []byte
 	FullOCI       bool
+	Resources     *ResourceSpec
 
 	cmd      *exec.Cmd
 	pty      *os.File
@@ -119,6 +120,46 @@ func (s *ProcessSupervisor) placeInCgroup(containerID string, pid int) {
 	}
 	if err := mgr.AddProcess(pid); err != nil {
 		log.Printf("cgroup: add pid %d to %s: %v", pid, containerID, err)
+	}
+}
+
+func (s *ProcessSupervisor) applyResourceLimits(containerID string, resources *ResourceSpec) {
+	if resources == nil {
+		return
+	}
+	mgr := s.ensureCgroup(containerID)
+	if mgr == nil {
+		return
+	}
+	if resources.Memory != nil {
+		if resources.Memory.Limit != nil {
+			if err := mgr.SetMemoryMax(*resources.Memory.Limit); err != nil {
+				log.Printf("cgroup: set memory max for %s: %v", containerID, err)
+			}
+		}
+		if resources.Memory.Swap != nil {
+			if err := mgr.SetMemorySwapMax(*resources.Memory.Swap); err != nil {
+				log.Printf("cgroup: set memory swap max for %s: %v", containerID, err)
+			}
+		}
+	}
+	if resources.CPU != nil {
+		quota := int64(0)
+		period := int64(100000)
+		if resources.CPU.Quota != nil {
+			quota = *resources.CPU.Quota
+		}
+		if resources.CPU.Period != nil {
+			period = *resources.CPU.Period
+		}
+		if err := mgr.SetCPUMax(quota, period); err != nil {
+			log.Printf("cgroup: set cpu max for %s: %v", containerID, err)
+		}
+	}
+	if resources.Pids != nil && resources.Pids.Limit != nil {
+		if err := mgr.SetPidsMax(*resources.Pids.Limit); err != nil {
+			log.Printf("cgroup: set pids max for %s: %v", containerID, err)
+		}
 	}
 }
 
@@ -288,6 +329,8 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 
 	proc.mu.Lock()
 	defer proc.mu.Unlock()
+
+	s.applyResourceLimits(proc.ContainerID, proc.Resources)
 
 	// If an OCI runtime path is specified, launch via vmexec
 	if proc.OCIRuntimePath != "" {
