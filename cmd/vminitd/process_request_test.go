@@ -52,3 +52,51 @@ func TestProcessStatusError(t *testing.T) {
 		t.Fatalf("processStatusError message = %q, want %q", got, want)
 	}
 }
+
+func TestProcessRuntimePaths(t *testing.T) {
+	tests := []struct {
+		name           string
+		fullOCI        bool
+		newContainer   bool
+		requested      string
+		wantRuntime    string
+		wantVMExecPath string
+	}{
+		{
+			name:           "new OCI container with external runtime",
+			fullOCI:        true,
+			newContainer:   true,
+			requested:      "/usr/bin/runc",
+			wantRuntime:    "/usr/bin/runc",
+			wantVMExecPath: "",
+		},
+		{
+			name:           "new OCI container defaults to vmexec",
+			fullOCI:        true,
+			newContainer:   true,
+			wantVMExecPath: defaultVMExecPath,
+		},
+		{
+			name:           "OCI exec ignores external runtime request",
+			fullOCI:        true,
+			requested:      "/usr/bin/runc",
+			wantVMExecPath: defaultVMExecPath,
+		},
+		{
+			name:           "legacy process keeps requested vmexec path",
+			requested:      "/usr/bin/vmexec",
+			wantVMExecPath: "/usr/bin/vmexec",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotRuntime, gotVMExecPath := processRuntimePaths(tt.fullOCI, tt.newContainer, tt.requested)
+			if gotRuntime != tt.wantRuntime {
+				t.Fatalf("runtime = %q, want %q", gotRuntime, tt.wantRuntime)
+			}
+			if gotVMExecPath != tt.wantVMExecPath {
+				t.Fatalf("vmexec = %q, want %q", gotVMExecPath, tt.wantVMExecPath)
+			}
+		})
+	}
+}

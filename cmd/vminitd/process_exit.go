@@ -2,6 +2,7 @@ package main
 
 import (
 	"os/exec"
+	"syscall"
 	"time"
 )
 
@@ -20,5 +21,18 @@ func processExitStatusFromWaitErr(waitErr error, exitedAt time.Time) processExit
 		return status
 	}
 	status.ExitCode = -1
+	return status
+}
+
+func processExitStatusFromWaitStatus(waitStatus syscall.WaitStatus, exitedAt time.Time) processExitStatus {
+	status := processExitStatus{ExitedAt: exitedAt}
+	switch {
+	case waitStatus.Exited():
+		status.ExitCode = waitStatus.ExitStatus()
+	case waitStatus.Signaled():
+		status.ExitCode = 128 + int(waitStatus.Signal())
+	default:
+		status.ExitCode = -1
+	}
 	return status
 }

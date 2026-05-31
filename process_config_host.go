@@ -68,6 +68,8 @@ func initialProcessConfig(containerID string, cfg *ContainerConfig) ([]byte, err
 	mounts := []ociMount{}
 	if cfg.OCIRuntime != "" {
 		mounts = defaultOCIMounts()
+	} else {
+		mounts = defaultMounts()
 	}
 	return processConfig(containerID, initialHostname(containerID, cfg.Hostname), process, ociResourcesForConfig(cfg), mounts, cfg.Sysctls)
 }
@@ -106,6 +108,19 @@ func processConfig(containerID, hostname string, process OCIProcess, resources o
 		return nil, fmt.Errorf("marshal oci spec: %w", err)
 	}
 	return data, nil
+}
+
+func defaultMounts() []ociMount {
+	defaultOptions := []string{"nosuid", "noexec", "nodev"}
+	return []ociMount{
+		{Type: "proc", Source: "proc", Destination: "/proc"},
+		{Type: "sysfs", Source: "sysfs", Destination: "/sys", Options: append([]string{}, defaultOptions...)},
+		{Type: "devtmpfs", Source: "none", Destination: "/dev", Options: []string{"nosuid", "mode=755"}},
+		{Type: "mqueue", Source: "mqueue", Destination: "/dev/mqueue", Options: append([]string{}, defaultOptions...)},
+		{Type: "tmpfs", Source: "tmpfs", Destination: "/dev/shm", Options: append(append([]string{}, defaultOptions...), "mode=1777", "size=65536k")},
+		{Type: "cgroup2", Source: "none", Destination: "/sys/fs/cgroup", Options: append([]string{}, defaultOptions...)},
+		{Type: "devpts", Source: "devpts", Destination: "/dev/pts", Options: []string{"nosuid", "noexec", "newinstance", "gid=5", "mode=0620", "ptmxmode=0666"}},
+	}
 }
 
 func defaultOCIMounts() []ociMount {

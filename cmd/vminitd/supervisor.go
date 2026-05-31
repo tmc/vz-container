@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,6 +28,8 @@ import (
 const (
 	// HostCID is the vsock CID for the host
 	HostCID = 2 // VMADDR_CID_HOST
+
+	ociRuntimeRoot = "/run/runc"
 )
 
 // ManagedProcess represents a process managed by the supervisor.
@@ -39,10 +42,13 @@ type ManagedProcess struct {
 	StdoutPort  uint32
 	StderrPort  uint32
 
-	// OCIRuntimePath is the path to vmexec (or compatible OCI runtime).
-	// When set, the process is launched via vmexec with pipe synchronization
-	// instead of direct exec.
+	// OCIRuntimePath is the path to an external OCI runtime such as runc. It is
+	// used only for the init process of a new OCI container.
 	OCIRuntimePath string
+
+	// VMExecPath is the path to the guest vmexec helper. It is used for the
+	// default OCI init path and for exec processes in existing containers.
+	VMExecPath string
 
 	// Configuration is the raw OCI process spec JSON bytes.
 	Configuration []byte
@@ -53,6 +59,7 @@ type ManagedProcess struct {
 	cmd      *exec.Cmd
 	pty      *os.File
 	stdin    io.WriteCloser
+	pid      int
 	exitCh   chan processExitStatus
 	exitCode int
 	exitedAt time.Time
@@ -270,11 +277,8 @@ func (s *ProcessSupervisor) DeleteProcess(containerID, processID string) error {
 
 	// Kill the process if it is still running, then release its stdio.
 	proc.mu.Lock()
-	running := proc.cmd != nil && proc.cmd.Process != nil && !proc.exited
-	pid := 0
-	if proc.cmd != nil && proc.cmd.Process != nil {
-		pid = proc.cmd.Process.Pid
-	}
+	pid := proc.runningPIDLocked()
+	running := pid != 0
 	proc.mu.Unlock()
 
 	if running && pid > 0 {
@@ -323,6 +327,19 @@ func (s *ProcessSupervisor) ContainerIDs() []string {
 	return containerIDsFromState(processKeys, cgroupIDs)
 }
 
+func (p *ManagedProcess) runningPIDLocked() int {
+	if p.exited {
+		return 0
+	}
+	if p.pid != 0 {
+		return p.pid
+	}
+	if p.cmd != nil && p.cmd.Process != nil {
+		return p.cmd.Process.Pid
+	}
+	return 0
+}
+
 func (s *ProcessSupervisor) containerInitPID(containerID string) (int, error) {
 	s.mu.Lock()
 	initProc, ok := s.processes[processKey(containerID, containerID)]
@@ -333,10 +350,11 @@ func (s *ProcessSupervisor) containerInitPID(containerID string) (int, error) {
 
 	initProc.mu.Lock()
 	defer initProc.mu.Unlock()
-	if initProc.cmd == nil || initProc.cmd.Process == nil || initProc.exited {
+	pid := initProc.runningPIDLocked()
+	if pid == 0 {
 		return 0, processErrorf(codes.FailedPrecondition, "container %s init process not started", containerID)
 	}
-	return initProc.cmd.Process.Pid, nil
+	return pid, nil
 }
 
 // StartProcess starts a process.
@@ -347,7 +365,7 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 	}
 
 	parentPID := 0
-	if proc.OCIRuntimePath != "" && proc.ID != proc.ContainerID {
+	if proc.VMExecPath != "" && proc.ID != proc.ContainerID {
 		parentPID, err = s.containerInitPID(proc.ContainerID)
 		if err != nil {
 			return 0, err
@@ -359,8 +377,10 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 
 	s.applyResourceLimits(proc.ContainerID, proc.Resources)
 
-	// If an OCI runtime path is specified, launch via vmexec
 	if proc.OCIRuntimePath != "" {
+		return s.startViaOCIRuntime(proc)
+	}
+	if proc.VMExecPath != "" {
 		return s.startViaVMExec(proc, parentPID)
 	}
 
@@ -705,6 +725,7 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 	// Account the process in its container cgroup so stats report real usage,
 	// and mark its pid as exec.Cmd-owned so the orphan reaper leaves it alone.
 	pid := proc.cmd.Process.Pid
+	proc.pid = pid
 	s.placeInCgroup(proc.ContainerID, pid)
 	s.trackPID(pid)
 
@@ -725,7 +746,10 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 // waiters. Safe to call once per process.
 func (p *ManagedProcess) recordExit(waitErr error) {
 	status := processExitStatusFromWaitErr(waitErr, time.Now())
+	p.recordExitStatus(status)
+}
 
+func (p *ManagedProcess) recordExitStatus(status processExitStatus) {
 	p.mu.Lock()
 	p.exited = true
 	p.exitCode = status.ExitCode
@@ -800,6 +824,167 @@ func writeVMExecSpec(bundlePath string, proc *ManagedProcess, parentPID int) ([]
 	}, nil
 }
 
+func ociRuntimeBundlePath(containerID string) string {
+	return filepath.Join("/run/container", containerID)
+}
+
+func writeOCIRuntimeBundle(bundlePath string, proc *ManagedProcess) error {
+	if err := os.MkdirAll(bundlePath, 0755); err != nil {
+		return fmt.Errorf("create bundle dir: %w", err)
+	}
+	specPath := filepath.Join(bundlePath, "config.json")
+	if err := os.WriteFile(specPath, proc.Configuration, 0644); err != nil {
+		return fmt.Errorf("write config.json: %w", err)
+	}
+	return nil
+}
+
+func readPidFile(path string) (int, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, fmt.Errorf("read pid file: %w", err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || pid <= 0 {
+		return 0, fmt.Errorf("invalid pid file %s", path)
+	}
+	return pid, nil
+}
+
+func runtimeOutputError(action string, output []byte, err error) error {
+	msg := strings.TrimSpace(string(output))
+	if msg == "" {
+		return fmt.Errorf("%s: %w", action, err)
+	}
+	return fmt.Errorf("%s: %w: %s", action, err, msg)
+}
+
+func (s *ProcessSupervisor) startViaOCIRuntime(proc *ManagedProcess) (int, error) {
+	if proc.ID != proc.ContainerID {
+		return 0, processErrorf(codes.InvalidArgument, "OCI runtime can only start container init processes")
+	}
+	if proc.Terminal {
+		return 0, processErrorf(codes.Unimplemented, "OCI runtime terminal processes are not implemented")
+	}
+
+	bundlePath := ociRuntimeBundlePath(proc.ContainerID)
+	if err := writeOCIRuntimeBundle(bundlePath, proc); err != nil {
+		return 0, err
+	}
+
+	if err := s.connectRuntimeStdio(proc); err != nil {
+		return 0, err
+	}
+
+	pidFile := filepath.Join(bundlePath, "runc-pid")
+	args := []string{
+		"--root", ociRuntimeRoot,
+		"create",
+		"--pid-file", pidFile,
+		"--bundle", bundlePath,
+		proc.ContainerID,
+	}
+	createCmd := exec.Command(proc.OCIRuntimePath, args...)
+	if proc.stdinConn != nil {
+		createCmd.Stdin = proc.stdinConn
+	}
+	var createOutput bytes.Buffer
+	if proc.stdoutConn != nil {
+		createCmd.Stdout = proc.stdoutConn
+	} else {
+		createCmd.Stdout = &createOutput
+	}
+	if proc.stderrConn != nil {
+		createCmd.Stderr = proc.stderrConn
+	} else {
+		createCmd.Stderr = &createOutput
+	}
+
+	log.Printf("Starting OCI runtime: %s %s", proc.OCIRuntimePath, strings.Join(args, " "))
+	if err := createCmd.Run(); err != nil {
+		return 0, runtimeOutputError("create OCI container", createOutput.Bytes(), err)
+	}
+	pid, err := readPidFile(pidFile)
+	if err != nil {
+		return 0, err
+	}
+
+	startArgs := []string{"--root", ociRuntimeRoot, "start", proc.ContainerID}
+	startCmd := exec.Command(proc.OCIRuntimePath, startArgs...)
+	var startOutput bytes.Buffer
+	startCmd.Stdout = &startOutput
+	startCmd.Stderr = &startOutput
+	log.Printf("Starting OCI container: %s %s", proc.OCIRuntimePath, strings.Join(startArgs, " "))
+	if err := startCmd.Run(); err != nil {
+		return 0, runtimeOutputError("start OCI container", startOutput.Bytes(), err)
+	}
+
+	proc.pid = pid
+	s.placeInCgroup(proc.ContainerID, pid)
+	s.trackPID(pid)
+	go s.waitRuntimeProcess(proc, pid)
+	return pid, nil
+}
+
+func (s *ProcessSupervisor) connectRuntimeStdio(proc *ManagedProcess) error {
+	var connWg sync.WaitGroup
+	var connErr error
+	var connErrMu sync.Mutex
+
+	dial := func(name string, port uint32, save func(net.Conn)) {
+		if port == 0 {
+			return
+		}
+		connWg.Add(1)
+		go func() {
+			defer connWg.Done()
+			conn, err := vsock.Dial(HostCID, port, nil)
+			if err != nil {
+				connErrMu.Lock()
+				connErr = fmt.Errorf("dial %s: %w", name, err)
+				connErrMu.Unlock()
+				return
+			}
+			save(conn)
+		}()
+	}
+	dial("stdin", proc.StdinPort, func(conn net.Conn) { proc.stdinConn = conn })
+	dial("stdout", proc.StdoutPort, func(conn net.Conn) { proc.stdoutConn = conn })
+	dial("stderr", proc.StderrPort, func(conn net.Conn) { proc.stderrConn = conn })
+
+	done := make(chan struct{})
+	go func() {
+		connWg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		return fmt.Errorf("timeout connecting to host stdio ports")
+	}
+	connErrMu.Lock()
+	defer connErrMu.Unlock()
+	return connErr
+}
+
+func (s *ProcessSupervisor) waitRuntimeProcess(proc *ManagedProcess, pid int) {
+	var waitStatus syscall.WaitStatus
+	_, err := syscall.Wait4(pid, &waitStatus, 0, nil)
+	s.untrackPID(pid)
+	if err != nil {
+		proc.recordExitStatus(processExitStatus{ExitCode: -1, ExitedAt: time.Now()})
+	} else {
+		proc.recordExitStatus(processExitStatusFromWaitStatus(waitStatus, time.Now()))
+	}
+	proc.closeStdioConns()
+
+	deleteCmd := exec.Command(proc.OCIRuntimePath, "--root", ociRuntimeRoot, "delete", "--force", proc.ContainerID)
+	if output, err := deleteCmd.CombinedOutput(); err != nil {
+		log.Printf("delete OCI container %s: %v: %s", proc.ContainerID, err, strings.TrimSpace(string(output)))
+	}
+	log.Printf("OCI runtime %s/%s exited with code %d", proc.ContainerID, proc.ID, proc.exitCode)
+}
+
 // startViaVMExec launches a process via the vmexec OCI runtime binary.
 // Communication uses pipe synchronization:
 //
@@ -841,7 +1026,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	}
 
 	// Build vmexec command
-	proc.cmd = exec.Command(proc.OCIRuntimePath, args...)
+	proc.cmd = exec.Command(proc.VMExecPath, args...)
 	proc.cmd.ExtraFiles = []*os.File{syncR, ackW, errW} // fd 3, 4, 5
 
 	// Connect to host's listening ports for stdio
@@ -938,7 +1123,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	}
 
 	// Start vmexec
-	log.Printf("Starting vmexec: %s %s", proc.OCIRuntimePath, strings.Join(args, " "))
+	log.Printf("Starting vmexec: %s %s", proc.VMExecPath, strings.Join(args, " "))
 	if err := proc.cmd.Start(); err != nil {
 		if tty != nil {
 			tty.Close()
@@ -997,6 +1182,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	// Account the process in its container cgroup. vmexec re-execs the workload,
 	// but the cgroup is inherited across exec, so the leader pid is sufficient.
 	pid := proc.cmd.Process.Pid
+	proc.pid = pid
 	s.placeInCgroup(proc.ContainerID, pid)
 	s.trackPID(pid)
 
@@ -1057,14 +1243,14 @@ func (s *ProcessSupervisor) KillProcess(containerID, processID string, sig sysca
 	proc.mu.Lock()
 	defer proc.mu.Unlock()
 
-	if proc.cmd == nil || proc.cmd.Process == nil {
+	pid := proc.runningPIDLocked()
+	if pid == 0 {
 		return 0, processErrorf(codes.FailedPrecondition, "process %s/%s not started", containerID, processID)
 	}
 
-	pid := proc.cmd.Process.Pid
 	if err := syscall.Kill(-pid, sig); err != nil {
 		// Fall back to the leader if the group is gone (e.g. ESRCH).
-		if err := proc.cmd.Process.Signal(sig); err != nil {
+		if err := syscall.Kill(pid, sig); err != nil {
 			return -1, err
 		}
 	}

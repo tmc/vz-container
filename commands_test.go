@@ -720,12 +720,12 @@ func TestNewContainerConfigKeepsOCIRuntimePath(t *testing.T) {
 		Platform:   "linux/arm64",
 		Network:    "nat",
 		RootFS:     "dir",
-		OCIRuntime: "/usr/bin/vmexec",
+		OCIRuntime: "/usr/bin/runc",
 	})
 	if err != nil {
 		t.Fatalf("newContainerConfig: %v", err)
 	}
-	if got, want := cfg.OCIRuntime, "/usr/bin/vmexec"; got != want {
+	if got, want := cfg.OCIRuntime, "/usr/bin/runc"; got != want {
 		t.Fatalf("OCIRuntime = %q, want %q", got, want)
 	}
 }

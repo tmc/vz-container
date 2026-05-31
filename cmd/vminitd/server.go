@@ -86,6 +86,7 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 		}
 	}
 
+	ociRuntimePath, vmexecPath := processRuntimePaths(config.FullOCI, newOCIContainer, req.GetOciRuntimePath())
 	proc := &ManagedProcess{
 		ID:             req.Id,
 		ContainerID:    containerID,
@@ -94,7 +95,8 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 		StdinPort:      req.GetStdin(),
 		StdoutPort:     req.GetStdout(),
 		StderrPort:     req.GetStderr(),
-		OCIRuntimePath: req.GetOciRuntimePath(),
+		OCIRuntimePath: ociRuntimePath,
+		VMExecPath:     vmexecPath,
 		Configuration:  req.Configuration,
 		FullOCI:        config.FullOCI,
 		RootPath:       config.RootPath,

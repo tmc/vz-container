@@ -44,6 +44,22 @@ func run() error {
 	}
 	fmt.Printf("Built vminitd: %d bytes\n", len(vminitdData))
 
+	// Build vmexec for Linux/arm64.
+	fmt.Println("Building vmexec for Linux/arm64...")
+	cmd = exec.Command("go", "build", "-ldflags=-s -w", "-o", filepath.Join(outDir, "vmexec"), "../vmexec")
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("build vmexec: %w", err)
+	}
+	vmexecPath := filepath.Join(outDir, "vmexec")
+	vmexecData, err := os.ReadFile(vmexecPath)
+	if err != nil {
+		return fmt.Errorf("read vmexec: %w", err)
+	}
+	fmt.Printf("Built vmexec: %d bytes\n", len(vmexecData))
+
 	// Create initrd.img
 	initrdPath := filepath.Join(outDir, "initrd.img")
 	fmt.Printf("Creating %s...\n", initrdPath)
@@ -62,7 +78,7 @@ func run() error {
 
 	// Add directories
 	dirs := []string{
-		".", "bin", "dev", "etc", "proc", "run", "sys", "tmp",
+		".", "bin", "dev", "etc", "proc", "run", "sbin", "sys", "tmp",
 	}
 	for _, dir := range dirs {
 		if err := writeDir(cw, dir, 0755); err != nil {
@@ -73,6 +89,9 @@ func run() error {
 	// Add /init (the vminitd binary)
 	if err := writeFile(cw, "init", vminitdData, 0755); err != nil {
 		return fmt.Errorf("write init: %w", err)
+	}
+	if err := writeFile(cw, "sbin/vmexec", vmexecData, 0755); err != nil {
+		return fmt.Errorf("write sbin/vmexec: %w", err)
 	}
 
 	// Add device nodes
@@ -159,11 +178,11 @@ func writeCharDev(w *cpio.Writer, name string, major, minor uint32, mode os.File
 	// But cpio uses different encoding depending on format
 	dev := int(syscall.Mkdev(major, minor))
 	hdr := &cpio.Header{
-		Name:    name,
-		Mode:    cpio.FileMode(mode) | cpio.ModeCharDevice,
+		Name:     name,
+		Mode:     cpio.FileMode(mode) | cpio.ModeCharDevice,
 		DevMajor: int(major),
 		DevMinor: int(minor),
-		Size:    0,
+		Size:     0,
 	}
 	_ = dev // unused, we use DevMajor/DevMinor
 	return w.WriteHeader(hdr)

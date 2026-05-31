@@ -28,13 +28,12 @@ func TestInitialProcessConfigUsesRuntimeSpec(t *testing.T) {
 	if _, ok := raw["ociVersion"]; !ok {
 		t.Fatalf("ociVersion missing from config")
 	}
-	if got := string(raw["mounts"]); got != "[]" {
-		t.Fatalf("mounts = %s, want []", got)
-	}
-
 	var spec ociSpec
 	if err := json.Unmarshal(data, &spec); err != nil {
 		t.Fatalf("unmarshal config: %v", err)
+	}
+	if want := defaultMounts(); !reflect.DeepEqual(spec.Mounts, want) {
+		t.Fatalf("mounts = %#v, want %#v", spec.Mounts, want)
 	}
 	if got, want := spec.Hostname, "guest"; got != want {
 		t.Fatalf("hostname = %q, want %q", got, want)
@@ -126,7 +125,7 @@ func TestExecProcessConfigUsesRuntimeSpec(t *testing.T) {
 func TestProcessConfigIncludesDefaultOCIMountsWithRuntime(t *testing.T) {
 	cfg := &ContainerConfig{
 		Command:    []string{"/bin/sh"},
-		OCIRuntime: "/usr/bin/vmexec",
+		OCIRuntime: "/usr/bin/runc",
 	}
 	data, err := initialProcessConfig("ctr123", cfg)
 	if err != nil {
