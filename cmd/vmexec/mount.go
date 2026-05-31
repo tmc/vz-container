@@ -3,12 +3,18 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/unix"
+)
+
+var (
+	pivotRootFunc = pivotRoot
+	chrootFunc    = chrootRoot
 )
 
 // prepareRoot makes the rootfs a mount point and optionally read-only.
@@ -224,6 +230,19 @@ func setDevSymlinks(rootfs string) error {
 	return nil
 }
 
+// switchRoot switches the process root to rootfs.
+func switchRoot(rootfs string) error {
+	if err := pivotRootFunc(rootfs); err != nil {
+		if !errors.Is(err, unix.EINVAL) {
+			return err
+		}
+		if chrootErr := chrootFunc(rootfs); chrootErr != nil {
+			return fmt.Errorf("%v; chroot fallback: %w", err, chrootErr)
+		}
+	}
+	return nil
+}
+
 // pivotRoot switches the root filesystem to rootfs.
 func pivotRoot(rootfs string) error {
 	// Create old_root directory for pivot
@@ -251,6 +270,19 @@ func pivotRoot(rootfs string) error {
 	// Remove old root
 	os.Remove(oldRoot)
 
+	return nil
+}
+
+func chrootRoot(rootfs string) error {
+	if err := os.Remove(filepath.Join(rootfs, ".pivot_root")); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove pivot dir: %w", err)
+	}
+	if err := unix.Chroot(rootfs); err != nil {
+		return fmt.Errorf("chroot: %w", err)
+	}
+	if err := unix.Chdir("/"); err != nil {
+		return fmt.Errorf("chdir /: %w", err)
+	}
 	return nil
 }
 

@@ -3,10 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 )
 
 const defaultProcessRootfs = "/rootfs"
+
+var mountProcessRootfs = mountProcessRootfsImpl
 
 func processRootfsPath(rootPath string) string {
 	if rootPath == "" {
@@ -37,16 +38,22 @@ func ensureProcessRootfsPath(rootPath string) error {
 	if rootPath == defaultProcessRootfs {
 		return nil
 	}
-	if _, err := os.Lstat(rootPath); err == nil {
-		return nil
+	if info, err := os.Lstat(rootPath); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			if err := os.Remove(rootPath); err != nil {
+				return fmt.Errorf("remove rootfs symlink: %w", err)
+			}
+		} else if !info.IsDir() {
+			return fmt.Errorf("rootfs path is not a directory: %s", rootPath)
+		}
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("stat rootfs path: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(rootPath), 0755); err != nil {
-		return fmt.Errorf("mkdir rootfs parent: %w", err)
+	if err := os.MkdirAll(rootPath, 0755); err != nil {
+		return fmt.Errorf("mkdir rootfs path: %w", err)
 	}
-	if err := os.Symlink(defaultProcessRootfs, rootPath); err != nil && !os.IsExist(err) {
-		return fmt.Errorf("link rootfs path: %w", err)
+	if err := mountProcessRootfs(defaultProcessRootfs, rootPath); err != nil {
+		return fmt.Errorf("mount rootfs path: %w", err)
 	}
 	return nil
 }

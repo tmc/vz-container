@@ -50,13 +50,13 @@ func TestParseExecArgs(t *testing.T) {
 	}{
 		{
 			name: "separate",
-			args: []string{"--parent-pid", "123", "--process-path", "/run/p.json"},
-			want: execArgs{parentPID: 123, processPath: "/run/p.json"},
+			args: []string{"--parent-pid", "123", "--process-path", "/run/p.json", "--rootfs-path", "/rootfs"},
+			want: execArgs{parentPID: 123, processPath: "/run/p.json", rootfsPath: "/rootfs"},
 		},
 		{
 			name: "equals",
-			args: []string{"--parent-pid=456", "--process-path=/run/other.json"},
-			want: execArgs{parentPID: 456, processPath: "/run/other.json"},
+			args: []string{"--parent-pid=456", "--process-path=/run/other.json", "--rootfs-path=/run/container/ctr/rootfs"},
+			want: execArgs{parentPID: 456, processPath: "/run/other.json", rootfsPath: "/run/container/ctr/rootfs"},
 		},
 	}
 	for _, tt := range tests {
@@ -92,12 +92,15 @@ func TestParseExecArgsErrors(t *testing.T) {
 }
 
 func TestParseExecChildArgs(t *testing.T) {
-	got, err := parseExecChildArgs([]string{"--process-path=/run/p.json"})
+	got, err := parseExecChildArgs([]string{"--process-path=/run/p.json", "--rootfs-path=/rootfs"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.processPath != "/run/p.json" {
 		t.Fatalf("processPath = %q, want /run/p.json", got.processPath)
+	}
+	if got.rootfsPath != "/rootfs" {
+		t.Fatalf("rootfsPath = %q, want /rootfs", got.rootfsPath)
 	}
 	got, err = parseExecChildArgs([]string{"--process-fd=6"})
 	if err != nil {

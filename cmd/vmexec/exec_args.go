@@ -9,11 +9,13 @@ import (
 type execArgs struct {
 	parentPID   int
 	processPath string
+	rootfsPath  string
 }
 
 type execChildArgs struct {
 	processPath string
 	processFD   int
+	rootfsPath  string
 }
 
 func parseExecArgs(args []string) (execArgs, error) {
@@ -45,6 +47,14 @@ func parseExecArgs(args []string) (execArgs, error) {
 			i++
 		case strings.HasPrefix(arg, "--process-path="):
 			out.processPath = strings.TrimPrefix(arg, "--process-path=")
+		case arg == "--rootfs-path":
+			if i+1 >= len(args) {
+				return execArgs{}, fmt.Errorf("--rootfs-path requires a value")
+			}
+			out.rootfsPath = args[i+1]
+			i++
+		case strings.HasPrefix(arg, "--rootfs-path="):
+			out.rootfsPath = strings.TrimPrefix(arg, "--rootfs-path=")
 		default:
 			return execArgs{}, fmt.Errorf("unknown exec argument %q", arg)
 		}
@@ -87,6 +97,14 @@ func parseExecChildArgs(args []string) (execChildArgs, error) {
 				return execChildArgs{}, err
 			}
 			out.processFD = fd
+		case arg == "--rootfs-path":
+			if i+1 >= len(args) {
+				return execChildArgs{}, fmt.Errorf("--rootfs-path requires a value")
+			}
+			out.rootfsPath = args[i+1]
+			i++
+		case strings.HasPrefix(arg, "--rootfs-path="):
+			out.rootfsPath = strings.TrimPrefix(arg, "--rootfs-path=")
 		default:
 			return execChildArgs{}, fmt.Errorf("unknown exec-child argument %q", arg)
 		}

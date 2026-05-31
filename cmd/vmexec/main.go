@@ -143,9 +143,9 @@ func cmdRunChild(args []string) error {
 		return fmt.Errorf("set dev symlinks: %w", err)
 	}
 
-	// Pivot root
-	if err := pivotRoot(rootfs); err != nil {
-		return fmt.Errorf("pivot root: %w", err)
+	// Enter the container root.
+	if err := switchRoot(rootfs); err != nil {
+		return fmt.Errorf("switch root: %w", err)
 	}
 
 	// Remount rootfs read-only if specified
@@ -262,7 +262,11 @@ func cmdExec(args []string) error {
 		return err
 	}
 
-	return runChildAndExitWithFiles(0, []*os.File{processFile}, "exec-child", "--process-fd=6")
+	childArgs := []string{"exec-child", "--process-fd=6"}
+	if opts.rootfsPath != "" {
+		childArgs = append(childArgs, "--rootfs-path="+opts.rootfsPath)
+	}
+	return runChildAndExitWithFiles(0, []*os.File{processFile}, childArgs...)
 }
 
 func cmdExecChild(args []string) error {
@@ -285,6 +289,11 @@ func cmdExecChild(args []string) error {
 	}
 	if _, err := unix.Setsid(); err != nil {
 		return fmt.Errorf("setsid: %w", err)
+	}
+	if opts.rootfsPath != "" {
+		if err := chrootRoot(opts.rootfsPath); err != nil {
+			return fmt.Errorf("chroot rootfs: %w", err)
+		}
 	}
 
 	if err := applyCloseExecOnFDs(); err != nil {

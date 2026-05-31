@@ -852,6 +852,7 @@ func writeVMExecSpec(bundlePath string, proc *ManagedProcess, parentPID int) ([]
 		"exec",
 		"--parent-pid", strconv.Itoa(parentPID),
 		"--process-path", processPath,
+		"--rootfs-path", processRootfsPath(proc.RootPath),
 	}, nil
 }
 
@@ -1327,7 +1328,11 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	if pidErr != nil {
 		ackW.Close()
 		syncR.Close()
+		err := readVMExecError(errR)
 		errR.Close()
+		if err != nil {
+			return 0, fmt.Errorf("%w: %v", pidErr, err)
+		}
 		return 0, pidErr
 	}
 

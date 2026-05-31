@@ -43,6 +43,11 @@ func joinParentNamespaces(parentPID int) error {
 	defer closeFiles(files)
 
 	for _, ns := range files {
+		if ns.name == "mnt" {
+			if err := unix.Unshare(unix.CLONE_FS); err != nil {
+				return fmt.Errorf("unshare fs before parent mount namespace: %w", err)
+			}
+		}
 		if err := unix.Setns(int(ns.file.Fd()), ns.flag); err != nil {
 			return fmt.Errorf("setns parent namespace %s: %w", ns.name, err)
 		}

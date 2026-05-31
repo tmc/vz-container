@@ -40,15 +40,52 @@ func TestProcessDefaultsRootfsPathFallsBackToMountedRoot(t *testing.T) {
 }
 
 func TestEnsureProcessRootfsPath(t *testing.T) {
+	oldMount := mountProcessRootfs
+	defer func() { mountProcessRootfs = oldMount }()
+
+	var gotSource, gotTarget string
+	mountProcessRootfs = func(source, target string) error {
+		gotSource = source
+		gotTarget = target
+		return nil
+	}
+
 	root := filepath.Join(t.TempDir(), "run", "container", "ctr", "rootfs")
 	if err := ensureProcessRootfsPath(root); err != nil {
 		t.Fatalf("ensureProcessRootfsPath: %v", err)
 	}
-	target, err := os.Readlink(root)
+	info, err := os.Lstat(root)
 	if err != nil {
-		t.Fatalf("readlink: %v", err)
+		t.Fatalf("lstat rootfs: %v", err)
 	}
-	if target != defaultProcessRootfs {
-		t.Fatalf("rootfs link = %q, want %q", target, defaultProcessRootfs)
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("rootfs mode = %v, want directory", info.Mode())
+	}
+	if gotSource != defaultProcessRootfs || gotTarget != root {
+		t.Fatalf("mount rootfs = %q -> %q, want %q -> %q", gotSource, gotTarget, defaultProcessRootfs, root)
+	}
+}
+
+func TestEnsureProcessRootfsPathReplacesSymlink(t *testing.T) {
+	oldMount := mountProcessRootfs
+	defer func() { mountProcessRootfs = oldMount }()
+	mountProcessRootfs = func(source, target string) error { return nil }
+
+	root := filepath.Join(t.TempDir(), "run", "container", "ctr", "rootfs")
+	if err := os.MkdirAll(filepath.Dir(root), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(defaultProcessRootfs, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureProcessRootfsPath(root); err != nil {
+		t.Fatalf("ensureProcessRootfsPath: %v", err)
+	}
+	info, err := os.Lstat(root)
+	if err != nil {
+		t.Fatalf("lstat rootfs: %v", err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("rootfs mode = %v, want directory", info.Mode())
 	}
 }

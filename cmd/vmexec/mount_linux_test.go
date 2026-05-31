@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -102,5 +103,55 @@ func TestReopenDevNullFDs(t *testing.T) {
 	}
 	if regularStat.Rdev == nullStat.Rdev {
 		t.Fatalf("regular fd rdev = %d, want non-null device", regularStat.Rdev)
+	}
+}
+
+func TestSwitchRootFallsBackToChrootOnEINVAL(t *testing.T) {
+	oldPivot := pivotRootFunc
+	oldChroot := chrootFunc
+	defer func() {
+		pivotRootFunc = oldPivot
+		chrootFunc = oldChroot
+	}()
+
+	var chrooted string
+	pivotRootFunc = func(rootfs string) error {
+		return unix.EINVAL
+	}
+	chrootFunc = func(rootfs string) error {
+		chrooted = rootfs
+		return nil
+	}
+
+	if err := switchRoot("/rootfs"); err != nil {
+		t.Fatalf("switchRoot: %v", err)
+	}
+	if chrooted != "/rootfs" {
+		t.Fatalf("chroot rootfs = %q, want /rootfs", chrooted)
+	}
+}
+
+func TestSwitchRootDoesNotFallbackOnOtherErrors(t *testing.T) {
+	oldPivot := pivotRootFunc
+	oldChroot := chrootFunc
+	defer func() {
+		pivotRootFunc = oldPivot
+		chrootFunc = oldChroot
+	}()
+
+	chrooted := false
+	pivotRootFunc = func(rootfs string) error {
+		return unix.EPERM
+	}
+	chrootFunc = func(rootfs string) error {
+		chrooted = true
+		return nil
+	}
+
+	if err := switchRoot("/rootfs"); !errors.Is(err, unix.EPERM) {
+		t.Fatalf("switchRoot error = %v, want EPERM", err)
+	}
+	if chrooted {
+		t.Fatalf("switchRoot used chroot fallback for non-EINVAL error")
 	}
 }

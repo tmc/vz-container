@@ -66,7 +66,7 @@ func TestWriteVMExecSpecExec(t *testing.T) {
 		FullOCI:       true,
 	}
 	processPath := filepath.Join(dir, "process.json")
-	want := []string{"exec", "--parent-pid", "42", "--process-path", processPath}
+	want := []string{"exec", "--parent-pid", "42", "--process-path", processPath, "--rootfs-path", "/rootfs"}
 	got, err := writeVMExecSpec(dir, proc, 42)
 	if err != nil {
 		t.Fatal(err)
