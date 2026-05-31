@@ -376,6 +376,9 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 			Uid: proc.Spec.User.UID,
 			Gid: proc.Spec.User.GID,
 		}
+		if len(proc.Spec.User.Groups) > 0 {
+			proc.cmd.SysProcAttr.Credential.Groups = proc.Spec.User.Groups
+		}
 	}
 
 	// Set up stdio

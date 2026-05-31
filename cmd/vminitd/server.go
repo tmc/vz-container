@@ -55,8 +55,10 @@ type ProcessSpec struct {
 
 // ProcessSpecUser contains UID/GID for the process.
 type ProcessSpecUser struct {
-	UID uint32 `json:"uid"`
-	GID uint32 `json:"gid"`
+	UID      uint32   `json:"uid"`
+	GID      uint32   `json:"gid"`
+	Username string   `json:"username,omitempty"`
+	Groups   []uint32 `json:"additionalGids,omitempty"`
 }
 
 // CreateProcess creates a new process but does not start it.

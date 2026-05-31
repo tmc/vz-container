@@ -7,9 +7,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 )
+
+const linuxDefaultPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 type parsedProcessConfig struct {
 	Spec     ProcessSpec
@@ -60,9 +64,7 @@ func parseProcessConfig(data []byte) (parsedProcessConfig, error) {
 	if err := json.Unmarshal(probe.Root, &root); err != nil {
 		return cfg, fmt.Errorf("parse oci root: %w", err)
 	}
-	if cfg.Spec.Cwd == "" {
-		cfg.Spec.Cwd = "/"
-	}
+	applyOCIProcessDefaults(&cfg.Spec, root.Path)
 	cfg.FullOCI = true
 	cfg.RootPath = root.Path
 	if probe.Hostname != nil {
@@ -83,4 +85,64 @@ func writeOCIHostname(rootPath, hostname string) error {
 		return fmt.Errorf("write hostname: %w", err)
 	}
 	return nil
+}
+
+func applyOCIProcessDefaults(spec *ProcessSpec, rootPath string) {
+	if spec.Cwd == "" {
+		spec.Cwd = "/"
+	}
+	if spec.User == nil {
+		spec.User = &ProcessSpecUser{}
+	}
+	home := lookupUserHome(rootPath, spec.User)
+	if !envHas(spec.Env, "PATH") {
+		spec.Env = append(spec.Env, "PATH="+linuxDefaultPath)
+	}
+	if !envHas(spec.Env, "HOME") {
+		spec.Env = append(spec.Env, "HOME="+home)
+	}
+	if spec.Terminal && !envHas(spec.Env, "TERM") {
+		spec.Env = append(spec.Env, "TERM=xterm")
+	}
+}
+
+func envHas(env []string, key string) bool {
+	prefix := key + "="
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func lookupUserHome(rootPath string, user *ProcessSpecUser) string {
+	fallback := "/"
+	if user == nil || user.UID == 0 {
+		fallback = "/root"
+	}
+	data, err := os.ReadFile(filepath.Join(rootPath, "etc", "passwd"))
+	if err != nil {
+		return fallback
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Split(line, ":")
+		if len(fields) < 6 {
+			continue
+		}
+		uid, err := strconv.ParseUint(fields[2], 10, 32)
+		if err != nil {
+			continue
+		}
+		if user.Username != "" {
+			if fields[0] == user.Username {
+				return fields[5]
+			}
+			continue
+		}
+		if uint32(uid) == user.UID {
+			return fields[5]
+		}
+	}
+	return fallback
 }
