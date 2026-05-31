@@ -116,7 +116,7 @@ vz-container/
 - macOS 13+ (Ventura or later)
 - Apple Silicon (arm64)
 - Go 1.21+
-- Linux kernel with virtio support (for guest)
+- Linux kernel Image with virtio support (for guest)
 
 ## Building
 
@@ -129,7 +129,15 @@ codesign --entitlements entitlements.plist -s - ./vz-container
 
 # Build vminitd (guest binary) and create initrd
 make all
+```
 
+`make all` does not fetch a guest kernel. Before booting or running containers,
+install one with `make kernel` or place a compatible kernel Image at
+`~/.vz-container/kernel/kata-vmlinux` or `~/.vz-container/kernel/vmlinuz`. The
+bundled kernel bootstrap refuses to install an unverifiable download; when the
+mirror has no `.sha256` sidecar, pass a trusted `ALPINE_APK_SHA256`.
+
+```bash
 # Or step by step:
 make proto      # Generate GRPC code
 make vminitd    # Build Linux/arm64 binary
@@ -146,7 +154,7 @@ make initrd     # Create initrd.img
 
 # With custom options
 ./vz-container boot \
-  -kernel ~/.vz-container/kernel/vmlinuz \
+  -kernel ~/.vz-container/kernel/kata-vmlinux \
   -initrd initrd.img \
   -m 1024 \
   -c 2 \
@@ -329,8 +337,8 @@ CONFIG_NET_9P_VIRTIO=y
 
 ### Fetching a kernel
 
-The quickest path is the bundled bootstrap, which downloads and verifies an
-Alpine Linux `virt` kernel (arm64) into `~/.vz-container/kernel/vmlinuz`:
+The bundled bootstrap downloads and verifies an Alpine Linux `virt` kernel
+(arm64) into `~/.vz-container/kernel/vmlinuz`:
 
 ```bash
 make kernel            # or: ./scripts/bootstrap-kernel.sh
@@ -352,12 +360,22 @@ installed. Use `FORCE=1` to refresh an existing kernel. A `KERNEL.json` manifest
 recording the source, version, and extracted kernel sha256 is written alongside
 the kernel.
 
+Virtualization.framework may reject EFI-stub `vmlinuz` files with an "invalid
+boot loader" error. When that happens, use a raw arm64 Linux Image such as
+`~/.vz-container/kernel/kata-vmlinux`, or pass an explicit kernel path to
+`./vz-container boot` or `make boot-test BOOT_KERNEL=/path/to/Image`.
+
 Alternatives:
 - [Kata Containers kernel](https://github.com/kata-containers/kata-containers)
 - A custom minimal kernel built with the options above
 - Any kernel placed manually at `~/.vz-container/kernel/vmlinuz`
 
 ## Status
+
+This table tracks implemented surfaces and local code paths. It is not a fresh
+live-boot certification for every host/kernel/network combination; check the
+build, initrd, kernel digest, and boot commands on the target machine before
+treating a row as deployment proof.
 
 | Feature | Status |
 |---------|--------|

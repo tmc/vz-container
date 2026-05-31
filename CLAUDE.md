@@ -98,8 +98,11 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
 │       └── logs/              # Container logs
 └── kernel/                    # Linux kernel for VMs
     ├── vmlinuz
-    └── initrd.img
+    └── KERNEL.json            # Source and extracted-kernel digest
 ```
+
+`initrd.img` is built in the repository root by `make initrd` or
+`scripts/build-initrd.sh`; it is not installed by `make kernel`.
 
 ## Vsock Protocol
 
