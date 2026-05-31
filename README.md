@@ -337,11 +337,20 @@ make kernel            # or: ./scripts/bootstrap-kernel.sh
 ```
 
 The script reads the package version from Alpine's published `APKINDEX` and
-verifies the download against Alpine's per-file `sha256` before installing — no
-checksum is hardcoded, and an unverifiable download is refused rather than
-installed. Override the release with `ALPINE_VERSION=3.21` and force a refresh
-with `FORCE=1`. A `KERNEL.json` manifest recording the source, version, and
-sha256 is written alongside the kernel.
+verifies the downloaded `.apk` before installing. If the selected mirror
+publishes a per-file `.sha256` sidecar, that digest is used. Otherwise the
+script refuses to install until you provide an expected package digest:
+
+```bash
+ALPINE_VERSION=3.21 \
+ALPINE_APK_SHA256=<trusted linux-virt apk sha256> \
+make kernel
+```
+
+No checksum is hardcoded, and an unverifiable download is refused rather than
+installed. Use `FORCE=1` to refresh an existing kernel. A `KERNEL.json` manifest
+recording the source, version, and extracted kernel sha256 is written alongside
+the kernel.
 
 Alternatives:
 - [Kata Containers kernel](https://github.com/kata-containers/kata-containers)
