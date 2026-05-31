@@ -441,8 +441,11 @@ func TestBlockMapBoundaries(t *testing.T) {
 			data[i] = uint32(100 + i)
 		}
 		var indirectNext uint32 = 100000
-		alloc := func() uint32 { b := indirectNext; indirectNext++; return b }
-		m := buildBlockMap(data, ptrs, alloc)
+		alloc := func() (uint32, error) { b := indirectNext; indirectNext++; return b, nil }
+		m, err := buildBlockMap(data, ptrs, alloc)
+		if err != nil {
+			t.Fatalf("buildBlockMap: %v", err)
+		}
 
 		// Reconstruct flat data list by replaying the indirect structure.
 		got := reconstruct(t, m, ptrs, n)

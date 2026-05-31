@@ -416,16 +416,16 @@ func (l *layout) allocate() error {
 
 	// Deterministic block allocator: first-fit forward scan.
 	nextFree := l.firstDataBlock()
-	allocOne := func() uint32 {
+	allocOne := func() (uint32, error) {
 		for {
 			if nextFree >= int(l.blocksCount) {
-				panic("ext4: out of blocks during allocation")
+				return 0, fmt.Errorf("out of blocks during allocation")
 			}
 			if !l.blocks.get(nextFree) {
 				l.blocks.set(nextFree)
 				b := uint32(nextFree)
 				nextFree++
-				return b
+				return b, nil
 			}
 			nextFree++
 		}
@@ -445,10 +445,18 @@ func (l *layout) allocate() error {
 		}
 		data := make([]uint32, nb)
 		for i := range data {
-			data[i] = allocOne()
+			blk, err := allocOne()
+			if err != nil {
+				return err
+			}
+			data[i] = blk
 		}
 		it.dataBlocks = data
-		it.bmap = buildBlockMap(data, ptrs, allocOne)
+		bmap, err := buildBlockMap(data, ptrs, allocOne)
+		if err != nil {
+			return err
+		}
+		it.bmap = bmap
 
 		if it.isDir {
 			grp := int(it.ino-1) / l.inodesPerGroup

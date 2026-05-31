@@ -22,13 +22,13 @@ type blockMap struct {
 }
 
 // alloc allocates one block number.
-type alloc func() uint32
+type alloc func() (uint32, error)
 
 // buildBlockMap maps data[i] (the file's i-th data block) into the classic
 // 12 direct + single + double + triple indirect structure, allocating indirect
 // blocks via the supplied allocator. data holds the already-allocated data
 // block numbers in file order.
-func buildBlockMap(data []uint32, ptrs int, alloc alloc) blockMap {
+func buildBlockMap(data []uint32, ptrs int, alloc alloc) (blockMap, error) {
 	var m blockMap
 	n := len(data)
 	i := 0
@@ -38,7 +38,7 @@ func buildBlockMap(data []uint32, ptrs int, alloc alloc) blockMap {
 		m.iBlock[i] = data[i]
 	}
 	if i >= n {
-		return m
+		return m, nil
 	}
 
 	// Single indirect: ptrs blocks.
@@ -47,14 +47,17 @@ func buildBlockMap(data []uint32, ptrs int, alloc alloc) blockMap {
 		if take > ptrs {
 			take = ptrs
 		}
-		single := alloc()
+		single, err := alloc()
+		if err != nil {
+			return m, err
+		}
 		m.iBlock[12] = single
 		ind := indirectBlock{block: single, data: append([]uint32(nil), data[i:i+take]...)}
 		m.indirects = append(m.indirects, ind)
 		i += take
 	}
 	if i >= n {
-		return m
+		return m, nil
 	}
 
 	// Double indirect: ptrs single-indirect blocks, each mapping ptrs data.
@@ -64,33 +67,43 @@ func buildBlockMap(data []uint32, ptrs int, alloc alloc) blockMap {
 		if take > cap2 {
 			take = cap2
 		}
-		double := alloc()
+		double, err := alloc()
+		if err != nil {
+			return m, err
+		}
 		m.iBlock[13] = double
-		m.fillIndirect(2, double, data[i:i+take], ptrs, alloc)
+		if err := m.fillIndirect(2, double, data[i:i+take], ptrs, alloc); err != nil {
+			return m, err
+		}
 		i += take
 	}
 	if i >= n {
-		return m
+		return m, nil
 	}
 
 	// Triple indirect: the remainder.
 	rem := n - i
-	triple := alloc()
+	triple, err := alloc()
+	if err != nil {
+		return m, err
+	}
 	m.iBlock[14] = triple
-	m.fillIndirect(3, triple, data[i:i+rem], ptrs, alloc)
-	return m
+	if err := m.fillIndirect(3, triple, data[i:i+rem], ptrs, alloc); err != nil {
+		return m, err
+	}
+	return m, nil
 }
 
 // fillIndirect populates an indirect block of the given level (1=single,
 // 2=double, 3=triple) that addresses the slice data, allocating any child
 // indirect blocks. The block at parent has already been allocated.
-func (m *blockMap) fillIndirect(level int, parent uint32, data []uint32, ptrs int, alloc alloc) {
+func (m *blockMap) fillIndirect(level int, parent uint32, data []uint32, ptrs int, alloc alloc) error {
 	if level == 1 {
 		m.indirects = append(m.indirects, indirectBlock{
 			block: parent,
 			data:  append([]uint32(nil), data...),
 		})
-		return
+		return nil
 	}
 	// Each child at the next-lower level addresses childCap data blocks.
 	childCap := 1
@@ -103,11 +116,17 @@ func (m *blockMap) fillIndirect(level int, parent uint32, data []uint32, ptrs in
 		if end > len(data) {
 			end = len(data)
 		}
-		child := alloc()
+		child, err := alloc()
+		if err != nil {
+			return err
+		}
 		ptrSlice = append(ptrSlice, child)
-		m.fillIndirect(level-1, child, data[off:end], ptrs, alloc)
+		if err := m.fillIndirect(level-1, child, data[off:end], ptrs, alloc); err != nil {
+			return err
+		}
 	}
 	m.indirects = append(m.indirects, indirectBlock{block: parent, data: ptrSlice})
+	return nil
 }
 
 // countIndirectBlocks returns how many indirect blocks are required to map n
