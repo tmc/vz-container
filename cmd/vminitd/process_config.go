@@ -64,7 +64,9 @@ func parseProcessConfig(data []byte) (parsedProcessConfig, error) {
 	if err := json.Unmarshal(probe.Root, &root); err != nil {
 		return cfg, fmt.Errorf("parse oci root: %w", err)
 	}
-	applyOCIProcessDefaults(&cfg.Spec, root.Path)
+	if err := applyOCIProcessDefaults(&cfg.Spec, root.Path); err != nil {
+		return cfg, err
+	}
 	cfg.FullOCI = true
 	cfg.RootPath = root.Path
 	if probe.Hostname != nil {
@@ -87,14 +89,15 @@ func writeOCIHostname(rootPath, hostname string) error {
 	return nil
 }
 
-func applyOCIProcessDefaults(spec *ProcessSpec, rootPath string) {
+func applyOCIProcessDefaults(spec *ProcessSpec, rootPath string) error {
 	if spec.Cwd == "" {
 		spec.Cwd = "/"
 	}
-	if spec.User == nil {
-		spec.User = &ProcessSpecUser{}
+	user, home, err := resolveProcessUser(rootPath, spec.User)
+	if err != nil {
+		return err
 	}
-	home := lookupUserHome(rootPath, spec.User)
+	spec.User = user
 	if !envHas(spec.Env, "PATH") {
 		spec.Env = append(spec.Env, "PATH="+linuxDefaultPath)
 	}
@@ -104,6 +107,7 @@ func applyOCIProcessDefaults(spec *ProcessSpec, rootPath string) {
 	if spec.Terminal && !envHas(spec.Env, "TERM") {
 		spec.Env = append(spec.Env, "TERM=xterm")
 	}
+	return nil
 }
 
 func envHas(env []string, key string) bool {
@@ -116,33 +120,207 @@ func envHas(env []string, key string) bool {
 	return false
 }
 
-func lookupUserHome(rootPath string, user *ProcessSpecUser) string {
-	fallback := "/"
-	if user == nil || user.UID == 0 {
-		fallback = "/root"
+type passwdEntry struct {
+	name  string
+	uid   uint32
+	gid   uint32
+	home  string
+	shell string
+}
+
+type groupEntry struct {
+	name  string
+	gid   uint32
+	users []string
+}
+
+func resolveProcessUser(rootPath string, user *ProcessSpecUser) (*ProcessSpecUser, string, error) {
+	if user == nil {
+		user = &ProcessSpecUser{}
 	}
-	data, err := os.ReadFile(filepath.Join(rootPath, "etc", "passwd"))
+	out := *user
+	home := "/"
+	userString := user.Username
+	if userString == "" {
+		userString = fmt.Sprintf("%d:%d", user.UID, user.GID)
+	}
+	userArg, groupArg, _ := strings.Cut(userString, ":")
+	uidArg, uidOK := parseID(userArg)
+	gidArg, gidOK := parseID(groupArg)
+
+	users, err := parsePasswdFile(filepath.Join(rootPath, "etc", "passwd"))
 	if err != nil {
-		return fallback
+		return nil, "", err
 	}
+	var matchedUserName string
+	if u, ok := matchPasswdUser(users, userArg, uidArg, uidOK, out.UID); ok {
+		matchedUserName = u.name
+		out.UID = u.uid
+		out.GID = u.gid
+		home = u.home
+	} else if userArg != "" {
+		if !uidOK {
+			return nil, "", processErrorf(codes.InvalidArgument, "no passwd entries for user %q", userArg)
+		}
+		out.UID = uidArg
+	}
+	if home == "/" && out.UID == 0 {
+		home = "/root"
+	}
+
+	if groupArg == "" && matchedUserName == "" {
+		out.Groups = uniqueGIDs(append(out.Groups, out.GID))
+		return &out, home, nil
+	}
+	groups, err := parseGroupFile(filepath.Join(rootPath, "etc", "group"))
+	if err != nil {
+		return nil, "", err
+	}
+	matchedGroups := matchGroups(groups, groupArg, gidArg, gidOK, matchedUserName)
+	if groupArg != "" {
+		if len(matchedGroups) > 0 {
+			out.GID = matchedGroups[0].gid
+		} else {
+			if !gidOK {
+				return nil, "", processErrorf(codes.InvalidArgument, "no group entries for group %q", groupArg)
+			}
+			out.GID = gidArg
+		}
+	}
+	for _, g := range matchedGroups {
+		out.Groups = append(out.Groups, g.gid)
+	}
+	out.Groups = uniqueGIDs(append(out.Groups, out.GID))
+	return &out, home, nil
+}
+
+func parseID(s string) (uint32, bool) {
+	if s == "" {
+		return 0, false
+	}
+	id, err := strconv.ParseUint(s, 10, 32)
+	return uint32(id), err == nil
+}
+
+func parsePasswdFile(name string) ([]passwdEntry, error) {
+	data, err := os.ReadFile(name)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read passwd: %w", err)
+	}
+	var entries []passwdEntry
 	for _, line := range strings.Split(string(data), "\n") {
-		fields := strings.Split(line, ":")
-		if len(fields) < 6 {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
 			continue
+		}
+		fields := strings.Split(line, ":")
+		if len(fields) != 7 {
+			return nil, processErrorf(codes.InvalidArgument, "parse passwd entry %q", line)
 		}
 		uid, err := strconv.ParseUint(fields[2], 10, 32)
 		if err != nil {
-			continue
+			return nil, processErrorf(codes.InvalidArgument, "parse passwd uid %q", fields[2])
 		}
-		if user.Username != "" {
-			if fields[0] == user.Username {
-				return fields[5]
-			}
-			continue
+		gid, err := strconv.ParseUint(fields[3], 10, 32)
+		if err != nil {
+			return nil, processErrorf(codes.InvalidArgument, "parse passwd gid %q", fields[3])
 		}
-		if uint32(uid) == user.UID {
-			return fields[5]
+		entries = append(entries, passwdEntry{
+			name:  fields[0],
+			uid:   uint32(uid),
+			gid:   uint32(gid),
+			home:  fields[5],
+			shell: fields[6],
+		})
+	}
+	return entries, nil
+}
+
+func matchPasswdUser(users []passwdEntry, userArg string, uidArg uint32, uidOK bool, defaultUID uint32) (passwdEntry, bool) {
+	for _, u := range users {
+		switch {
+		case userArg == "" && u.uid == defaultUID:
+			return u, true
+		case uidOK && userArg != "" && u.uid == uidArg:
+			return u, true
+		case !uidOK && userArg != "" && u.name == userArg:
+			return u, true
 		}
 	}
-	return fallback
+	return passwdEntry{}, false
+}
+
+func parseGroupFile(name string) ([]groupEntry, error) {
+	data, err := os.ReadFile(name)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read group: %w", err)
+	}
+	var entries []groupEntry
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Split(line, ":")
+		if len(fields) != 4 {
+			return nil, processErrorf(codes.InvalidArgument, "parse group entry %q", line)
+		}
+		gid, err := strconv.ParseUint(fields[2], 10, 32)
+		if err != nil {
+			return nil, processErrorf(codes.InvalidArgument, "parse group gid %q", fields[2])
+		}
+		users := strings.Split(fields[3], ",")
+		if fields[3] == "" {
+			users = nil
+		}
+		entries = append(entries, groupEntry{
+			name:  fields[0],
+			gid:   uint32(gid),
+			users: users,
+		})
+	}
+	return entries, nil
+}
+
+func matchGroups(groups []groupEntry, groupArg string, gidArg uint32, gidOK bool, matchedUserName string) []groupEntry {
+	var matched []groupEntry
+	for _, g := range groups {
+		switch {
+		case groupArg == "" && containsString(g.users, matchedUserName):
+			matched = append(matched, g)
+		case gidOK && groupArg != "" && g.gid == gidArg:
+			matched = append(matched, g)
+		case !gidOK && groupArg != "" && g.name == groupArg:
+			matched = append(matched, g)
+		}
+	}
+	return matched
+}
+
+func containsString(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+func uniqueGIDs(gids []uint32) []uint32 {
+	seen := make(map[uint32]bool, len(gids))
+	out := gids[:0]
+	for _, gid := range gids {
+		if seen[gid] {
+			continue
+		}
+		seen[gid] = true
+		out = append(out, gid)
+	}
+	return out
 }

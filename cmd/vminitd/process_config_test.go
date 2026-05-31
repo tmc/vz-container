@@ -44,6 +44,9 @@ func TestParseProcessConfigSupportsFullOCI(t *testing.T) {
 	if cfg.Spec.Cwd != "/" {
 		t.Fatalf("cwd = %q, want /", cfg.Spec.Cwd)
 	}
+	if cfg.Spec.User == nil || cfg.Spec.User.UID != 0 || cfg.Spec.User.GID != 0 {
+		t.Fatalf("user = %+v, want uid/gid 0", cfg.Spec.User)
+	}
 	if got, want := cfg.Spec.Env, []string{"PATH=/bin", "HOME=/root", "TERM=xterm"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("env = %#v, want %#v", got, want)
 	}
@@ -83,10 +86,12 @@ func TestApplyOCIProcessDefaultsUsesPasswdHome(t *testing.T) {
 	}
 	spec := &ProcessSpec{
 		Terminal: true,
-		User:     &ProcessSpecUser{UID: 1000},
+		User:     &ProcessSpecUser{UID: 1000, GID: 1000},
 	}
 
-	applyOCIProcessDefaults(spec, root)
+	if err := applyOCIProcessDefaults(spec, root); err != nil {
+		t.Fatalf("applyOCIProcessDefaults: %v", err)
+	}
 
 	if got, want := spec.Cwd, "/"; got != want {
 		t.Fatalf("cwd = %q, want %q", got, want)
@@ -94,5 +99,44 @@ func TestApplyOCIProcessDefaultsUsesPasswdHome(t *testing.T) {
 	want := []string{"PATH=" + linuxDefaultPath, "HOME=/home/app", "TERM=xterm"}
 	if !reflect.DeepEqual(spec.Env, want) {
 		t.Fatalf("env = %#v, want %#v", spec.Env, want)
+	}
+	if got, want := spec.User.GID, uint32(1000); got != want {
+		t.Fatalf("gid = %d, want %d", got, want)
+	}
+	if got, want := spec.User.Groups, []uint32{1000}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("groups = %#v, want %#v", got, want)
+	}
+}
+
+func TestApplyOCIProcessDefaultsResolvesUsernameAndGroups(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "etc"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	passwd := "root:x:0:0:root:/root:/bin/sh\napp:x:1000:1000:app:/home/app:/bin/sh\n"
+	if err := os.WriteFile(filepath.Join(root, "etc", "passwd"), []byte(passwd), 0644); err != nil {
+		t.Fatal(err)
+	}
+	group := "app:x:1000:\nwheel:x:10:app\nstaff:x:20:app\n"
+	if err := os.WriteFile(filepath.Join(root, "etc", "group"), []byte(group), 0644); err != nil {
+		t.Fatal(err)
+	}
+	spec := &ProcessSpec{User: &ProcessSpecUser{Username: "app", Groups: []uint32{20}}}
+
+	if err := applyOCIProcessDefaults(spec, root); err != nil {
+		t.Fatalf("applyOCIProcessDefaults: %v", err)
+	}
+
+	if got, want := spec.User.UID, uint32(1000); got != want {
+		t.Fatalf("uid = %d, want %d", got, want)
+	}
+	if got, want := spec.User.GID, uint32(1000); got != want {
+		t.Fatalf("gid = %d, want %d", got, want)
+	}
+	if got, want := spec.User.Groups, []uint32{20, 10, 1000}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("groups = %#v, want %#v", got, want)
+	}
+	if got, want := spec.Env, []string{"PATH=" + linuxDefaultPath, "HOME=/home/app"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("env = %#v, want %#v", got, want)
 	}
 }
