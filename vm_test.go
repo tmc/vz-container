@@ -1,8 +1,12 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tmc/apple/x/vzkit"
 )
 
 func TestCloneVMConfigWithStateDirSetsDefault(t *testing.T) {
@@ -46,5 +50,29 @@ func TestVMConfigStateDirUsesExplicitStateDir(t *testing.T) {
 	}
 	if got != "/tmp/explicit" {
 		t.Fatalf("vmConfigStateDir = %q, want explicit value", got)
+	}
+}
+
+func TestBuildContainerVMConfigNetworkNone(t *testing.T) {
+	dir := t.TempDir()
+	rootfs := filepath.Join(dir, "rootfs")
+	if err := os.Mkdir(rootfs, 0755); err != nil {
+		t.Fatal(err)
+	}
+	kernel := filepath.Join(dir, "vmlinuz")
+	if err := os.WriteFile(kernel, []byte("kernel"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := buildContainerVMConfig(&VMConfig{
+		CPUs:     1,
+		MemoryMB: 512,
+		RootFS:   rootfs,
+		Kernel:   kernel,
+		StateDir: filepath.Join(dir, "state"),
+		Network:  vzkit.NetworkConfig{Mode: vzkit.NetworkModeNone},
+	})
+	if err != nil {
+		t.Fatalf("buildContainerVMConfig: %v", err)
 	}
 }

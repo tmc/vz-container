@@ -229,14 +229,17 @@ func buildContainerVMConfig(cfg *VMConfig) (vz.VZVirtualMachineConfiguration, er
 		config.SetDirectorySharingDevices(devConfigs)
 	}
 
-	// Network (via vzkit)
-	netDev, err := vzkit.CreateNetworkDevice(network)
-	if err != nil {
-		return config, fmt.Errorf("create network device: %w", err)
+	// Network (via vzkit). NetworkModeNone deliberately leaves the VM without
+	// any network device.
+	if network.Mode != vzkit.NetworkModeNone {
+		netDev, err := vzkit.CreateNetworkDevice(network)
+		if err != nil {
+			return config, fmt.Errorf("create network device: %w", err)
+		}
+		config.SetNetworkDevices([]vz.VZNetworkDeviceConfiguration{
+			vz.VZNetworkDeviceConfigurationFromID(netDev.ID),
+		})
 	}
-	config.SetNetworkDevices([]vz.VZNetworkDeviceConfiguration{
-		vz.VZNetworkDeviceConfigurationFromID(netDev.ID),
-	})
 
 	// Entropy
 	entropyConfig := vz.NewVZVirtioEntropyDeviceConfiguration()
