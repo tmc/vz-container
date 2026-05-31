@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	pb "github.com/tmc/vz-container/proto"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func TestStatFromSys(t *testing.T) {
@@ -68,5 +70,16 @@ func TestSandboxStatFollowsSymlink(t *testing.T) {
 	}
 	if got := resp.GetStat().GetSize(); got != int64(len("target data")) {
 		t.Fatalf("Stat size = %d, want %d", got, len("target data"))
+	}
+}
+
+func TestSandboxStatMissingPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing")
+	resp, err := NewSandboxServer(nil).Stat(t.Context(), &pb.StatRequest{Path: path})
+	if err == nil {
+		t.Fatalf("Stat returned response %#v, want error", resp)
+	}
+	if got := status.Code(err); got != codes.NotFound {
+		t.Fatalf("Stat error code = %v, want %v", got, codes.NotFound)
 	}
 }

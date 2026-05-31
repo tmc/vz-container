@@ -11,6 +11,8 @@ import (
 
 	"github.com/tmc/apple/x/vzkit"
 	pb "github.com/tmc/vz-container/proto"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func TestParseImageRef(t *testing.T) {
@@ -517,6 +519,13 @@ func TestResolveCopyInContainerPath(t *testing.T) {
 			hostPath: "/host/file.txt",
 			target:   "/tmp/file.txt",
 			statErr:  os.ErrNotExist,
+			want:     "/tmp/file.txt",
+		},
+		{
+			name:     "file to missing non-directory path rpc not found",
+			hostPath: "/host/file.txt",
+			target:   "/tmp/file.txt",
+			statErr:  status.Error(codes.NotFound, "stat: path not found"),
 			want:     "/tmp/file.txt",
 		},
 		{

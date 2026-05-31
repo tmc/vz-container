@@ -21,6 +21,8 @@ import (
 	"github.com/tmc/vz-container/internal/cgroup"
 	"github.com/tmc/vz-container/internal/tarcopy"
 	pb "github.com/tmc/vz-container/proto"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -733,6 +735,9 @@ func (s *SandboxServer) Stat(ctx context.Context, req *pb.StatRequest) (*pb.Stat
 
 	fi, err := os.Stat(path)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, status.Errorf(codes.NotFound, "stat: path not found %q", req.Path)
+		}
 		return &pb.StatResponse{Error: err.Error()}, nil
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
