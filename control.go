@@ -123,6 +123,7 @@ type ContainerControl struct {
 	agent       *AgentClient
 	containerID string
 	ociRuntime  string
+	sysctls     map[string]string
 	once        sync.Once
 }
 
@@ -259,7 +260,7 @@ func copyExecStdin(ctx context.Context, writer *lockedExecFrameWriter, r io.Read
 }
 
 // StartContainerControl starts a VM-owner control socket.
-func StartContainerControl(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatchQueue, agent *AgentClient, containerID, path, ociRuntime string) (*ContainerControl, error) {
+func StartContainerControl(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatchQueue, agent *AgentClient, containerID, path, ociRuntime string, sysctls map[string]string) (*ContainerControl, error) {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("remove stale socket: %w", err)
 	}
@@ -280,6 +281,7 @@ func StartContainerControl(ctx context.Context, vm vz.VZVirtualMachine, queue *V
 		agent:       agent,
 		containerID: containerID,
 		ociRuntime:  ociRuntime,
+		sysctls:     sysctls,
 	}
 	go c.accept(ctx)
 	return c, nil
@@ -349,7 +351,7 @@ func (c *ContainerControl) exec(ctx context.Context, reader io.Reader, writer *l
 		Env:      append(defaultEnv(), req.Env...),
 		Cwd:      "/",
 	}
-	specBytes, err := execProcessConfig(c.containerID, process, c.ociRuntime)
+	specBytes, err := execProcessConfig(c.containerID, process, c.ociRuntime, c.sysctls)
 	if err != nil {
 		return -1, err
 	}

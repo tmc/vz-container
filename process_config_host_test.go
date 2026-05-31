@@ -13,6 +13,7 @@ func TestInitialProcessConfigUsesRuntimeSpec(t *testing.T) {
 		Memory:   512,
 		CPUs:     2,
 		Hostname: "guest",
+		Sysctls:  map[string]string{"net.ipv4.ip_forward": "1"},
 		TTY:      true,
 	}
 
@@ -43,6 +44,9 @@ func TestInitialProcessConfigUsesRuntimeSpec(t *testing.T) {
 	}
 	if got, want := spec.Linux.CgroupsPath, "/container/ctr123"; got != want {
 		t.Fatalf("cgroups path = %q, want %q", got, want)
+	}
+	if !reflect.DeepEqual(spec.Linux.Sysctl, cfg.Sysctls) {
+		t.Fatalf("sysctl = %#v, want %#v", spec.Linux.Sysctl, cfg.Sysctls)
 	}
 	var namespaces []string
 	for _, ns := range spec.Linux.Namespaces {
@@ -94,7 +98,7 @@ func TestExecProcessConfigUsesRuntimeSpec(t *testing.T) {
 		Cwd:  "/",
 		User: OCIUser{UID: 0, GID: 0},
 	}
-	data, err := execProcessConfig("ctr123", process, "")
+	data, err := execProcessConfig("ctr123", process, "", nil)
 	if err != nil {
 		t.Fatalf("execProcessConfig: %v", err)
 	}
@@ -137,7 +141,8 @@ func TestProcessConfigIncludesDefaultOCIMountsWithRuntime(t *testing.T) {
 		t.Fatalf("mounts = %#v, want %#v", spec.Mounts, want)
 	}
 
-	execData, err := execProcessConfig("ctr123", OCIProcess{Args: []string{"/bin/date"}}, cfg.OCIRuntime)
+	sysctls := map[string]string{"kernel.domainname": "example.test"}
+	execData, err := execProcessConfig("ctr123", OCIProcess{Args: []string{"/bin/date"}}, cfg.OCIRuntime, sysctls)
 	if err != nil {
 		t.Fatalf("execProcessConfig: %v", err)
 	}
@@ -147,5 +152,8 @@ func TestProcessConfigIncludesDefaultOCIMountsWithRuntime(t *testing.T) {
 	}
 	if !reflect.DeepEqual(execSpec.Mounts, want) {
 		t.Fatalf("exec mounts = %#v, want %#v", execSpec.Mounts, want)
+	}
+	if !reflect.DeepEqual(execSpec.Linux.Sysctl, sysctls) {
+		t.Fatalf("exec sysctl = %#v, want %#v", execSpec.Linux.Sysctl, sysctls)
 	}
 }

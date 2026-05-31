@@ -33,9 +33,10 @@ type ociMount struct {
 }
 
 type ociLinuxSpec struct {
-	Resources   ociResources   `json:"resources"`
-	CgroupsPath string         `json:"cgroupsPath"`
-	Namespaces  []ociNamespace `json:"namespaces,omitempty"`
+	Resources   ociResources      `json:"resources"`
+	Sysctl      map[string]string `json:"sysctl,omitempty"`
+	CgroupsPath string            `json:"cgroupsPath"`
+	Namespaces  []ociNamespace    `json:"namespaces,omitempty"`
 }
 
 type ociNamespace struct {
@@ -68,18 +69,18 @@ func initialProcessConfig(containerID string, cfg *ContainerConfig) ([]byte, err
 	if cfg.OCIRuntime != "" {
 		mounts = defaultOCIMounts()
 	}
-	return processConfig(containerID, initialHostname(containerID, cfg.Hostname), process, ociResourcesForConfig(cfg), mounts)
+	return processConfig(containerID, initialHostname(containerID, cfg.Hostname), process, ociResourcesForConfig(cfg), mounts, cfg.Sysctls)
 }
 
-func execProcessConfig(containerID string, process OCIProcess, ociRuntime string) ([]byte, error) {
+func execProcessConfig(containerID string, process OCIProcess, ociRuntime string, sysctls map[string]string) ([]byte, error) {
 	mounts := []ociMount{}
 	if ociRuntime != "" {
 		mounts = defaultOCIMounts()
 	}
-	return processConfig(containerID, containerID, process, ociResources{}, mounts)
+	return processConfig(containerID, containerID, process, ociResources{}, mounts, sysctls)
 }
 
-func processConfig(containerID, hostname string, process OCIProcess, resources ociResources, mounts []ociMount) ([]byte, error) {
+func processConfig(containerID, hostname string, process OCIProcess, resources ociResources, mounts []ociMount, sysctls map[string]string) ([]byte, error) {
 	spec := ociSpec{
 		Process:  process,
 		Hostname: hostname,
@@ -89,6 +90,7 @@ func processConfig(containerID, hostname string, process OCIProcess, resources o
 		},
 		Linux: ociLinuxSpec{
 			Resources:   resources,
+			Sysctl:      sysctls,
 			CgroupsPath: "/container/" + containerID,
 			Namespaces: []ociNamespace{
 				{Type: "cgroup"},

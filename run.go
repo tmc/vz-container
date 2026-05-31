@@ -199,7 +199,7 @@ func runContainer(ctx context.Context, runCfg *RunConfig) error {
 	var control *ContainerControl
 	if ownsVM {
 		controlPath := containerSocketPath(containerID, "control")
-		control, err = StartContainerControl(ctx, cvm.VM, cvm.Queue, agent, containerID, controlPath, cfg.OCIRuntime)
+		control, err = StartContainerControl(ctx, cvm.VM, cvm.Queue, agent, containerID, controlPath, cfg.OCIRuntime, cfg.Sysctls)
 		if err != nil {
 			return fmt.Errorf("start container control: %w", err)
 		}
