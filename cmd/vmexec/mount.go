@@ -139,6 +139,26 @@ func configureConsole(rootfs string) error {
 	return nil
 }
 
+func mountConsole(source string) error {
+	console := "/dev/console"
+	if _, err := os.Stat(console); err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("stat dev console: %w", err)
+		}
+		f, err := os.OpenFile(console, os.O_RDWR|os.O_CREATE, 0600)
+		if err != nil {
+			return fmt.Errorf("create dev console: %w", err)
+		}
+		if err := f.Close(); err != nil {
+			return fmt.Errorf("close dev console: %w", err)
+		}
+	}
+	if err := unix.Mount(source, console, "", unix.MS_BIND, ""); err != nil {
+		return fmt.Errorf("mount console: %w", err)
+	}
+	return nil
+}
+
 // parseMountOptions converts OCI mount option strings to syscall flags.
 func parseMountOptions(options []string) (uintptr, string) {
 	var flags uintptr

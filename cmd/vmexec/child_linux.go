@@ -12,7 +12,10 @@ import (
 	"syscall"
 )
 
-const vmexecAckPID = "AckPid"
+const (
+	vmexecAckPID     = "AckPid"
+	vmexecAckConsole = "AckConsole"
+)
 
 func runChildAndExit(cloneFlags uintptr, args ...string) error {
 	return runChildAndExitWithFiles(cloneFlags, nil, args...)
@@ -30,7 +33,6 @@ func runChildAndExitWithFiles(cloneFlags uintptr, extraFiles []*os.File, args ..
 	cmd.ExtraFiles = append(files, extraFiles...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags: cloneFlags,
-		Setpgid:    true,
 	}
 	if err := cmd.Start(); err != nil {
 		closeFiles()
@@ -76,12 +78,7 @@ func writeChildPID(w io.Writer, pid int) error {
 }
 
 func waitForPIDAck() error {
-	f := os.NewFile(4, "ack")
-	if f == nil {
-		return fmt.Errorf("ack fd is not open")
-	}
-	defer f.Close()
-	return readPIDAck(f)
+	return readPIDAck(fdReader(4))
 }
 
 func readPIDAck(r io.Reader) error {
@@ -93,6 +90,18 @@ func readPIDAck(r io.Reader) error {
 		return fmt.Errorf("invalid pid ack %q", string(buf))
 	}
 	return nil
+}
+
+type fdReader int
+
+func (fd fdReader) Read(p []byte) (int, error) {
+	return syscall.Read(int(fd), p)
+}
+
+type fdWriter int
+
+func (fd fdWriter) Write(p []byte) (int, error) {
+	return syscall.Write(int(fd), p)
 }
 
 func waitExitCode(err error) int {

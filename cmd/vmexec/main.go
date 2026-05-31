@@ -118,6 +118,9 @@ func cmdRunChild(args []string) error {
 	if err := waitForPIDAck(); err != nil {
 		return err
 	}
+	if _, err := unix.Setsid(); err != nil {
+		return fmt.Errorf("setsid: %w", err)
+	}
 
 	// Prepare and mount rootfs
 	rootfs := rootfsPath(bundlePath, spec.Root.Path)
@@ -151,6 +154,11 @@ func cmdRunChild(args []string) error {
 	}
 	if err := reopenDevNull(); err != nil {
 		return fmt.Errorf("reopen dev null: %w", err)
+	}
+	if spec.Process.Terminal {
+		if err := setupTerminal(true); err != nil {
+			return fmt.Errorf("setup terminal: %w", err)
+		}
 	}
 
 	if spec.Hostname != "" {
@@ -273,9 +281,17 @@ func cmdExecChild(args []string) error {
 	if err := waitForPIDAck(); err != nil {
 		return err
 	}
+	if _, err := unix.Setsid(); err != nil {
+		return fmt.Errorf("setsid: %w", err)
+	}
 
 	if err := applyCloseExecOnFDs(); err != nil {
 		return fmt.Errorf("set close-on-exec: %w", err)
+	}
+	if proc.Terminal {
+		if err := setupTerminal(false); err != nil {
+			return fmt.Errorf("setup terminal: %w", err)
+		}
 	}
 
 	// Apply resource limits

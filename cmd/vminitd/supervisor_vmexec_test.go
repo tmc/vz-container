@@ -125,6 +125,32 @@ func TestAckVMExecPID(t *testing.T) {
 	}
 }
 
+func TestReadVMExecTTYFD(t *testing.T) {
+	var data [4]byte
+	binary.NativeEndian.PutUint32(data[:], uint32(7))
+	got, err := readVMExecTTYFD(bytes.NewReader(data[:]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != 7 {
+		t.Fatalf("tty fd = %d, want 7", got)
+	}
+	binary.NativeEndian.PutUint32(data[:], 0)
+	if _, err := readVMExecTTYFD(bytes.NewReader(data[:])); err == nil {
+		t.Fatal("readVMExecTTYFD accepted zero fd")
+	}
+}
+
+func TestAckVMExecTTY(t *testing.T) {
+	var buf bytes.Buffer
+	if err := ackVMExecTTY(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if got := buf.String(); got != vmexecAckTTY {
+		t.Fatalf("ack = %q, want %q", got, vmexecAckTTY)
+	}
+}
+
 func TestReadVMExecError(t *testing.T) {
 	if err := readVMExecError(strings.NewReader("")); err != nil {
 		t.Fatal(err)

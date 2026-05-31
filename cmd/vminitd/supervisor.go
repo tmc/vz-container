@@ -33,6 +33,7 @@ const (
 
 	ociRuntimeRoot = "/run/runc"
 	vmexecAckPID   = "AckPid"
+	vmexecAckTTY   = "AckConsole"
 )
 
 // ManagedProcess represents a process managed by the supervisor.
@@ -855,15 +856,23 @@ func readPidFile(path string) (int, error) {
 }
 
 func readVMExecPID(r io.Reader) (int, error) {
+	return readVMExecInt32(r, "pid")
+}
+
+func readVMExecTTYFD(r io.Reader) (int, error) {
+	return readVMExecInt32(r, "tty fd")
+}
+
+func readVMExecInt32(r io.Reader, name string) (int, error) {
 	var data [4]byte
 	if _, err := io.ReadFull(r, data[:]); err != nil {
-		return 0, fmt.Errorf("read vmexec pid: %w", err)
+		return 0, fmt.Errorf("read vmexec %s: %w", name, err)
 	}
-	pid := int(int32(binary.NativeEndian.Uint32(data[:])))
-	if pid <= 0 {
-		return 0, fmt.Errorf("invalid vmexec pid %d", pid)
+	n := int(int32(binary.NativeEndian.Uint32(data[:])))
+	if n <= 0 {
+		return 0, fmt.Errorf("invalid vmexec %s %d", name, n)
 	}
-	return pid, nil
+	return n, nil
 }
 
 func ackVMExecPID(w io.Writer) error {
@@ -871,6 +880,27 @@ func ackVMExecPID(w io.Writer) error {
 		return fmt.Errorf("ack vmexec pid: %w", err)
 	}
 	return nil
+}
+
+func ackVMExecTTY(w io.Writer) error {
+	if _, err := io.WriteString(w, vmexecAckTTY); err != nil {
+		return fmt.Errorf("ack vmexec tty: %w", err)
+	}
+	return nil
+}
+
+func openProcessFD(pid, targetFD int) (*os.File, error) {
+	pidfd, err := unix.PidfdOpen(pid, 0)
+	if err != nil {
+		return nil, fmt.Errorf("pidfd open %d: %w", pid, err)
+	}
+	defer unix.Close(pidfd)
+
+	fd, err := unix.PidfdGetfd(pidfd, targetFD, 0)
+	if err != nil {
+		return nil, fmt.Errorf("pidfd getfd %d: %w", targetFD, err)
+	}
+	return os.NewFile(uintptr(fd), "vmexec-tty"), nil
 }
 
 func readVMExecError(r io.Reader) error {
@@ -1236,22 +1266,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	}
 	connErrMu.Unlock()
 
-	var tty *os.File
-	if proc.Terminal {
-		ptmx, ttyFile, err := pty.Open()
-		if err != nil {
-			return 0, fmt.Errorf("open pty: %w", err)
-		}
-		proc.pty = ptmx
-		tty = ttyFile
-		proc.cmd.Stdin = tty
-		proc.cmd.Stdout = tty
-		proc.cmd.Stderr = tty
-		proc.cmd.SysProcAttr = &syscall.SysProcAttr{
-			Setctty: true,
-			Setsid:  true,
-		}
-	} else {
+	if !proc.Terminal {
 		// Wire stdio to vsock connections.
 		if proc.stdinConn != nil {
 			proc.cmd.Stdin = proc.stdinConn
@@ -1267,13 +1282,6 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	// Start vmexec
 	log.Printf("Starting vmexec: %s %s", proc.VMExecPath, strings.Join(args, " "))
 	if err := proc.cmd.Start(); err != nil {
-		if tty != nil {
-			tty.Close()
-		}
-		if proc.pty != nil {
-			proc.pty.Close()
-			proc.pty = nil
-		}
 		syncR.Close()
 		syncW.Close()
 		ackR.Close()
@@ -1281,9 +1289,6 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 		errR.Close()
 		errW.Close()
 		return 0, fmt.Errorf("start vmexec: %w", err)
-	}
-	if tty != nil {
-		tty.Close()
 	}
 
 	// Close child-side pipe ends
@@ -1303,9 +1308,34 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 
 	if err := ackVMExecPID(ackW); err != nil {
 		ackW.Close()
+		syncR.Close()
 		errR.Close()
 		return 0, err
 	}
+
+	if proc.Terminal {
+		ttyFD, err := readVMExecTTYFD(syncR)
+		if err != nil {
+			ackW.Close()
+			syncR.Close()
+			errR.Close()
+			return 0, err
+		}
+		proc.pty, err = openProcessFD(processPID, ttyFD)
+		if err != nil {
+			ackW.Close()
+			syncR.Close()
+			errR.Close()
+			return 0, err
+		}
+		if err := ackVMExecTTY(ackW); err != nil {
+			ackW.Close()
+			syncR.Close()
+			errR.Close()
+			return 0, err
+		}
+	}
+	syncR.Close()
 	ackW.Close()
 
 	err = readVMExecError(errR)
