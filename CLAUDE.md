@@ -42,7 +42,7 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
 |-----------|--------|---------|
 | Platform | VZGenericPlatformConfiguration | Linux guest platform |
 | Boot | VZLinuxBootLoader | Direct kernel boot |
-| Storage | VZVirtioBlockDeviceConfiguration | Container rootfs (EXT4) |
+| Storage | VZVirtioFileSystemDeviceConfiguration or VZVirtioBlockDeviceConfiguration | Container rootfs (dir by default, EXT4 opt-in) |
 | Volumes | VZVirtioFileSystemDeviceConfiguration | Host directory mounts |
 | Network | VZVirtioNetworkDeviceConfiguration + NAT | Container networking |
 | Comms | VZVirtioSocketDeviceConfiguration | vsock for host-guest |
@@ -57,14 +57,14 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
    - Cache blobs with content-addressable storage
 
 2. **Create Rootfs**
-   - Create EXT4 disk image
-   - Unpack OCI layers in order
+   - Unpack OCI layers in order into a cached directory rootfs
    - Handle whiteout files for layer deletions
+   - Build an EXT4 disk image only for `--rootfs ext4`
 
 3. **Configure VM**
    - VZGenericPlatformConfiguration with unique machine ID
    - VZLinuxBootLoader with kernel + initrd + cmdline
-   - Attach rootfs as VZVirtioBlockDevice
+   - Attach rootfs as virtiofs by default, or VZVirtioBlockDevice for EXT4
    - Configure volume mounts as VZVirtioFileSystem
 
 4. **Start VM**
@@ -90,11 +90,11 @@ vz-container is a container runtime using Apple's Virtualization framework (VZ A
 │   └── library/alpine/
 │       ├── blobs/sha256/      # Content-addressable blobs
 │       ├── index.json         # Image index
-│       └── rootfs.ext4        # Materialized rootfs
+│       ├── rootfs/            # Materialized directory rootfs
+│       └── rootfs.ext4        # Optional EXT4 rootfs cache
 ├── containers/                # Container state
 │   └── <container-id>/
 │       ├── state.json         # Container metadata
-│       ├── rootfs.ext4        # Copy-on-write rootfs
 │       └── logs/              # Container logs
 └── kernel/                    # Linux kernel for VMs
     ├── vmlinuz

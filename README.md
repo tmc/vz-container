@@ -132,10 +132,12 @@ make all
 ```
 
 `make all` does not fetch a guest kernel. Before booting or running containers,
-install one with `make kernel` or place a compatible kernel Image at
-`~/.vz-container/kernel/kata-vmlinux` or `~/.vz-container/kernel/vmlinuz`. The
-bundled kernel bootstrap refuses to install an unverifiable download; when the
-mirror has no `.sha256` sidecar, pass a trusted `ALPINE_APK_SHA256`.
+install one with `make kernel` or place a compatible raw Linux kernel Image at
+`~/.vz-container/kernel/kata-vmlinux` or `~/.vz-container/kernel/vmlinuz`.
+Apple's Virtualization framework does not boot EFI/PE `vmlinuz` files through
+`VZLinuxBootLoader`. The bundled kernel bootstrap refuses to install an
+unverifiable download; when the mirror has no `.sha256` sidecar, pass a trusted
+`ALPINE_APK_SHA256`.
 
 ```bash
 # Or step by step:
@@ -379,7 +381,7 @@ treating a row as deployment proof.
 
 | Feature | Status |
 |---------|--------|
-| VM boot with serial console | ✅ Working |
+| VM boot with serial console | Host/kernel-dependent; local smoke logs include VM-start failures and one Kata serial boot |
 | vminitd GRPC server | ✅ Working |
 | Process lifecycle (create/start/wait/kill) | ✅ Working |
 | Filesystem operations | ✅ Working |
