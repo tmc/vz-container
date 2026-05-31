@@ -79,10 +79,7 @@ func cmdRun(args []string) error {
 	}
 
 	// Set up the container environment
-	rootfs := bundlePath + "/" + spec.Root.Path
-	if spec.Root.Path == "" {
-		rootfs = bundlePath + "/rootfs"
-	}
+	rootfs := rootfsPath(bundlePath, spec.Root.Path)
 
 	// Prepare and mount rootfs
 	if err := prepareRoot(rootfs, spec.Root.Readonly); err != nil {
