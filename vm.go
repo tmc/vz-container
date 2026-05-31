@@ -346,15 +346,15 @@ func checkLinuxKernelImage(path string) error {
 	}
 	defer f.Close()
 
-	var hdr [2]byte
+	var hdr [64]byte
 	n, err := io.ReadFull(f, hdr[:])
-	if err != nil {
-		if err == io.ErrUnexpectedEOF || err == io.EOF {
-			return fmt.Errorf("kernel %s is too short", path)
-		}
+	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
 		return fmt.Errorf("read kernel: %w", err)
 	}
-	if n == len(hdr) && hdr == [2]byte{'M', 'Z'} {
+	if n < 2 {
+		return fmt.Errorf("kernel %s is too short", path)
+	}
+	if hdr[0] == 'M' && hdr[1] == 'Z' && (n < 0x3c || string(hdr[0x38:0x3c]) != "ARMd") {
 		return fmt.Errorf("kernel %s appears to be an EFI/PE image; virtualization requires a raw Linux kernel Image", path)
 	}
 	return nil

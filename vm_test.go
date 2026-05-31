@@ -78,6 +78,19 @@ func TestCheckLinuxKernelImageAcceptsNonPE(t *testing.T) {
 	}
 }
 
+func TestCheckLinuxKernelImageAcceptsArm64ImageWithEFIStub(t *testing.T) {
+	kernel := filepath.Join(t.TempDir(), "Image")
+	hdr := make([]byte, 64)
+	copy(hdr, "MZ")
+	copy(hdr[0x38:], "ARMd")
+	if err := os.WriteFile(kernel, hdr, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkLinuxKernelImage(kernel); err != nil {
+		t.Fatalf("checkLinuxKernelImage: %v", err)
+	}
+}
+
 func TestBuildContainerVMConfigNetworkNone(t *testing.T) {
 	dir := t.TempDir()
 	rootfs := filepath.Join(dir, "rootfs")
