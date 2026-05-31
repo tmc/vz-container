@@ -125,6 +125,20 @@ func bindMount(source, dest string, flags uintptr, data string) error {
 	return nil
 }
 
+func configureConsole(rootfs string) error {
+	ptmx := filepath.Join(rootfs, "dev/ptmx")
+	if err := os.Remove(ptmx); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove dev/ptmx: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(ptmx), 0755); err != nil {
+		return fmt.Errorf("mkdir dev: %w", err)
+	}
+	if err := os.Symlink("pts/ptmx", ptmx); err != nil {
+		return fmt.Errorf("symlink dev/ptmx: %w", err)
+	}
+	return nil
+}
+
 // parseMountOptions converts OCI mount option strings to syscall flags.
 func parseMountOptions(options []string) (uintptr, string) {
 	var flags uintptr

@@ -128,6 +128,9 @@ func cmdRunChild(args []string) error {
 			return fmt.Errorf("mount %s: %w", m.Destination, err)
 		}
 	}
+	if err := configureConsole(rootfs); err != nil {
+		return fmt.Errorf("configure console: %w", err)
+	}
 
 	// Set up device symlinks (/dev/fd, /dev/stdin, etc.)
 	setDevSymlinks(rootfs)
