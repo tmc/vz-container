@@ -90,3 +90,23 @@ func TestParseExecArgsErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestParseExecChildArgs(t *testing.T) {
+	got, err := parseExecChildArgs([]string{"--process-path=/run/p.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.processPath != "/run/p.json" {
+		t.Fatalf("processPath = %q, want /run/p.json", got.processPath)
+	}
+	got, err = parseExecChildArgs([]string{"--process-fd=6"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.processFD != 6 {
+		t.Fatalf("processFD = %d, want 6", got.processFD)
+	}
+	if _, err := parseExecChildArgs([]string{"--parent-pid=123", "--process-path=/run/p.json"}); err == nil {
+		t.Fatal("parseExecChildArgs accepted parent pid")
+	}
+}

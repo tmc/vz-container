@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -87,5 +88,28 @@ func TestWriteVMExecSpecExecNeedsParent(t *testing.T) {
 	proc := &ManagedProcess{ID: "exec1", ContainerID: "ctr"}
 	if _, err := writeVMExecSpec(t.TempDir(), proc, 0); err == nil {
 		t.Fatal("writeVMExecSpec succeeded, want error")
+	}
+}
+
+func TestParseVMExecPID(t *testing.T) {
+	got, err := parseVMExecPID([]byte("123\n"), 99, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != 123 {
+		t.Fatalf("pid = %d, want 123", got)
+	}
+	got, err = parseVMExecPID(nil, 99, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != 99 {
+		t.Fatalf("fallback pid = %d, want 99", got)
+	}
+	if _, err := parseVMExecPID([]byte("bad"), 99, nil); err == nil {
+		t.Fatal("parseVMExecPID accepted bad pid")
+	}
+	if _, err := parseVMExecPID(nil, 99, errors.New("read failed")); err == nil {
+		t.Fatal("parseVMExecPID ignored read error")
 	}
 }

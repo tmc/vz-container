@@ -851,6 +851,21 @@ func readPidFile(path string) (int, error) {
 	return pid, nil
 }
 
+func parseVMExecPID(data []byte, fallback int, readErr error) (int, error) {
+	if readErr != nil {
+		return 0, fmt.Errorf("read vmexec pid: %w", readErr)
+	}
+	s := strings.TrimSpace(string(data))
+	if s == "" {
+		return fallback, nil
+	}
+	pid, err := strconv.Atoi(s)
+	if err != nil || pid <= 0 {
+		return 0, fmt.Errorf("invalid vmexec pid %q", s)
+	}
+	return pid, nil
+}
+
 func runtimeOutputError(action string, output []byte, err error) error {
 	msg := strings.TrimSpace(string(output))
 	if msg == "" {
@@ -1024,10 +1039,20 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 		ackW.Close()
 		return 0, fmt.Errorf("create error pipe: %w", err)
 	}
+	pidR, pidW, err := os.Pipe()
+	if err != nil {
+		syncR.Close()
+		syncW.Close()
+		ackR.Close()
+		ackW.Close()
+		errR.Close()
+		errW.Close()
+		return 0, fmt.Errorf("create pid pipe: %w", err)
+	}
 
 	// Build vmexec command
 	proc.cmd = exec.Command(proc.VMExecPath, args...)
-	proc.cmd.ExtraFiles = []*os.File{syncR, ackW, errW} // fd 3, 4, 5
+	proc.cmd.ExtraFiles = []*os.File{syncR, ackW, errW, pidW} // fd 3, 4, 5, 6
 
 	// Connect to host's listening ports for stdio
 	var connWg sync.WaitGroup
@@ -1132,6 +1157,8 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 			proc.pty.Close()
 			proc.pty = nil
 		}
+		pidR.Close()
+		pidW.Close()
 		return 0, fmt.Errorf("start vmexec: %w", err)
 	}
 	if tty != nil {
@@ -1142,6 +1169,11 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	syncR.Close()
 	ackW.Close()
 	errW.Close()
+	pidW.Close()
+
+	pidData, pidErr := io.ReadAll(pidR)
+	pidR.Close()
+	processPID, pidErr := parseVMExecPID(pidData, proc.cmd.Process.Pid, pidErr)
 
 	// Wait for vmexec to signal ready (reads from ack pipe)
 	ackBuf := make([]byte, 1)
@@ -1154,6 +1186,9 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 	errR.Close()
 	if n > 0 {
 		return 0, fmt.Errorf("vmexec error: %s", string(errBuf[:n]))
+	}
+	if pidErr != nil {
+		return 0, pidErr
 	}
 
 	if ackErr != nil {
@@ -1179,24 +1214,22 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) 
 		}
 	}
 
-	// Account the process in its container cgroup. vmexec re-execs the workload,
-	// but the cgroup is inherited across exec, so the leader pid is sufficient.
-	pid := proc.cmd.Process.Pid
-	proc.pid = pid
-	s.placeInCgroup(proc.ContainerID, pid)
-	s.trackPID(pid)
+	helperPID := proc.cmd.Process.Pid
+	proc.pid = processPID
+	s.placeInCgroup(proc.ContainerID, processPID)
+	s.trackPID(helperPID)
 
 	// Wait for exit in background.
 	go func() {
 		err := proc.cmd.Wait()
-		s.untrackPID(pid)
+		s.untrackPID(helperPID)
 		proc.recordExit(err)
 		proc.closeStdioConns()
 		os.RemoveAll(bundlePath)
 		log.Printf("vmexec %s/%s exited with code %d", proc.ContainerID, proc.ID, proc.exitCode)
 	}()
 
-	return pid, nil
+	return processPID, nil
 }
 
 // WaitProcess waits for a process to exit.

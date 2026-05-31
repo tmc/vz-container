@@ -23,6 +23,7 @@ var parentNamespaces = []parentNamespace{
 	{name: "cgroup", flag: unix.CLONE_NEWCGROUP},
 	{name: "ipc", flag: unix.CLONE_NEWIPC},
 	{name: "mnt", flag: unix.CLONE_NEWNS},
+	{name: "pid", flag: unix.CLONE_NEWPID},
 	{name: "uts", flag: unix.CLONE_NEWUTS},
 }
 

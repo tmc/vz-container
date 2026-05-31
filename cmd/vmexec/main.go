@@ -19,6 +19,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 
@@ -37,8 +38,12 @@ func main() {
 	switch os.Args[1] {
 	case "run":
 		err = cmdRun(os.Args[2:])
+	case "run-child":
+		err = cmdRunChild(os.Args[2:])
 	case "exec":
 		err = cmdExec(os.Args[2:])
+	case "exec-child":
+		err = cmdExecChild(os.Args[2:])
 	default:
 		fatalf("unknown command: %s", os.Args[1])
 	}
@@ -78,19 +83,41 @@ func cmdRun(args []string) error {
 		return fmt.Errorf("parse spec: %w", err)
 	}
 
-	// Set up the container environment
-	rootfs := rootfsPath(bundlePath, spec.Root.Path)
-
-	if err := setupNamespaces(spec.Linux.Namespaces); err != nil {
+	cloneFlags, err := setupNamespaces(spec.Linux.Namespaces)
+	if err != nil {
 		return err
 	}
-	if spec.Hostname != "" {
-		if err := unix.Sethostname([]byte(spec.Hostname)); err != nil {
-			return fmt.Errorf("set hostname: %w", err)
+	return runChildAndExit(cloneFlags, "run-child", "--bundle-path="+bundlePath)
+}
+
+func cmdRunChild(args []string) error {
+	var bundlePath string
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--bundle-path" && i+1 < len(args):
+			bundlePath = args[i+1]
+			i++
+		case len(args[i]) > len("--bundle-path=") && args[i][:len("--bundle-path=")] == "--bundle-path=":
+			bundlePath = args[i][len("--bundle-path="):]
 		}
+	}
+	if bundlePath == "" {
+		return fmt.Errorf("--bundle-path is required")
+	}
+
+	specPath := bundlePath + "/config.json"
+	specData, err := os.ReadFile(specPath)
+	if err != nil {
+		return fmt.Errorf("read spec: %w", err)
+	}
+
+	var spec OCISpec
+	if err := json.Unmarshal(specData, &spec); err != nil {
+		return fmt.Errorf("parse spec: %w", err)
 	}
 
 	// Prepare and mount rootfs
+	rootfs := rootfsPath(bundlePath, spec.Root.Path)
 	if err := prepareRoot(rootfs, spec.Root.Readonly); err != nil {
 		return fmt.Errorf("prepare root: %w", err)
 	}
@@ -114,6 +141,12 @@ func cmdRun(args []string) error {
 	if spec.Root.Readonly {
 		if err := remountRootfsReadOnly(); err != nil {
 			return fmt.Errorf("remount rootfs readonly: %w", err)
+		}
+	}
+
+	if spec.Hostname != "" {
+		if err := unix.Sethostname([]byte(spec.Hostname)); err != nil {
+			return fmt.Errorf("set hostname: %w", err)
 		}
 	}
 
@@ -199,9 +232,33 @@ func cmdExec(args []string) error {
 	if err := json.Unmarshal(specData, &proc); err != nil {
 		return fmt.Errorf("parse process spec: %w", err)
 	}
+	processFile, err := os.Open(opts.processPath)
+	if err != nil {
+		return fmt.Errorf("open process spec: %w", err)
+	}
+	defer processFile.Close()
 
 	if err := joinParentNamespaces(opts.parentPID); err != nil {
 		return err
+	}
+
+	return runChildAndExitWithFiles(0, []*os.File{processFile}, "exec-child", "--process-fd=6")
+}
+
+func cmdExecChild(args []string) error {
+	opts, err := parseExecChildArgs(args)
+	if err != nil {
+		return err
+	}
+
+	specData, err := readExecChildProcessSpec(opts)
+	if err != nil {
+		return fmt.Errorf("read process spec: %w", err)
+	}
+
+	var proc OCIProcess
+	if err := json.Unmarshal(specData, &proc); err != nil {
+		return fmt.Errorf("parse process spec: %w", err)
 	}
 
 	// Apply resource limits
@@ -257,6 +314,18 @@ func cmdExec(args []string) error {
 	}
 
 	return unix.Exec(proc.Args[0], proc.Args, os.Environ())
+}
+
+func readExecChildProcessSpec(opts execChildArgs) ([]byte, error) {
+	if opts.processFD != 0 {
+		f := os.NewFile(uintptr(opts.processFD), "process")
+		if f == nil {
+			return nil, fmt.Errorf("process fd %d is not open", opts.processFD)
+		}
+		defer f.Close()
+		return io.ReadAll(f)
+	}
+	return os.ReadFile(opts.processPath)
 }
 
 // signalReady writes to the ack pipe (fd 4) to signal vminitd we're ready.

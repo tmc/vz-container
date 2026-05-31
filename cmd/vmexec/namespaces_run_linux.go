@@ -9,35 +9,26 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func setupNamespaces(namespaces []OCINamespace) error {
+func setupNamespaces(namespaces []OCINamespace) (uintptr, error) {
 	flags := 0
 	if len(namespaces) == 0 {
-		flags = unix.CLONE_NEWNS | unix.CLONE_NEWUTS
+		flags = unix.CLONE_NEWPID | unix.CLONE_NEWNS | unix.CLONE_NEWUTS
 	} else {
 		for _, ns := range namespaces {
 			flag, ok := namespaceFlag(ns.Type)
 			if !ok {
 				continue
 			}
-			if flag == unix.CLONE_NEWPID {
-				continue
-			}
 			if ns.Path != "" {
 				if err := enterNamespace(ns.Path, flag); err != nil {
-					return err
+					return 0, err
 				}
 				continue
 			}
 			flags |= flag
 		}
 	}
-	if flags == 0 {
-		return nil
-	}
-	if err := unix.Unshare(flags); err != nil {
-		return fmt.Errorf("unshare namespaces: %w", err)
-	}
-	return nil
+	return uintptr(flags), nil
 }
 
 func namespaceFlag(name string) (int, bool) {
