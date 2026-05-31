@@ -229,6 +229,21 @@ func (s *ProcessSupervisor) CountProcesses(containerID string) uint64 {
 	return n
 }
 
+func (s *ProcessSupervisor) ContainerIDs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	processKeys := make([]string, 0, len(s.processes))
+	for key := range s.processes {
+		processKeys = append(processKeys, key)
+	}
+	cgroupIDs := make([]string, 0, len(s.cgroups))
+	for id := range s.cgroups {
+		cgroupIDs = append(cgroupIDs, id)
+	}
+	return containerIDsFromState(processKeys, cgroupIDs)
+}
+
 // StartProcess starts a process.
 func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, error) {
 	proc, err := s.GetProcess(containerID, processID)

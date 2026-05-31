@@ -847,8 +847,13 @@ func (s *SandboxServer) ContainerStatistics(ctx context.Context, req *pb.Contain
 		netStats, _ = ReadNetworkStats()
 	}
 
+	containerIDs := req.ContainerIds
+	if len(containerIDs) == 0 && s.supervisor != nil {
+		containerIDs = s.supervisor.ContainerIDs()
+	}
+
 	var results []*pb.ContainerStats
-	for _, id := range req.ContainerIds {
+	for _, id := range containerIDs {
 		cs := &pb.ContainerStats{ContainerId: id}
 		if want(pb.StatCategory_STAT_CATEGORY_PROCESS) {
 			cs.Process = &pb.ProcessStats{
