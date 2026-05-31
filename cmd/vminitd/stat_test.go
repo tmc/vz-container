@@ -3,8 +3,12 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"syscall"
 	"testing"
+
+	pb "github.com/tmc/vz-container/proto"
 )
 
 func TestStatFromSys(t *testing.T) {
@@ -38,5 +42,31 @@ func TestStatFromSys(t *testing.T) {
 	}
 	if got.Ctime.GetSeconds() != 14 || got.Ctime.GetNanos() != 15 {
 		t.Fatalf("Ctime = %v, want 14.15", got.Ctime)
+	}
+}
+
+func TestSandboxStatFollowsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	link := filepath.Join(dir, "link")
+	if err := os.WriteFile(target, []byte("target data"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target", link); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := NewSandboxServer(nil).Stat(t.Context(), &pb.StatRequest{Path: link})
+	if err != nil {
+		t.Fatalf("Stat: %v", err)
+	}
+	if resp.GetError() != "" {
+		t.Fatalf("Stat error = %q", resp.GetError())
+	}
+	if got := resp.GetStat().GetMode() & syscall.S_IFMT; got != syscall.S_IFREG {
+		t.Fatalf("Stat mode type = %#o, want regular file", got)
+	}
+	if got := resp.GetStat().GetSize(); got != int64(len("target data")) {
+		t.Fatalf("Stat size = %d, want %d", got, len("target data"))
 	}
 }

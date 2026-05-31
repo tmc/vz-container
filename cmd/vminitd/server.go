@@ -760,7 +760,7 @@ func (s *SandboxServer) Stat(ctx context.Context, req *pb.StatRequest) (*pb.Stat
 	path := copyContainerPath(req.Path)
 	log.Printf("Stat: path=%s target=%s", req.Path, path)
 
-	fi, err := os.Lstat(path)
+	fi, err := os.Stat(path)
 	if err != nil {
 		return &pb.StatResponse{Error: err.Error()}, nil
 	}
