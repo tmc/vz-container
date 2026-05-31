@@ -36,3 +36,25 @@ func TestParsePortMapping(t *testing.T) {
 		})
 	}
 }
+
+func TestGuestIPFromFibTrie(t *testing.T) {
+	data := `
+Main:
+  +-- 0.0.0.0/0 3 0 5
+     |-- 127.0.0.0
+        /8 host LOCAL
+        |-- 127.0.0.1
+           /32 host LOCAL
+     |-- 192.168.64.0
+        /24 link UNICAST
+        |-- 192.168.64.2
+           /32 host LOCAL
+`
+	got, err := guestIPFromFibTrie(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "192.168.64.2" {
+		t.Fatalf("guestIPFromFibTrie = %q, want 192.168.64.2", got)
+	}
+}

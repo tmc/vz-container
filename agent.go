@@ -353,11 +353,6 @@ func (a *AgentClient) BindMountFiles(ctx context.Context, binds []GuestBindMount
 	return nil
 }
 
-// GetNetworkInterfaces gets the list of network interfaces.
-func (a *AgentClient) GetNetworkInterfaces(ctx context.Context) (*pb.GetNetworkInterfacesResponse, error) {
-	return a.client.GetNetworkInterfaces(ctx, &pb.GetNetworkInterfacesRequest{})
-}
-
 // WriteFile writes data to a file in the guest VM.
 func (a *AgentClient) WriteFile(ctx context.Context, path string, data []byte, mode uint32, flags *pb.WriteFileRequest_WriteFileFlags) error {
 	_, err := a.client.WriteFile(ctx, &pb.WriteFileRequest{

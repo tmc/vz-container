@@ -271,7 +271,7 @@ vminitd exposes a GRPC service on vsock port 1024:
 - `Umount` - Unmount filesystem
 - `Mkdir` - Create directory
 - `WriteFile` - Write a file in the guest
-- `CopyIn` / `CopyOut` - Stream files or directories between host and guest
+- `Copy` - Stream files or directories between host and guest
 
 ### Environment
 - `Setenv` / `Getenv` - Environment variables
@@ -286,7 +286,6 @@ vminitd exposes a GRPC service on vsock port 1024:
 - `IpRouteAddDefault` - Set default gateway
 - `ConfigureDns` - Write /etc/resolv.conf
 - `ConfigureHosts` - Write /etc/hosts entries
-- `GetNetworkInterfaces` - Report guest network interfaces
 
 ### Runtime
 - `ContainerStatistics` - Report cgroup-backed CPU, memory, I/O, and PID stats

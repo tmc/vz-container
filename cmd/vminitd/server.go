@@ -404,30 +404,6 @@ func (s *SandboxServer) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.Sync
 	return &pb.SyncResponse{}, nil
 }
 
-// GetNetworkInterfaces returns the list of network interfaces.
-func (s *SandboxServer) GetNetworkInterfaces(ctx context.Context, req *pb.GetNetworkInterfacesRequest) (*pb.GetNetworkInterfacesResponse, error) {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return nil, fmt.Errorf("net.Interfaces: %w", err)
-	}
-
-	var result []*pb.NetworkInterface
-	for _, iface := range ifaces {
-		addrs, _ := iface.Addrs()
-		var addrStrings []string
-		for _, addr := range addrs {
-			addrStrings = append(addrStrings, addr.String())
-		}
-
-		result = append(result, &pb.NetworkInterface{
-			Name:      iface.Name,
-			Index:     int32(iface.Index),
-			Addresses: addrStrings,
-		})
-	}
-	return &pb.GetNetworkInterfacesResponse{Interfaces: result}, nil
-}
-
 // Copy transfers a file or directory over a host vsock port.
 func (s *SandboxServer) Copy(req *pb.CopyRequest, stream pb.SandboxContext_CopyServer) error {
 	log.Printf("Copy: direction=%v path=%s port=%d archive=%v", req.Direction, req.Path, req.VsockPort, req.IsArchive)

@@ -44,14 +44,13 @@ The `SandboxContext` service currently covers:
 
 - Process lifecycle: `CreateProcess`, `StartProcess`, `WaitProcess`,
   `KillProcess`, `DeleteProcess`, `ResizeProcess`, `CloseProcessStdin`
-- Filesystem: `Mount`, `Umount`, `Mkdir`, `WriteFile`, `CopyIn`, `CopyOut`
+- Filesystem: `Mount`, `Umount`, `Mkdir`, `WriteFile`, `Copy`
 - Environment and guest setup: `Setenv`, `Getenv`, `Sysctl`, `SetTime`,
   `SetupEmulator`
 - Runtime: `ContainerStatistics`
 - Vsock proxying: `ProxyVsock`, `StopVsockProxy`
 - Networking: `IpLinkSet`, `IpAddrAdd`, `IpRouteAddLink`,
   `IpRouteAddDefault`, `ConfigureDns`, `ConfigureHosts`,
-  `GetNetworkInterfaces`
 - Utility: `Sync`, `Kill`
 
 ## File Structure

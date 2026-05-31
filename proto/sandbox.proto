@@ -67,8 +67,6 @@ service SandboxContext {
   rpc ConfigureDns(ConfigureDnsRequest) returns (ConfigureDnsResponse);
   // Configure /etc/hosts.
   rpc ConfigureHosts(ConfigureHostsRequest) returns (ConfigureHostsResponse);
-  // Get network interfaces.
-  rpc GetNetworkInterfaces(GetNetworkInterfacesRequest) returns (GetNetworkInterfacesResponse);
 
   // Perform the sync syscall.
   rpc Sync(SyncRequest) returns (SyncResponse);
@@ -349,18 +347,6 @@ message ConfigureHostsRequest {
   optional string comment = 3;
 }
 message ConfigureHostsResponse {}
-
-message GetNetworkInterfacesRequest {}
-
-message NetworkInterface {
-  string name = 1;
-  int32 index = 2;
-  repeated string addresses = 3;
-}
-
-message GetNetworkInterfacesResponse {
-  repeated NetworkInterface interfaces = 1;
-}
 
 // Utility messages.
 

@@ -19,36 +19,35 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SandboxContext_Mount_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Mount"
-	SandboxContext_Umount_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Umount"
-	SandboxContext_Setenv_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Setenv"
-	SandboxContext_Getenv_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Getenv"
-	SandboxContext_Mkdir_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Mkdir"
-	SandboxContext_Sysctl_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Sysctl"
-	SandboxContext_SetTime_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/SetTime"
-	SandboxContext_SetupEmulator_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/SetupEmulator"
-	SandboxContext_WriteFile_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/WriteFile"
-	SandboxContext_Copy_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Copy"
-	SandboxContext_Stat_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Stat"
-	SandboxContext_CreateProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/CreateProcess"
-	SandboxContext_DeleteProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/DeleteProcess"
-	SandboxContext_StartProcess_FullMethodName         = "/com.apple.containerization.sandbox.v3.SandboxContext/StartProcess"
-	SandboxContext_KillProcess_FullMethodName          = "/com.apple.containerization.sandbox.v3.SandboxContext/KillProcess"
-	SandboxContext_WaitProcess_FullMethodName          = "/com.apple.containerization.sandbox.v3.SandboxContext/WaitProcess"
-	SandboxContext_ResizeProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/ResizeProcess"
-	SandboxContext_CloseProcessStdin_FullMethodName    = "/com.apple.containerization.sandbox.v3.SandboxContext/CloseProcessStdin"
-	SandboxContext_ContainerStatistics_FullMethodName  = "/com.apple.containerization.sandbox.v3.SandboxContext/ContainerStatistics"
-	SandboxContext_ProxyVsock_FullMethodName           = "/com.apple.containerization.sandbox.v3.SandboxContext/ProxyVsock"
-	SandboxContext_StopVsockProxy_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/StopVsockProxy"
-	SandboxContext_IpLinkSet_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/IpLinkSet"
-	SandboxContext_IpAddrAdd_FullMethodName            = "/com.apple.containerization.sandbox.v3.SandboxContext/IpAddrAdd"
-	SandboxContext_IpRouteAddLink_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/IpRouteAddLink"
-	SandboxContext_IpRouteAddDefault_FullMethodName    = "/com.apple.containerization.sandbox.v3.SandboxContext/IpRouteAddDefault"
-	SandboxContext_ConfigureDns_FullMethodName         = "/com.apple.containerization.sandbox.v3.SandboxContext/ConfigureDns"
-	SandboxContext_ConfigureHosts_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/ConfigureHosts"
-	SandboxContext_GetNetworkInterfaces_FullMethodName = "/com.apple.containerization.sandbox.v3.SandboxContext/GetNetworkInterfaces"
-	SandboxContext_Sync_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Sync"
-	SandboxContext_Kill_FullMethodName                 = "/com.apple.containerization.sandbox.v3.SandboxContext/Kill"
+	SandboxContext_Mount_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Mount"
+	SandboxContext_Umount_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/Umount"
+	SandboxContext_Setenv_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/Setenv"
+	SandboxContext_Getenv_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/Getenv"
+	SandboxContext_Mkdir_FullMethodName               = "/com.apple.containerization.sandbox.v3.SandboxContext/Mkdir"
+	SandboxContext_Sysctl_FullMethodName              = "/com.apple.containerization.sandbox.v3.SandboxContext/Sysctl"
+	SandboxContext_SetTime_FullMethodName             = "/com.apple.containerization.sandbox.v3.SandboxContext/SetTime"
+	SandboxContext_SetupEmulator_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/SetupEmulator"
+	SandboxContext_WriteFile_FullMethodName           = "/com.apple.containerization.sandbox.v3.SandboxContext/WriteFile"
+	SandboxContext_Copy_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Copy"
+	SandboxContext_Stat_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Stat"
+	SandboxContext_CreateProcess_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/CreateProcess"
+	SandboxContext_DeleteProcess_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/DeleteProcess"
+	SandboxContext_StartProcess_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/StartProcess"
+	SandboxContext_KillProcess_FullMethodName         = "/com.apple.containerization.sandbox.v3.SandboxContext/KillProcess"
+	SandboxContext_WaitProcess_FullMethodName         = "/com.apple.containerization.sandbox.v3.SandboxContext/WaitProcess"
+	SandboxContext_ResizeProcess_FullMethodName       = "/com.apple.containerization.sandbox.v3.SandboxContext/ResizeProcess"
+	SandboxContext_CloseProcessStdin_FullMethodName   = "/com.apple.containerization.sandbox.v3.SandboxContext/CloseProcessStdin"
+	SandboxContext_ContainerStatistics_FullMethodName = "/com.apple.containerization.sandbox.v3.SandboxContext/ContainerStatistics"
+	SandboxContext_ProxyVsock_FullMethodName          = "/com.apple.containerization.sandbox.v3.SandboxContext/ProxyVsock"
+	SandboxContext_StopVsockProxy_FullMethodName      = "/com.apple.containerization.sandbox.v3.SandboxContext/StopVsockProxy"
+	SandboxContext_IpLinkSet_FullMethodName           = "/com.apple.containerization.sandbox.v3.SandboxContext/IpLinkSet"
+	SandboxContext_IpAddrAdd_FullMethodName           = "/com.apple.containerization.sandbox.v3.SandboxContext/IpAddrAdd"
+	SandboxContext_IpRouteAddLink_FullMethodName      = "/com.apple.containerization.sandbox.v3.SandboxContext/IpRouteAddLink"
+	SandboxContext_IpRouteAddDefault_FullMethodName   = "/com.apple.containerization.sandbox.v3.SandboxContext/IpRouteAddDefault"
+	SandboxContext_ConfigureDns_FullMethodName        = "/com.apple.containerization.sandbox.v3.SandboxContext/ConfigureDns"
+	SandboxContext_ConfigureHosts_FullMethodName      = "/com.apple.containerization.sandbox.v3.SandboxContext/ConfigureHosts"
+	SandboxContext_Sync_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Sync"
+	SandboxContext_Kill_FullMethodName                = "/com.apple.containerization.sandbox.v3.SandboxContext/Kill"
 )
 
 // SandboxContextClient is the client API for SandboxContext service.
@@ -114,8 +113,6 @@ type SandboxContextClient interface {
 	ConfigureDns(ctx context.Context, in *ConfigureDnsRequest, opts ...grpc.CallOption) (*ConfigureDnsResponse, error)
 	// Configure /etc/hosts.
 	ConfigureHosts(ctx context.Context, in *ConfigureHostsRequest, opts ...grpc.CallOption) (*ConfigureHostsResponse, error)
-	// Get network interfaces.
-	GetNetworkInterfaces(ctx context.Context, in *GetNetworkInterfacesRequest, opts ...grpc.CallOption) (*GetNetworkInterfacesResponse, error)
 	// Perform the sync syscall.
 	Sync(ctx context.Context, in *SyncRequest, opts ...grpc.CallOption) (*SyncResponse, error)
 	// Send a signal to a process via the PID.
@@ -409,16 +406,6 @@ func (c *sandboxContextClient) ConfigureHosts(ctx context.Context, in *Configure
 	return out, nil
 }
 
-func (c *sandboxContextClient) GetNetworkInterfaces(ctx context.Context, in *GetNetworkInterfacesRequest, opts ...grpc.CallOption) (*GetNetworkInterfacesResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetNetworkInterfacesResponse)
-	err := c.cc.Invoke(ctx, SandboxContext_GetNetworkInterfaces_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *sandboxContextClient) Sync(ctx context.Context, in *SyncRequest, opts ...grpc.CallOption) (*SyncResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SyncResponse)
@@ -502,8 +489,6 @@ type SandboxContextServer interface {
 	ConfigureDns(context.Context, *ConfigureDnsRequest) (*ConfigureDnsResponse, error)
 	// Configure /etc/hosts.
 	ConfigureHosts(context.Context, *ConfigureHostsRequest) (*ConfigureHostsResponse, error)
-	// Get network interfaces.
-	GetNetworkInterfaces(context.Context, *GetNetworkInterfacesRequest) (*GetNetworkInterfacesResponse, error)
 	// Perform the sync syscall.
 	Sync(context.Context, *SyncRequest) (*SyncResponse, error)
 	// Send a signal to a process via the PID.
@@ -598,9 +583,6 @@ func (UnimplementedSandboxContextServer) ConfigureDns(context.Context, *Configur
 }
 func (UnimplementedSandboxContextServer) ConfigureHosts(context.Context, *ConfigureHostsRequest) (*ConfigureHostsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfigureHosts not implemented")
-}
-func (UnimplementedSandboxContextServer) GetNetworkInterfaces(context.Context, *GetNetworkInterfacesRequest) (*GetNetworkInterfacesResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetNetworkInterfaces not implemented")
 }
 func (UnimplementedSandboxContextServer) Sync(context.Context, *SyncRequest) (*SyncResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Sync not implemented")
@@ -1108,24 +1090,6 @@ func _SandboxContext_ConfigureHosts_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SandboxContext_GetNetworkInterfaces_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetNetworkInterfacesRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SandboxContextServer).GetNetworkInterfaces(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SandboxContext_GetNetworkInterfaces_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SandboxContextServer).GetNetworkInterfaces(ctx, req.(*GetNetworkInterfacesRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _SandboxContext_Sync_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SyncRequest)
 	if err := dec(in); err != nil {
@@ -1272,10 +1236,6 @@ var SandboxContext_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfigureHosts",
 			Handler:    _SandboxContext_ConfigureHosts_Handler,
-		},
-		{
-			MethodName: "GetNetworkInterfaces",
-			Handler:    _SandboxContext_GetNetworkInterfaces_Handler,
 		},
 		{
 			MethodName: "Sync",

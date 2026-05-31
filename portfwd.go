@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -98,27 +100,36 @@ func getGuestIP(ctx context.Context, agent *AgentClient) (string, error) {
 }
 
 func guestIPOnce(ctx context.Context, agent *AgentClient) (string, error) {
-	resp, err := agent.GetNetworkInterfaces(ctx)
-	if err != nil {
+	var buf bytes.Buffer
+	if _, err := agent.CopyOut(ctx, "/proc/net/fib_trie", &buf); err != nil {
 		return "", err
 	}
-	for _, iface := range resp.Interfaces {
-		if iface.Name == "lo" {
-			continue
+	return guestIPFromFibTrie(buf.String())
+}
+
+func guestIPFromFibTrie(data string) (string, error) {
+	var candidate net.IP
+	scanner := bufio.NewScanner(strings.NewReader(data))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.Contains(line, "/32 host LOCAL") && usableGuestIP(candidate) {
+			return candidate.String(), nil
 		}
-		for _, addr := range iface.Addresses {
-			// addr is CIDR (e.g. 192.168.64.2/24).
-			ipStr := addr
-			if ip, _, err := net.ParseCIDR(addr); err == nil {
-				ipStr = ip.String()
-			}
-			ip := net.ParseIP(ipStr)
-			if ip != nil && ip.To4() != nil {
-				return ip.String(), nil
+		if strings.HasPrefix(line, "|-- ") || strings.HasPrefix(line, "+-- ") {
+			fields := strings.Fields(line)
+			if len(fields) == 2 {
+				candidate = net.ParseIP(fields[1]).To4()
 			}
 		}
 	}
+	if err := scanner.Err(); err != nil {
+		return "", err
+	}
 	return "", fmt.Errorf("no IPv4 address found")
+}
+
+func usableGuestIP(ip net.IP) bool {
+	return ip != nil && !ip.IsLoopback() && !ip.IsUnspecified() && !ip.IsMulticast()
 }
 
 // forwardPort proxies TCP connections from host:port to guest:port.
