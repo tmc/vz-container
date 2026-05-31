@@ -23,7 +23,7 @@ vminitd: proto
 INITRD_DIR := .initrd
 initrd: vminitd
 	rm -rf $(INITRD_DIR)
-	mkdir -p $(INITRD_DIR)/{bin,dev,proc,sys,run,etc,tmp,root}
+	mkdir -p $(INITRD_DIR)/bin $(INITRD_DIR)/dev $(INITRD_DIR)/proc $(INITRD_DIR)/sys $(INITRD_DIR)/run $(INITRD_DIR)/etc $(INITRD_DIR)/tmp $(INITRD_DIR)/root
 	cp vminitd $(INITRD_DIR)/init
 	chmod +x $(INITRD_DIR)/init
 	cd $(INITRD_DIR) && find . | LC_ALL=C sort | cpio -o -H newc --quiet | gzip -n > ../initrd.img
