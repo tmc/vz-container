@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -321,11 +323,35 @@ func (s *ProcessSupervisor) ContainerIDs() []string {
 	return containerIDsFromState(processKeys, cgroupIDs)
 }
 
+func (s *ProcessSupervisor) containerInitPID(containerID string) (int, error) {
+	s.mu.Lock()
+	initProc, ok := s.processes[processKey(containerID, containerID)]
+	s.mu.Unlock()
+	if !ok {
+		return 0, processErrorf(codes.FailedPrecondition, "container %s init process not started", containerID)
+	}
+
+	initProc.mu.Lock()
+	defer initProc.mu.Unlock()
+	if initProc.cmd == nil || initProc.cmd.Process == nil || initProc.exited {
+		return 0, processErrorf(codes.FailedPrecondition, "container %s init process not started", containerID)
+	}
+	return initProc.cmd.Process.Pid, nil
+}
+
 // StartProcess starts a process.
 func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, error) {
 	proc, err := s.GetProcess(containerID, processID)
 	if err != nil {
 		return 0, err
+	}
+
+	parentPID := 0
+	if proc.OCIRuntimePath != "" && proc.ID != proc.ContainerID {
+		parentPID, err = s.containerInitPID(proc.ContainerID)
+		if err != nil {
+			return 0, err
+		}
 	}
 
 	proc.mu.Lock()
@@ -335,7 +361,7 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 
 	// If an OCI runtime path is specified, launch via vmexec
 	if proc.OCIRuntimePath != "" {
-		return s.startViaVMExec(proc)
+		return s.startViaVMExec(proc, parentPID)
 	}
 
 	// Build command
@@ -732,6 +758,48 @@ func (p *ManagedProcess) closeStdioConns() {
 	}
 }
 
+func vmexecProcessJSON(config []byte, fullOCI bool) ([]byte, error) {
+	if !fullOCI {
+		return config, nil
+	}
+	var spec struct {
+		Process json.RawMessage `json:"process"`
+	}
+	if err := json.Unmarshal(config, &spec); err != nil {
+		return nil, fmt.Errorf("parse OCI config: %w", err)
+	}
+	if len(spec.Process) == 0 || string(spec.Process) == "null" {
+		return nil, fmt.Errorf("OCI config missing process")
+	}
+	return spec.Process, nil
+}
+
+func writeVMExecSpec(bundlePath string, proc *ManagedProcess, parentPID int) ([]string, error) {
+	if proc.ID == proc.ContainerID {
+		specPath := filepath.Join(bundlePath, "config.json")
+		if err := os.WriteFile(specPath, proc.Configuration, 0644); err != nil {
+			return nil, fmt.Errorf("write config.json: %w", err)
+		}
+		return []string{"run", "--bundle-path", bundlePath}, nil
+	}
+	if parentPID == 0 {
+		return nil, processErrorf(codes.FailedPrecondition, "container %s init process not started", proc.ContainerID)
+	}
+	processJSON, err := vmexecProcessJSON(proc.Configuration, proc.FullOCI)
+	if err != nil {
+		return nil, err
+	}
+	processPath := filepath.Join(bundlePath, "process.json")
+	if err := os.WriteFile(processPath, processJSON, 0644); err != nil {
+		return nil, fmt.Errorf("write process.json: %w", err)
+	}
+	return []string{
+		"exec",
+		"--parent-pid", strconv.Itoa(parentPID),
+		"--process-path", processPath,
+	}, nil
+}
+
 // startViaVMExec launches a process via the vmexec OCI runtime binary.
 // Communication uses pipe synchronization:
 //
@@ -740,17 +808,16 @@ func (p *ManagedProcess) closeStdioConns() {
 //	fd 5 (error): written by vmexec on failure
 //
 // Caller must hold proc.mu.
-func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
+func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess, parentPID int) (int, error) {
 	// Create a bundle directory with config.json
 	bundlePath := fmt.Sprintf("/run/vmexec/%s/%s", proc.ContainerID, proc.ID)
 	if err := os.MkdirAll(bundlePath, 0755); err != nil {
 		return 0, fmt.Errorf("create bundle dir: %w", err)
 	}
 
-	// Write the OCI spec to config.json
-	specPath := filepath.Join(bundlePath, "config.json")
-	if err := os.WriteFile(specPath, proc.Configuration, 0644); err != nil {
-		return 0, fmt.Errorf("write config.json: %w", err)
+	args, err := writeVMExecSpec(bundlePath, proc, parentPID)
+	if err != nil {
+		return 0, err
 	}
 
 	// Create synchronization pipes
@@ -774,7 +841,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 	}
 
 	// Build vmexec command
-	proc.cmd = exec.Command(proc.OCIRuntimePath, "run", "--bundle-path="+bundlePath)
+	proc.cmd = exec.Command(proc.OCIRuntimePath, args...)
 	proc.cmd.ExtraFiles = []*os.File{syncR, ackW, errW} // fd 3, 4, 5
 
 	// Connect to host's listening ports for stdio
@@ -871,7 +938,7 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 	}
 
 	// Start vmexec
-	log.Printf("Starting vmexec: %s run --bundle-path=%s", proc.OCIRuntimePath, bundlePath)
+	log.Printf("Starting vmexec: %s %s", proc.OCIRuntimePath, strings.Join(args, " "))
 	if err := proc.cmd.Start(); err != nil {
 		if tty != nil {
 			tty.Close()

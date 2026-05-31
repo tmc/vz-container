@@ -1,0 +1,91 @@
+//go:build linux
+
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+func TestVMExecProcessJSON(t *testing.T) {
+	config := []byte(`{"ociVersion":"1.0.2","process":{"args":["/bin/sh"],"env":["A=B"]}}`)
+	got, err := vmexecProcessJSON(config, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var process struct {
+		Args []string `json:"args"`
+		Env  []string `json:"env"`
+	}
+	if err := json.Unmarshal(got, &process); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(process.Args, []string{"/bin/sh"}) {
+		t.Fatalf("args = %#v, want %#v", process.Args, []string{"/bin/sh"})
+	}
+	if !reflect.DeepEqual(process.Env, []string{"A=B"}) {
+		t.Fatalf("env = %#v, want %#v", process.Env, []string{"A=B"})
+	}
+}
+
+func TestWriteVMExecSpecInit(t *testing.T) {
+	dir := t.TempDir()
+	proc := &ManagedProcess{
+		ID:            "ctr",
+		ContainerID:   "ctr",
+		Configuration: []byte(`{"process":{"args":["/bin/init"]}}`),
+	}
+	want := []string{"run", "--bundle-path", dir}
+	got, err := writeVMExecSpec(dir, proc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("args = %#v, want %#v", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWriteVMExecSpecExec(t *testing.T) {
+	dir := t.TempDir()
+	proc := &ManagedProcess{
+		ID:            "exec1",
+		ContainerID:   "ctr",
+		Configuration: []byte(`{"process":{"args":["/bin/date"]}}`),
+		FullOCI:       true,
+	}
+	processPath := filepath.Join(dir, "process.json")
+	want := []string{"exec", "--parent-pid", "42", "--process-path", processPath}
+	got, err := writeVMExecSpec(dir, proc, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("args = %#v, want %#v", got, want)
+	}
+	data, err := os.ReadFile(processPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var process struct {
+		Args []string `json:"args"`
+	}
+	if err := json.Unmarshal(data, &process); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(process.Args, []string{"/bin/date"}) {
+		t.Fatalf("args = %#v, want %#v", process.Args, []string{"/bin/date"})
+	}
+}
+
+func TestWriteVMExecSpecExecNeedsParent(t *testing.T) {
+	proc := &ManagedProcess{ID: "exec1", ContainerID: "ctr"}
+	if _, err := writeVMExecSpec(t.TempDir(), proc, 0); err == nil {
+		t.Fatal("writeVMExecSpec succeeded, want error")
+	}
+}
