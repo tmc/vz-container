@@ -140,6 +140,44 @@ func TestRootfsBuilderRejectsSymlinkAncestor(t *testing.T) {
 	}
 }
 
+func TestExtractTarReplacesFinalSymlink(t *testing.T) {
+	dest := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(filepath.Join(outside, "file"), filepath.Join(dest, "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	body := []byte("inside")
+	if err := tw.WriteHeader(&tar.Header{Name: "link", Mode: 0644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatalf("WriteHeader: %v", err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatalf("Close tar: %v", err)
+	}
+
+	if err := extractTar(bytes.NewReader(buf.Bytes()), dest); err != nil {
+		t.Fatalf("extractTar: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(dest, "link")); err != nil {
+		t.Fatalf("Lstat link: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dest, "link"))
+	if err != nil {
+		t.Fatalf("ReadFile link: %v", err)
+	}
+	if string(data) != string(body) {
+		t.Fatalf("link data = %q, want %q", data, body)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "file")); !os.IsNotExist(err) {
+		t.Fatalf("outside file was created: %v", err)
+	}
+}
+
 type tarEntry struct {
 	name    string
 	body    string

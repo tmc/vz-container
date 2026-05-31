@@ -580,6 +580,9 @@ func extractTar(r io.Reader, dest string) error {
 			if err := mkdirTarParent(dest, header.Name); err != nil {
 				return err
 			}
+			if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+				return err
+			}
 			f, err := os.Create(target)
 			if err != nil {
 				return err
