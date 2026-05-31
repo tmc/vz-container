@@ -10,24 +10,41 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// RouteAddDefault adds a default route via the given gateway IP.
-func (s *Session) RouteAddDefault(gateway string) error {
-	gw := net.ParseIP(gateway)
-	if gw == nil {
-		return fmt.Errorf("parse gateway %s", gateway)
+// RouteAddDefault adds a default route via the named interface. If gateway is
+// non-empty, the route uses it as the IPv4 gateway; otherwise it adds a
+// link-scoped default route for the interface.
+func (s *Session) RouteAddDefault(name, gateway string) error {
+	iface, err := net.InterfaceByName(name)
+	if err != nil {
+		return fmt.Errorf("interface %s: %w", name, err)
 	}
+	msg, err := defaultRouteMessage(uint32(iface.Index), gateway)
+	if err != nil {
+		return err
+	}
+	return s.conn.Route.Add(msg)
+}
 
-	return s.conn.Route.Add(&rtnetlink.RouteMessage{
-		Family:    unix.AF_INET,
-		DstLength: 0, // default route
-		Table:     unix.RT_TABLE_MAIN,
-		Protocol:  unix.RTPROT_BOOT,
-		Scope:     unix.RT_SCOPE_UNIVERSE,
-		Type:      unix.RTN_UNICAST,
-		Attributes: rtnetlink.RouteAttributes{
-			Gateway: gw,
-		},
-	})
+func defaultRouteMessage(ifaceIndex uint32, gateway string) (*rtnetlink.RouteMessage, error) {
+	attrs := rtnetlink.RouteAttributes{OutIface: ifaceIndex}
+	scope := uint8(unix.RT_SCOPE_LINK)
+	if gateway != "" {
+		gw := net.ParseIP(gateway).To4()
+		if gw == nil {
+			return nil, fmt.Errorf("parse gateway %s", gateway)
+		}
+		attrs.Gateway = gw
+		scope = uint8(unix.RT_SCOPE_UNIVERSE)
+	}
+	return &rtnetlink.RouteMessage{
+		Family:     unix.AF_INET,
+		DstLength:  0, // default route
+		Table:      unix.RT_TABLE_MAIN,
+		Protocol:   unix.RTPROT_BOOT,
+		Scope:      scope,
+		Type:       unix.RTN_UNICAST,
+		Attributes: attrs,
+	}, nil
 }
 
 // RouteAddLink adds a link-scoped route for the given destination CIDR

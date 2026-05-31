@@ -58,7 +58,7 @@ func ConfigureNetwork(cfg *NetworkConfig) error {
 
 	// Add default route if gateway specified
 	if cfg.Gateway != "" {
-		if err := nl.RouteAddDefault(cfg.Gateway); err != nil {
+		if err := nl.RouteAddDefault(cfg.InterfaceName, cfg.Gateway); err != nil {
 			return fmt.Errorf("add route: %w", err)
 		}
 	}
@@ -118,13 +118,13 @@ func AddrAdd(name, address string) error {
 }
 
 // RouteAddDefault adds a default route.
-func RouteAddDefault(gateway string) error {
+func RouteAddDefault(name, gateway string) error {
 	nl, err := netlink.Open()
 	if err != nil {
 		return err
 	}
 	defer nl.Close()
-	return nl.RouteAddDefault(gateway)
+	return nl.RouteAddDefault(name, gateway)
 }
 
 // RouteAddLink adds a link-scoped route.

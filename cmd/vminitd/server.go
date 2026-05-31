@@ -333,7 +333,7 @@ func (s *SandboxServer) IpAddrAdd(ctx context.Context, req *pb.IpAddrAddRequest)
 func (s *SandboxServer) IpRouteAddDefault(ctx context.Context, req *pb.IpRouteAddDefaultRequest) (*pb.IpRouteAddDefaultResponse, error) {
 	log.Printf("IpRouteAddDefault: interface=%s gateway=%s", req.GetInterface(), req.Ipv4Gateway)
 
-	if err := RouteAddDefault(req.Ipv4Gateway); err != nil {
+	if err := RouteAddDefault(req.GetInterface(), req.Ipv4Gateway); err != nil {
 		return nil, fmt.Errorf("route add default: %w", err)
 	}
 

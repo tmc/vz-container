@@ -67,7 +67,7 @@ func runDHCP(ifaceName string) error {
 	routers := lease.ACK.Router()
 	if len(routers) > 0 {
 		gw := routers[0]
-		if err := RouteAddDefault(gw.String()); err != nil {
+		if err := RouteAddDefault(ifaceName, gw.String()); err != nil {
 			// Ignore if exists?
 			log.Printf("vminitd: add default route %s: %v", gw, err)
 		}
