@@ -57,11 +57,16 @@ func ConnectAgent(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatch
 		return nil, fmt.Errorf("grpc dial: %w", err)
 	}
 
-	return &AgentClient{
+	agent := &AgentClient{
 		conn:   grpcConn,
 		client: pb.NewSandboxContextClient(grpcConn),
 		vsock:  vsockConn,
-	}, nil
+	}
+	if err := agent.Sync(ctx); err != nil {
+		agent.Close()
+		return nil, fmt.Errorf("agent ready: %w", err)
+	}
+	return agent, nil
 }
 
 // DialAgentSocket connects to an agent relay Unix socket.
@@ -77,10 +82,15 @@ func DialAgentSocket(ctx context.Context, socketPath string) (*AgentClient, erro
 		return nil, fmt.Errorf("grpc dial: %w", err)
 	}
 
-	return &AgentClient{
+	agent := &AgentClient{
 		conn:   grpcConn,
 		client: pb.NewSandboxContextClient(grpcConn),
-	}, nil
+	}
+	if err := agent.Sync(ctx); err != nil {
+		agent.Close()
+		return nil, fmt.Errorf("agent ready: %w", err)
+	}
+	return agent, nil
 }
 
 // Close closes the agent connection.
