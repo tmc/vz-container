@@ -203,7 +203,7 @@ func (s *SandboxServer) Mount(ctx context.Context, req *pb.MountRequest) (*pb.Mo
 func (s *SandboxServer) Umount(ctx context.Context, req *pb.UmountRequest) (*pb.UmountResponse, error) {
 	log.Printf("Umount: %s", req.Path)
 
-	if err := syscall.Unmount(req.Path, int(req.Flags)); err != nil {
+	if err := unmountGuestPath(req.Path, int(req.Flags)); err != nil {
 		return nil, fmt.Errorf("umount: %w", err)
 	}
 
