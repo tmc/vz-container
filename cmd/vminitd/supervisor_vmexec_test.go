@@ -5,10 +5,13 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestVMExecProcessJSON(t *testing.T) {
@@ -111,5 +114,43 @@ func TestParseVMExecPID(t *testing.T) {
 	}
 	if _, err := parseVMExecPID(nil, 99, errors.New("read failed")); err == nil {
 		t.Fatal("parseVMExecPID ignored read error")
+	}
+}
+
+func TestReceiveRuntimeConsole(t *testing.T) {
+	listener, path, err := listenRuntimeConsole(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	sendFile, err := os.Open("/dev/null")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sendFile.Close()
+
+	errCh := make(chan error, 1)
+	go func() {
+		conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
+		if err != nil {
+			errCh <- err
+			return
+		}
+		defer conn.Close()
+		_, _, err = conn.WriteMsgUnix([]byte{0}, unix.UnixRights(int(sendFile.Fd())), nil)
+		errCh <- err
+	}()
+
+	got, err := receiveRuntimeConsole(listener)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer got.Close()
+	if err := <-errCh; err != nil {
+		t.Fatal(err)
+	}
+	if got.Fd() == sendFile.Fd() {
+		t.Fatalf("received original fd %d, want duplicated fd", got.Fd())
 	}
 }

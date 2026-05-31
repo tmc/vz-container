@@ -20,6 +20,7 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/mdlayher/vsock"
+	"golang.org/x/sys/unix"
 	"google.golang.org/grpc/codes"
 
 	"github.com/tmc/vz-container/internal/cgroup"
@@ -878,9 +879,6 @@ func (s *ProcessSupervisor) startViaOCIRuntime(proc *ManagedProcess) (int, error
 	if proc.ID != proc.ContainerID {
 		return 0, processErrorf(codes.InvalidArgument, "OCI runtime can only start container init processes")
 	}
-	if proc.Terminal {
-		return 0, processErrorf(codes.Unimplemented, "OCI runtime terminal processes are not implemented")
-	}
 
 	bundlePath := ociRuntimeBundlePath(proc.ContainerID)
 	if err := writeOCIRuntimeBundle(bundlePath, proc); err != nil {
@@ -891,25 +889,47 @@ func (s *ProcessSupervisor) startViaOCIRuntime(proc *ManagedProcess) (int, error
 		return 0, err
 	}
 
+	var consoleListener *net.UnixListener
+	var consolePath string
+	var consoleCh chan consoleResult
+	if proc.Terminal {
+		var err error
+		consoleListener, consolePath, err = listenRuntimeConsole(bundlePath)
+		if err != nil {
+			return 0, err
+		}
+		defer consoleListener.Close()
+		consoleCh = make(chan consoleResult, 1)
+		go func() {
+			file, err := receiveRuntimeConsole(consoleListener)
+			consoleCh <- consoleResult{file: file, err: err}
+		}()
+	}
+
 	pidFile := filepath.Join(bundlePath, "runc-pid")
 	args := []string{
 		"--root", ociRuntimeRoot,
 		"create",
 		"--pid-file", pidFile,
+	}
+	if consolePath != "" {
+		args = append(args, "--console-socket", consolePath)
+	}
+	args = append(args,
 		"--bundle", bundlePath,
 		proc.ContainerID,
-	}
+	)
 	createCmd := exec.Command(proc.OCIRuntimePath, args...)
-	if proc.stdinConn != nil {
+	if !proc.Terminal && proc.stdinConn != nil {
 		createCmd.Stdin = proc.stdinConn
 	}
 	var createOutput bytes.Buffer
-	if proc.stdoutConn != nil {
+	if !proc.Terminal && proc.stdoutConn != nil {
 		createCmd.Stdout = proc.stdoutConn
 	} else {
 		createCmd.Stdout = &createOutput
 	}
-	if proc.stderrConn != nil {
+	if !proc.Terminal && proc.stderrConn != nil {
 		createCmd.Stderr = proc.stderrConn
 	} else {
 		createCmd.Stderr = &createOutput
@@ -918,6 +938,13 @@ func (s *ProcessSupervisor) startViaOCIRuntime(proc *ManagedProcess) (int, error
 	log.Printf("Starting OCI runtime: %s %s", proc.OCIRuntimePath, strings.Join(args, " "))
 	if err := createCmd.Run(); err != nil {
 		return 0, runtimeOutputError("create OCI container", createOutput.Bytes(), err)
+	}
+	if proc.Terminal {
+		res := <-consoleCh
+		if res.err != nil {
+			return 0, res.err
+		}
+		proc.pty = res.file
 	}
 	pid, err := readPidFile(pidFile)
 	if err != nil {
@@ -932,6 +959,9 @@ func (s *ProcessSupervisor) startViaOCIRuntime(proc *ManagedProcess) (int, error
 	log.Printf("Starting OCI container: %s %s", proc.OCIRuntimePath, strings.Join(startArgs, " "))
 	if err := startCmd.Run(); err != nil {
 		return 0, runtimeOutputError("start OCI container", startOutput.Bytes(), err)
+	}
+	if proc.Terminal {
+		relayRuntimeTTY(proc)
 	}
 
 	proc.pid = pid
@@ -965,7 +995,9 @@ func (s *ProcessSupervisor) connectRuntimeStdio(proc *ManagedProcess) error {
 	}
 	dial("stdin", proc.StdinPort, func(conn net.Conn) { proc.stdinConn = conn })
 	dial("stdout", proc.StdoutPort, func(conn net.Conn) { proc.stdoutConn = conn })
-	dial("stderr", proc.StderrPort, func(conn net.Conn) { proc.stderrConn = conn })
+	if !proc.Terminal {
+		dial("stderr", proc.StderrPort, func(conn net.Conn) { proc.stderrConn = conn })
+	}
 
 	done := make(chan struct{})
 	go func() {
@@ -980,6 +1012,83 @@ func (s *ProcessSupervisor) connectRuntimeStdio(proc *ManagedProcess) error {
 	connErrMu.Lock()
 	defer connErrMu.Unlock()
 	return connErr
+}
+
+type consoleResult struct {
+	file *os.File
+	err  error
+}
+
+func listenRuntimeConsole(bundlePath string) (*net.UnixListener, string, error) {
+	path := filepath.Join(bundlePath, "console.sock")
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return nil, "", fmt.Errorf("remove console socket: %w", err)
+	}
+	addr := &net.UnixAddr{Name: path, Net: "unix"}
+	listener, err := net.ListenUnix("unix", addr)
+	if err != nil {
+		return nil, "", fmt.Errorf("listen console socket: %w", err)
+	}
+	return listener, path, nil
+}
+
+func receiveRuntimeConsole(listener *net.UnixListener) (*os.File, error) {
+	if err := listener.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		return nil, fmt.Errorf("set console deadline: %w", err)
+	}
+	conn, err := listener.AcceptUnix()
+	if err != nil {
+		return nil, fmt.Errorf("accept console socket: %w", err)
+	}
+	defer conn.Close()
+
+	if err := conn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		return nil, fmt.Errorf("set console read deadline: %w", err)
+	}
+
+	buf := make([]byte, 1)
+	oob := make([]byte, unix.CmsgSpace(4))
+	_, oobn, _, _, err := conn.ReadMsgUnix(buf, oob)
+	if err != nil {
+		return nil, fmt.Errorf("receive console fd: %w", err)
+	}
+	msgs, err := unix.ParseSocketControlMessage(oob[:oobn])
+	if err != nil {
+		return nil, fmt.Errorf("parse console control message: %w", err)
+	}
+	for _, msg := range msgs {
+		fds, err := unix.ParseUnixRights(&msg)
+		if err != nil {
+			continue
+		}
+		if len(fds) == 0 {
+			continue
+		}
+		for _, fd := range fds[1:] {
+			unix.Close(fd)
+		}
+		return os.NewFile(uintptr(fds[0]), "runc-console"), nil
+	}
+	return nil, fmt.Errorf("console socket did not include fd")
+}
+
+func relayRuntimeTTY(proc *ManagedProcess) {
+	ptmx := proc.pty
+	if ptmx == nil {
+		return
+	}
+	if c := proc.stdinConn; c != nil {
+		go func() {
+			io.Copy(ptmx, c)
+			c.Close()
+		}()
+	}
+	if c := proc.stdoutConn; c != nil {
+		go func() {
+			io.Copy(c, ptmx)
+			c.Close()
+		}()
+	}
 }
 
 func (s *ProcessSupervisor) waitRuntimeProcess(proc *ManagedProcess, pid int) {
