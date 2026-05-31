@@ -188,36 +188,8 @@ func (s *SandboxServer) CloseProcessStdin(ctx context.Context, req *pb.CloseProc
 func (s *SandboxServer) Mount(ctx context.Context, req *pb.MountRequest) (*pb.MountResponse, error) {
 	log.Printf("Mount: %s -> %s (type=%s)", req.Source, req.Destination, req.Type)
 
-	// Create target directory if needed
-	if err := os.MkdirAll(req.Destination, 0755); err != nil {
-		return nil, fmt.Errorf("mkdir %s: %w", req.Destination, err)
-	}
-
-	// Parse mount options
-	var flags uintptr
-	var data string
-	for _, opt := range req.Options {
-		switch opt {
-		case "ro":
-			flags |= syscall.MS_RDONLY
-		case "noexec":
-			flags |= syscall.MS_NOEXEC
-		case "nosuid":
-			flags |= syscall.MS_NOSUID
-		case "nodev":
-			flags |= syscall.MS_NODEV
-		case "bind":
-			flags |= syscall.MS_BIND
-		default:
-			if data != "" {
-				data += ","
-			}
-			data += opt
-		}
-	}
-
-	if err := syscall.Mount(req.Source, req.Destination, req.Type, flags, data); err != nil {
-		return nil, fmt.Errorf("mount: %w", err)
+	if err := mountGuest(req); err != nil {
+		return nil, err
 	}
 
 	return &pb.MountResponse{}, nil
