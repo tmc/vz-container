@@ -43,6 +43,8 @@ func namespaceFlag(name string) (int, bool) {
 		return unix.CLONE_NEWPID, true
 	case "uts":
 		return unix.CLONE_NEWUTS, true
+	case "user":
+		return unix.CLONE_NEWUSER, true
 	default:
 		return 0, false
 	}
