@@ -100,6 +100,35 @@ func TestWriteOCIHostname(t *testing.T) {
 	}
 }
 
+func TestApplyOCIHostname(t *testing.T) {
+	sysRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(sysRoot, "kernel"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sysRoot, "kernel", "hostname"), []byte("other"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+
+	if err := applyOCIHostname(sysRoot, root, "guest"); err != nil {
+		t.Fatalf("applyOCIHostname: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(sysRoot, "kernel", "hostname"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(data), "guest"; got != want {
+		t.Fatalf("kernel hostname = %q, want %q", got, want)
+	}
+	data, err = os.ReadFile(filepath.Join(root, "etc", "hostname"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(data), "guest"; got != want {
+		t.Fatalf("rootfs hostname = %q, want %q", got, want)
+	}
+}
+
 func TestApplyOCIProcessDefaultsUsesPasswdHome(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "etc"), 0755); err != nil {

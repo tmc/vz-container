@@ -121,6 +121,16 @@ func writeOCIHostname(rootPath, hostname string) error {
 	return nil
 }
 
+func applyOCIHostname(sysRoot, rootPath, hostname string) error {
+	if hostname == "" {
+		return nil
+	}
+	if err := writeSysctls(sysRoot, map[string]string{"kernel.hostname": hostname}); err != nil {
+		return fmt.Errorf("set kernel hostname: %w", err)
+	}
+	return writeOCIHostname(rootPath, hostname)
+}
+
 func applyOCIProcessDefaults(spec *ProcessSpec, rootPath string) error {
 	if spec.Cwd == "" {
 		spec.Cwd = "/"
