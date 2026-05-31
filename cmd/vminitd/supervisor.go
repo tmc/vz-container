@@ -44,6 +44,7 @@ type ManagedProcess struct {
 
 	// Configuration is the raw OCI process spec JSON bytes.
 	Configuration []byte
+	FullOCI       bool
 
 	cmd      *exec.Cmd
 	pty      *os.File
@@ -161,9 +162,18 @@ func (s *ProcessSupervisor) AddProcess(proc *ManagedProcess) error {
 	if _, ok := s.processes[key]; ok {
 		return processErrorf(codes.AlreadyExists, "process %s already exists", key)
 	}
+	if proc.FullOCI && !s.containerExistsLocked(proc.ContainerID) && proc.ID != proc.ContainerID {
+		return processErrorf(codes.InvalidArgument, "init process id must match container id")
+	}
 	proc.exitCh = make(chan processExitStatus, 1)
 	s.processes[key] = proc
 	return nil
+}
+
+func (s *ProcessSupervisor) ContainerExists(containerID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.containerExistsLocked(containerID)
 }
 
 // GetProcess gets a tracked process.

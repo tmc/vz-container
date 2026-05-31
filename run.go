@@ -482,7 +482,7 @@ type OCIUser struct {
 
 // execInContainer executes a command in the container via GRPC.
 func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMachine, queue *VMDispatchQueue, containerID string, cfg *ContainerConfig) (int32, error) {
-	processID := generateID()[:16]
+	processID := initialProcessID(containerID)
 
 	// Allocate stdio ports for vsock communication
 	ports := AllocateStdioPorts()
@@ -533,6 +533,10 @@ func execInContainer(ctx context.Context, agent *AgentClient, vm vz.VZVirtualMac
 	}
 
 	return 0, nil
+}
+
+func initialProcessID(containerID string) string {
+	return containerID
 }
 
 func defaultEnv() []string {

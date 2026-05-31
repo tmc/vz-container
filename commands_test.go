@@ -127,6 +127,12 @@ func TestCommandFlagSetParseErrorsReturn(t *testing.T) {
 	}
 }
 
+func TestInitialProcessIDUsesContainerID(t *testing.T) {
+	if got, want := initialProcessID("ctr123"), "ctr123"; got != want {
+		t.Fatalf("initialProcessID = %q, want %q", got, want)
+	}
+}
+
 func TestCmdBootMissingInitrdErrors(t *testing.T) {
 	tmp := t.TempDir()
 	kernel := filepath.Join(tmp, "vmlinuz")

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"testing"
 
 	pb "github.com/tmc/vz-container/proto"
@@ -50,5 +51,23 @@ func TestProcessLifecycleStatusCodes(t *testing.T) {
 	})
 	if code := status.Code(err); code != codes.Unimplemented {
 		t.Fatalf("ResizeProcess non-terminal code = %v, want %v", code, codes.Unimplemented)
+	}
+}
+
+func TestCreateProcessRejectsFullOCIInitIDMismatch(t *testing.T) {
+	containerID := "ctr"
+	root := t.TempDir()
+	config := []byte(fmt.Sprintf(`{
+		"root": {"path": %q},
+		"process": {"args": ["/bin/sh"]}
+	}`, root))
+
+	_, err := NewSandboxServer(NewProcessSupervisor()).CreateProcess(t.Context(), &pb.CreateProcessRequest{
+		Id:            "exec",
+		ContainerID:   &containerID,
+		Configuration: config,
+	})
+	if code := status.Code(err); code != codes.InvalidArgument {
+		t.Fatalf("CreateProcess full OCI init mismatch code = %v, want %v", code, codes.InvalidArgument)
 	}
 }

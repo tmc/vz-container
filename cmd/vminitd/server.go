@@ -5,7 +5,6 @@ package main
 import (
 	"compress/gzip"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -68,23 +67,31 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 	}
 	log.Printf("CreateProcess: id=%s container=%s", req.Id, containerID)
 
-	var spec ProcessSpec
-	if len(req.Configuration) > 0 {
-		if err := json.Unmarshal(req.Configuration, &spec); err != nil {
-			return nil, fmt.Errorf("parse process spec: %w", err)
+	config, err := parseProcessConfig(req.Configuration)
+	if err != nil {
+		return nil, processStatusError(fmt.Errorf("parse process config: %w", err))
+	}
+	newOCIContainer := config.FullOCI && !s.supervisor.ContainerExists(containerID)
+	if newOCIContainer && req.Id != containerID {
+		return nil, status.Error(codes.InvalidArgument, "init process id must match container id")
+	}
+	if newOCIContainer {
+		if err := writeOCIHostname(config.RootPath, config.Hostname); err != nil {
+			return nil, status.Errorf(codes.Internal, "createProcess: failed to write hostname: %v", err)
 		}
 	}
 
 	proc := &ManagedProcess{
 		ID:             req.Id,
 		ContainerID:    containerID,
-		Spec:           &spec,
-		Terminal:       spec.Terminal,
+		Spec:           &config.Spec,
+		Terminal:       config.Spec.Terminal,
 		StdinPort:      req.GetStdin(),
 		StdoutPort:     req.GetStdout(),
 		StderrPort:     req.GetStderr(),
 		OCIRuntimePath: req.GetOciRuntimePath(),
 		Configuration:  req.Configuration,
+		FullOCI:        config.FullOCI,
 	}
 
 	if err := s.supervisor.AddProcess(proc); err != nil {
