@@ -663,13 +663,6 @@ func requireContainerSocket(state *ContainerState, op, socket string) error {
 	return nil
 }
 
-func requireContainerControl(state *ContainerState, op string) error {
-	if err := requireContainerSocket(state, op, state.ControlSocket); err != nil {
-		return err
-	}
-	return fmt.Errorf("%s control socket %s is not implemented", op, state.ControlSocket)
-}
-
 func dialContainerAgent(ctx context.Context, state *ContainerState, op string) (*AgentClient, error) {
 	if err := requireContainerSocket(state, op, state.AgentSocket); err != nil {
 		return nil, err
