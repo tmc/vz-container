@@ -476,11 +476,9 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 	proc.cmd = exec.Command(cmdPath, cmdArgs...)
 	proc.cmd.Env = proc.Spec.Env
 
-	// Initialize SysProcAttr. Start the process in its own process group so a
-	// signal can be delivered to the whole group (the process and any children
-	// it forks), not just the leader. The TTY branch below additionally sets
-	// Setsid for controlling-terminal semantics.
-	proc.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// Initialize SysProcAttr so chroot, credentials, and terminal settings can
+	// be layered on below.
+	proc.cmd.SysProcAttr = &syscall.SysProcAttr{}
 
 	// Set chroot if using rootfs
 	if useRootfs {
@@ -521,10 +519,7 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 		proc.cmd.Stdout = tty
 		proc.cmd.Stderr = tty
 		// SysProcAttr was already initialized above. Setsid creates a new
-		// session and process group (pgid == pid), which is incompatible with
-		// Setpgid and already gives the whole-group signalling KillProcess
-		// relies on, so clear Setpgid here.
-		proc.cmd.SysProcAttr.Setpgid = false
+		// session so the PTY can become the controlling terminal.
 		proc.cmd.SysProcAttr.Setctty = true
 		proc.cmd.SysProcAttr.Setsid = true
 
@@ -1440,10 +1435,7 @@ func (s *ProcessSupervisor) WaitProcess(containerID, processID string, timeoutSe
 	return status, nil
 }
 
-// KillProcess sends a signal to a process. Because processes are started in
-// their own process group (Setpgid), the signal is delivered to the whole group
-// so children forked by the process are signalled too. If group delivery fails
-// (e.g. the process already exited), it falls back to signalling the leader.
+// KillProcess sends a signal to a process.
 func (s *ProcessSupervisor) KillProcess(containerID, processID string, sig syscall.Signal) (int, error) {
 	proc, err := s.GetProcess(containerID, processID)
 	if err != nil {
@@ -1453,16 +1445,16 @@ func (s *ProcessSupervisor) KillProcess(containerID, processID string, sig sysca
 	proc.mu.Lock()
 	defer proc.mu.Unlock()
 
+	if proc.exited {
+		return 0, nil
+	}
 	pid := proc.runningPIDLocked()
 	if pid == 0 {
 		return 0, processErrorf(codes.FailedPrecondition, "process %s/%s not started", containerID, processID)
 	}
 
-	if err := syscall.Kill(-pid, sig); err != nil {
-		// Fall back to the leader if the group is gone (e.g. ESRCH).
-		if err := syscall.Kill(pid, sig); err != nil {
-			return -1, err
-		}
+	if err := syscall.Kill(pid, sig); err != nil {
+		return -1, err
 	}
 	return 0, nil
 }

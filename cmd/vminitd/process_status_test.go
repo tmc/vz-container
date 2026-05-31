@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"syscall"
 	"testing"
 
 	pb "github.com/tmc/vz-container/proto"
@@ -51,6 +52,22 @@ func TestProcessLifecycleStatusCodes(t *testing.T) {
 	})
 	if code := status.Code(err); code != codes.Unimplemented {
 		t.Fatalf("ResizeProcess non-terminal code = %v, want %v", code, codes.Unimplemented)
+	}
+}
+
+func TestKillProcessExitedNoop(t *testing.T) {
+	supervisor := NewProcessSupervisor()
+	proc := &ManagedProcess{
+		ID:          "ctr",
+		ContainerID: "ctr",
+		pid:         999999,
+		exited:      true,
+	}
+	if err := supervisor.AddProcess(proc); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := supervisor.KillProcess("ctr", "ctr", syscall.SIGTERM); err != nil {
+		t.Fatalf("KillProcess exited process: %v", err)
 	}
 }
 
