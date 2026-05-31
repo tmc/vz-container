@@ -60,7 +60,10 @@ type ProcessSpecUser struct {
 
 // CreateProcess creates a new process but does not start it.
 func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcessRequest) (*pb.CreateProcessResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("CreateProcess: id=%s container=%s", req.Id, containerID)
 
 	var spec ProcessSpec
@@ -90,7 +93,10 @@ func (s *SandboxServer) CreateProcess(ctx context.Context, req *pb.CreateProcess
 
 // StartProcess starts a previously created process.
 func (s *SandboxServer) StartProcess(ctx context.Context, req *pb.StartProcessRequest) (*pb.StartProcessResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("StartProcess: id=%s container=%s", req.Id, containerID)
 
 	pid, err := s.supervisor.StartProcess(containerID, req.Id)
@@ -103,7 +109,10 @@ func (s *SandboxServer) StartProcess(ctx context.Context, req *pb.StartProcessRe
 
 // WaitProcess waits for a process to exit.
 func (s *SandboxServer) WaitProcess(ctx context.Context, req *pb.WaitProcessRequest) (*pb.WaitProcessResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("WaitProcess: id=%s container=%s", req.Id, containerID)
 
 	status, err := s.supervisor.WaitProcess(containerID, req.Id, 0)
@@ -119,7 +128,10 @@ func (s *SandboxServer) WaitProcess(ctx context.Context, req *pb.WaitProcessRequ
 
 // KillProcess sends a signal to a process.
 func (s *SandboxServer) KillProcess(ctx context.Context, req *pb.KillProcessRequest) (*pb.KillProcessResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("KillProcess: id=%s container=%s signal=%d", req.Id, containerID, req.Signal)
 
 	result, err := s.supervisor.KillProcess(containerID, req.Id, syscall.Signal(req.Signal))
@@ -132,7 +144,10 @@ func (s *SandboxServer) KillProcess(ctx context.Context, req *pb.KillProcessRequ
 
 // DeleteProcess removes a process from tracking.
 func (s *SandboxServer) DeleteProcess(ctx context.Context, req *pb.DeleteProcessRequest) (*pb.DeleteProcessResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("DeleteProcess: id=%s container=%s", req.Id, containerID)
 
 	s.supervisor.DeleteProcess(containerID, req.Id)
@@ -141,7 +156,10 @@ func (s *SandboxServer) DeleteProcess(ctx context.Context, req *pb.DeleteProcess
 
 // ResizeProcess resizes the PTY of a terminal process.
 func (s *SandboxServer) ResizeProcess(ctx context.Context, req *pb.ResizeProcessRequest) (*pb.ResizeProcessResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("ResizeProcess: id=%s rows=%d cols=%d", req.Id, req.Rows, req.Columns)
 
 	if err := s.supervisor.ResizeProcess(containerID, req.Id, int(req.Rows), int(req.Columns)); err != nil {
@@ -153,7 +171,10 @@ func (s *SandboxServer) ResizeProcess(ctx context.Context, req *pb.ResizeProcess
 
 // CloseProcessStdin closes the stdin of a process.
 func (s *SandboxServer) CloseProcessStdin(ctx context.Context, req *pb.CloseProcessStdinRequest) (*pb.CloseProcessStdinResponse, error) {
-	containerID := req.GetContainerID()
+	containerID, err := requiredContainerID(req.ContainerID)
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("CloseProcessStdin: id=%s", req.Id)
 
 	if err := s.supervisor.CloseProcessStdin(containerID, req.Id); err != nil {
