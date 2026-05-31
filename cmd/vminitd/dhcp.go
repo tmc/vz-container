@@ -6,10 +6,28 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"time"
 
 	"github.com/insomniacslk/dhcp/dhcpv4/nclient4"
 )
+
+// startDHCPWhenAvailable starts DHCP once ifaceName exists.
+func startDHCPWhenAvailable(ifaceName string) {
+	go func() {
+		const attempts = 40
+		const delay = 250 * time.Millisecond
+
+		for i := 0; i < attempts; i++ {
+			if _, err := net.InterfaceByName(ifaceName); err == nil {
+				startDHCP(ifaceName)
+				return
+			}
+			time.Sleep(delay)
+		}
+		log.Printf("vminitd: no %s interface found; skipping DHCP", ifaceName)
+	}()
+}
 
 // startDHCP starts DHCP on the specified interface in the background.
 func startDHCP(ifaceName string) {

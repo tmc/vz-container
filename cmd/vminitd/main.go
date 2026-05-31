@@ -83,6 +83,8 @@ func main() {
 	// Create essential device nodes
 	createDeviceNodes()
 
+	startDHCPWhenAvailable("eth0")
+
 	// Create process supervisor
 	supervisor := NewProcessSupervisor()
 	go supervisor.ReapChildren()

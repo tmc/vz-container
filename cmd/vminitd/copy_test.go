@@ -65,6 +65,26 @@ func TestCopyInVsockWritesFile(t *testing.T) {
 	}
 }
 
+func TestCopyPathInRootLeavesVirtualGuestPaths(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want string
+	}{
+		{name: "proc", path: "/proc/net/fib_trie", want: "/proc/net/fib_trie"},
+		{name: "sys", path: "/sys/class/net", want: "/sys/class/net"},
+		{name: "dev", path: "/dev/null", want: "/dev/null"},
+		{name: "rootfs", path: "/etc/hosts", want: "/rootfs/etc/hosts"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := copyPathInRoot(tt.path, true); got != tt.want {
+				t.Fatalf("copyPathInRoot(%q, true) = %q, want %q", tt.path, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCopyOutVsockSendsMetadataAndFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)

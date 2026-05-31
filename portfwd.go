@@ -79,7 +79,7 @@ func validateTCPPort(s string) error {
 // getGuestIP retrieves the guest's primary IPv4 address, retrying because the
 // guest's DHCP lease may not be in place the instant the agent is reachable.
 func getGuestIP(ctx context.Context, agent *AgentClient) (string, error) {
-	const attempts = 5
+	const attempts = 20
 	const delay = 500 * time.Millisecond
 	var lastErr error
 	for i := 0; i < attempts; i++ {

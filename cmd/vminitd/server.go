@@ -606,10 +606,22 @@ func copyPathInRoot(name string, mounted bool) string {
 		return name
 	}
 	clean := filepath.Clean(name)
+	if isGuestVirtualPath(clean) {
+		return clean
+	}
 	if clean == string(filepath.Separator) {
 		return "/rootfs"
 	}
 	return filepath.Join("/rootfs", strings.TrimPrefix(clean, string(filepath.Separator)))
+}
+
+func isGuestVirtualPath(name string) bool {
+	for _, prefix := range []string{"/proc", "/sys", "/dev"} {
+		if name == prefix || strings.HasPrefix(name, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func rootfsMounted() bool {
