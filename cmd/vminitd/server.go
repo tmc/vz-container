@@ -424,22 +424,22 @@ func (s *SandboxServer) GetNetworkInterfaces(ctx context.Context, req *pb.GetNet
 func (s *SandboxServer) Copy(req *pb.CopyRequest, stream pb.SandboxContext_CopyServer) error {
 	log.Printf("Copy: direction=%v path=%s port=%d archive=%v", req.Direction, req.Path, req.VsockPort, req.IsArchive)
 	if req.VsockPort == 0 {
-		return sendCopyError(stream, errors.New("missing vsock port"))
+		return copyRPCError(errors.New("missing vsock port"))
 	}
 
 	switch req.Direction {
 	case pb.CopyRequest_COPY_IN:
 		if err := s.copyInVsock(req); err != nil {
-			return sendCopyError(stream, err)
+			return copyRPCError(err)
 		}
 		return sendCopyComplete(stream)
 	case pb.CopyRequest_COPY_OUT:
 		if err := s.copyOutVsock(req, stream); err != nil {
-			return sendCopyError(stream, err)
+			return copyRPCError(err)
 		}
 		return sendCopyComplete(stream)
 	default:
-		return sendCopyError(stream, fmt.Errorf("unsupported copy direction %v", req.Direction))
+		return status.Errorf(codes.InvalidArgument, "copy: unrecognized direction %v", req.Direction)
 	}
 }
 
@@ -530,14 +530,12 @@ func sendCopyComplete(stream pb.SandboxContext_CopyServer) error {
 	return stream.Send(&pb.CopyResponse{Status: pb.CopyResponse_COMPLETE})
 }
 
-func sendCopyError(stream pb.SandboxContext_CopyServer, err error) error {
-	if err == nil {
-		return nil
+func copyRPCError(err error) error {
+	code := codes.Internal
+	if errors.Is(err, os.ErrNotExist) {
+		code = codes.NotFound
 	}
-	if sendErr := stream.Send(&pb.CopyResponse{Error: err.Error()}); sendErr != nil {
-		return fmt.Errorf("send copy error: %w", sendErr)
-	}
-	return nil
+	return status.Error(code, err.Error())
 }
 
 // CopyIn receives a file from the host via client streaming.

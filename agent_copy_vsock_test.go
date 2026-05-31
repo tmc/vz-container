@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pb "github.com/tmc/vz-container/proto"
 )
@@ -116,6 +118,20 @@ func TestAgentCopyOutUsesVsockCopyRPC(t *testing.T) {
 	}
 	if got != "guest data" {
 		t.Fatalf("copied data = %q, want guest data", got)
+	}
+}
+
+func TestAgentCopyControlReturnsRPCError(t *testing.T) {
+	stream := &copyStreamClient{
+		recv: func() (*pb.CopyResponse, error) {
+			return nil, status.Error(codes.NotFound, "copy: path not found")
+		},
+	}
+	agent := &AgentClient{client: &copySandboxClient{stream: stream}}
+
+	err := agent.copyControl(context.Background(), &pb.CopyRequest{Direction: pb.CopyRequest_COPY_OUT}, nil)
+	if code := status.Code(err); code != codes.NotFound {
+		t.Fatalf("copyControl code = %v, want %v (err=%v)", code, codes.NotFound, err)
 	}
 }
 

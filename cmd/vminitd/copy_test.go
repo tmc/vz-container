@@ -3,12 +3,15 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"net"
 	"os"
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pb "github.com/tmc/vz-container/proto"
 )
@@ -116,6 +119,35 @@ func TestCopyOutVsockSendsMetadataAndFile(t *testing.T) {
 	}
 	if stream.responses[1].GetStatus() != pb.CopyResponse_COMPLETE {
 		t.Fatalf("complete = %+v", stream.responses[1])
+	}
+}
+
+func TestCopyMissingPathReturnsRPCError(t *testing.T) {
+	err := NewSandboxServer(nil).Copy(&pb.CopyRequest{
+		Direction: pb.CopyRequest_COPY_OUT,
+		Path:      "missing",
+		VsockPort: 1235,
+	}, &copyServerStream{})
+	if code := status.Code(err); code != codes.NotFound {
+		t.Fatalf("Copy missing path code = %v, want %v", code, codes.NotFound)
+	}
+}
+
+func TestCopyInvalidDirectionReturnsRPCError(t *testing.T) {
+	err := NewSandboxServer(nil).Copy(&pb.CopyRequest{VsockPort: 1235}, &copyServerStream{})
+	if code := status.Code(err); code != codes.InvalidArgument {
+		t.Fatalf("Copy invalid direction code = %v, want %v", code, codes.InvalidArgument)
+	}
+}
+
+func TestCopyRPCErrorMapsMissingPath(t *testing.T) {
+	err := copyRPCError(errors.New("plain error"))
+	if code := status.Code(err); code != codes.Internal {
+		t.Fatalf("plain copy error code = %v, want %v", code, codes.Internal)
+	}
+	err = copyRPCError(os.ErrNotExist)
+	if code := status.Code(err); code != codes.NotFound {
+		t.Fatalf("missing copy error code = %v, want %v", code, codes.NotFound)
 	}
 }
 
