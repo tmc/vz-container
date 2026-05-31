@@ -47,8 +47,9 @@ type ManagedProcess struct {
 	cmd      *exec.Cmd
 	pty      *os.File
 	stdin    io.WriteCloser
-	exitCh   chan int
+	exitCh   chan processExitStatus
 	exitCode int
+	exitedAt time.Time
 	exited   bool
 	mu       sync.Mutex
 
@@ -156,7 +157,7 @@ func (s *ProcessSupervisor) AddProcess(proc *ManagedProcess) error {
 	defer s.mu.Unlock()
 
 	key := processKey(proc.ContainerID, proc.ID)
-	proc.exitCh = make(chan int, 1)
+	proc.exitCh = make(chan processExitStatus, 1)
 	s.processes[key] = proc
 	return nil
 }
@@ -617,21 +618,16 @@ func (s *ProcessSupervisor) StartProcess(containerID, processID string) (int, er
 // recordExit stores the process exit code from cmd.Wait's error and signals
 // waiters. Safe to call once per process.
 func (p *ManagedProcess) recordExit(waitErr error) {
+	status := processExitStatusFromWaitErr(waitErr, time.Now())
+
 	p.mu.Lock()
 	p.exited = true
-	if waitErr != nil {
-		if exitErr, ok := waitErr.(*exec.ExitError); ok {
-			p.exitCode = exitErr.ExitCode()
-		} else {
-			p.exitCode = -1
-		}
-	} else {
-		p.exitCode = 0
-	}
+	p.exitCode = status.ExitCode
+	p.exitedAt = status.ExitedAt
 	p.mu.Unlock()
 
 	select {
-	case p.exitCh <- p.exitCode:
+	case p.exitCh <- status:
 	default:
 	}
 }
@@ -837,31 +833,34 @@ func (s *ProcessSupervisor) startViaVMExec(proc *ManagedProcess) (int, error) {
 }
 
 // WaitProcess waits for a process to exit.
-func (s *ProcessSupervisor) WaitProcess(containerID, processID string, timeoutSeconds int32) (int, error) {
+func (s *ProcessSupervisor) WaitProcess(containerID, processID string, timeoutSeconds int32) (processExitStatus, error) {
 	proc, err := s.GetProcess(containerID, processID)
 	if err != nil {
-		return 0, err
+		return processExitStatus{}, err
 	}
 
 	proc.mu.Lock()
 	if proc.exited {
-		code := proc.exitCode
+		status := processExitStatus{
+			ExitCode: proc.exitCode,
+			ExitedAt: proc.exitedAt,
+		}
 		proc.mu.Unlock()
-		return code, nil
+		return status, nil
 	}
 	proc.mu.Unlock()
 
 	if timeoutSeconds > 0 {
 		select {
-		case code := <-proc.exitCh:
-			return code, nil
+		case status := <-proc.exitCh:
+			return status, nil
 		case <-time.After(time.Duration(timeoutSeconds) * time.Second):
-			return 0, fmt.Errorf("timeout waiting for process")
+			return processExitStatus{}, fmt.Errorf("timeout waiting for process")
 		}
 	}
 
-	code := <-proc.exitCh
-	return code, nil
+	status := <-proc.exitCh
+	return status, nil
 }
 
 // KillProcess sends a signal to a process. Because processes are started in

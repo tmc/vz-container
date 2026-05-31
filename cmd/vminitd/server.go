@@ -106,12 +106,15 @@ func (s *SandboxServer) WaitProcess(ctx context.Context, req *pb.WaitProcessRequ
 	containerID := req.GetContainerID()
 	log.Printf("WaitProcess: id=%s container=%s", req.Id, containerID)
 
-	exitCode, err := s.supervisor.WaitProcess(containerID, req.Id, 0)
+	status, err := s.supervisor.WaitProcess(containerID, req.Id, 0)
 	if err != nil {
 		return nil, err
 	}
 
-	return &pb.WaitProcessResponse{ExitCode: int32(exitCode)}, nil
+	return &pb.WaitProcessResponse{
+		ExitCode: int32(status.ExitCode),
+		ExitedAt: timestamppb.New(status.ExitedAt),
+	}, nil
 }
 
 // KillProcess sends a signal to a process.
