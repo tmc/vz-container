@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"time"
 
 	vz "github.com/tmc/apple/virtualization"
 	"github.com/tmc/apple/x/vzkit"
@@ -23,9 +24,25 @@ import (
 
 // AgentClient wraps a GRPC connection to vminitd in the guest VM.
 type AgentClient struct {
-	conn   *grpc.ClientConn
-	client pb.SandboxContextClient
-	vsock  net.Conn
+	conn       *grpc.ClientConn
+	client     pb.SandboxContextClient
+	vsock      net.Conn
+	copyDevice vz.VZVirtioSocketDevice
+	copyQueue  *VMDispatchQueue
+	listenCopy func(uint32) (copyListener, error)
+}
+
+type copyListener interface {
+	Accept() (net.Conn, error)
+	Close() error
+}
+
+type hostCopyListener struct {
+	*VsockListener
+}
+
+func (l hostCopyListener) Accept() (net.Conn, error) {
+	return l.VsockListener.Accept()
 }
 
 // ConnectAgent connects to the vminitd agent in the guest VM via vsock.
@@ -58,10 +75,17 @@ func ConnectAgent(ctx context.Context, vm vz.VZVirtualMachine, queue *VMDispatch
 		return nil, fmt.Errorf("grpc dial: %w", err)
 	}
 
+	var copyDevice vz.VZVirtioSocketDevice
+	if socketDevices := vm.SocketDevices(); len(socketDevices) > 0 {
+		copyDevice = vz.VZVirtioSocketDeviceFromID(socketDevices[0].GetID())
+	}
+
 	agent := &AgentClient{
-		conn:   grpcConn,
-		client: pb.NewSandboxContextClient(grpcConn),
-		vsock:  vsockConn,
+		conn:       grpcConn,
+		client:     pb.NewSandboxContextClient(grpcConn),
+		vsock:      vsockConn,
+		copyDevice: copyDevice,
+		copyQueue:  queue,
 	}
 	if err := agent.Sync(ctx); err != nil {
 		agent.Close()
@@ -108,6 +132,24 @@ func (a *AgentClient) Close() error {
 // Client returns the underlying GRPC client.
 func (a *AgentClient) Client() pb.SandboxContextClient {
 	return a.client
+}
+
+func (a *AgentClient) canCopyViaVsock() bool {
+	return a.listenCopy != nil || (a.copyQueue != nil && a.copyDevice.ID != 0)
+}
+
+func (a *AgentClient) newCopyListener(port uint32) (copyListener, error) {
+	if a.listenCopy != nil {
+		return a.listenCopy(port)
+	}
+	if a.copyQueue == nil || a.copyDevice.ID == 0 {
+		return nil, errors.New("copy vsock listener unavailable")
+	}
+	l, err := NewVsockListener(a.copyDevice, port, a.copyQueue)
+	if err != nil {
+		return nil, err
+	}
+	return hostCopyListener{VsockListener: l}, nil
 }
 
 // Mkdir creates a directory in the guest VM.
@@ -373,6 +415,13 @@ func (a *AgentClient) CopyInWith(ctx context.Context, path string, opts CopyInOp
 }
 
 func (a *AgentClient) copyIn(ctx context.Context, path string, opts CopyInOptions, r io.Reader) error {
+	if a.canCopyViaVsock() && (!opts.Compress || opts.Archive) {
+		return a.copyInViaVsock(ctx, path, opts, r)
+	}
+	return a.copyInGRPC(ctx, path, opts, r)
+}
+
+func (a *AgentClient) copyInGRPC(ctx context.Context, path string, opts CopyInOptions, r io.Reader) error {
 	stream, err := a.client.CopyIn(ctx)
 	if err != nil {
 		return fmt.Errorf("open stream: %w", err)
@@ -417,6 +466,134 @@ func (a *AgentClient) copyIn(ctx context.Context, path string, opts CopyInOption
 		return fmt.Errorf("close: %w", err)
 	}
 	return nil
+}
+
+const copyConnectTimeout = 10 * time.Second
+
+type copyMetadata struct {
+	Archive   bool
+	TotalSize uint64
+}
+
+func (a *AgentClient) copyInViaVsock(ctx context.Context, path string, opts CopyInOptions, r io.Reader) error {
+	port := AllocateVsockPort()
+	listener, err := a.newCopyListener(port)
+	if err != nil {
+		return fmt.Errorf("listen copy port %d: %w", port, err)
+	}
+	defer listener.Close()
+
+	errc := make(chan error, 1)
+	go func() {
+		errc <- a.copyControl(ctx, &pb.CopyRequest{
+			Direction:     pb.CopyRequest_COPY_IN,
+			Path:          path,
+			Mode:          opts.Mode,
+			CreateParents: opts.CreateParents,
+			VsockPort:     port,
+			IsArchive:     opts.Archive,
+		}, nil)
+	}()
+
+	conn, err := acceptCopyConn(ctx, listener)
+	if err != nil {
+		return err
+	}
+
+	var w io.Writer = conn
+	var gz *gzip.Writer
+	if opts.Archive {
+		var gzErr error
+		gz, gzErr = gzip.NewWriterLevel(w, gzip.BestSpeed)
+		if gzErr != nil {
+			conn.Close()
+			return fmt.Errorf("create gzip writer: %w", gzErr)
+		}
+		w = gz
+	}
+
+	copyErr := copyBuffer(w, r)
+	if gz != nil {
+		if err := gz.Close(); copyErr == nil && err != nil {
+			copyErr = fmt.Errorf("flush gzip: %w", err)
+		}
+	}
+	closeErr := conn.Close()
+	rpcErr := <-errc
+	if copyErr != nil {
+		return fmt.Errorf("send data: %w", copyErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("close copy connection: %w", closeErr)
+	}
+	return rpcErr
+}
+
+func (a *AgentClient) copyControl(ctx context.Context, req *pb.CopyRequest, onMetadata func(copyMetadata)) error {
+	stream, err := a.client.Copy(ctx, req)
+	if err != nil {
+		return fmt.Errorf("copy: %w", err)
+	}
+	sawComplete := false
+	for {
+		resp, err := stream.Recv()
+		if err == io.EOF {
+			if !sawComplete {
+				return errors.New("copy: missing complete response")
+			}
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("copy recv: %w", err)
+		}
+		if resp.GetError() != "" {
+			return errors.New(resp.GetError())
+		}
+		switch resp.GetStatus() {
+		case pb.CopyResponse_METADATA:
+			if onMetadata != nil {
+				onMetadata(copyMetadata{
+					Archive:   resp.GetIsArchive(),
+					TotalSize: resp.GetTotalSize(),
+				})
+			}
+		case pb.CopyResponse_COMPLETE:
+			sawComplete = true
+		default:
+			return fmt.Errorf("copy: unknown status %v", resp.GetStatus())
+		}
+	}
+}
+
+func acceptCopyConn(ctx context.Context, listener copyListener) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, copyConnectTimeout)
+	defer cancel()
+
+	type result struct {
+		conn net.Conn
+		err  error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		conn, err := listener.Accept()
+		ch <- result{conn: conn, err: err}
+	}()
+
+	select {
+	case r := <-ch:
+		if r.err != nil {
+			return nil, fmt.Errorf("accept copy connection: %w", r.err)
+		}
+		return r.conn, nil
+	case <-ctx.Done():
+		listener.Close()
+		return nil, fmt.Errorf("accept copy connection: %w", ctx.Err())
+	}
+}
+
+func copyBuffer(w io.Writer, r io.Reader) error {
+	_, err := io.CopyBuffer(w, r, make([]byte, agentCopyChunkSize))
+	return err
 }
 
 // copyInChunkWriter adapts the CopyIn gRPC stream to io.Writer.
@@ -468,6 +645,13 @@ func (a *AgentClient) CopyOutToCompressed(ctx context.Context, path string, fn f
 }
 
 func (a *AgentClient) copyOutTo(ctx context.Context, path string, compress bool, fn func(CopyOutInfo, io.Reader) error) error {
+	if a.canCopyViaVsock() && !compress {
+		return a.copyOutViaVsock(ctx, path, fn)
+	}
+	return a.copyOutToGRPC(ctx, path, compress, fn)
+}
+
+func (a *AgentClient) copyOutToGRPC(ctx context.Context, path string, compress bool, fn func(CopyOutInfo, io.Reader) error) error {
 	stream, err := a.client.CopyOut(ctx, &pb.CopyOutRequest{Path: path, Compressed: compress})
 	if err != nil {
 		return fmt.Errorf("open stream: %w", err)
@@ -501,6 +685,65 @@ func (a *AgentClient) copyOutTo(ctx context.Context, path string, compress bool,
 		return err
 	}
 	return nil
+}
+
+func (a *AgentClient) copyOutViaVsock(ctx context.Context, path string, fn func(CopyOutInfo, io.Reader) error) error {
+	port := AllocateVsockPort()
+	listener, err := a.newCopyListener(port)
+	if err != nil {
+		return fmt.Errorf("listen copy port %d: %w", port, err)
+	}
+	defer listener.Close()
+
+	metac := make(chan copyMetadata, 1)
+	errc := make(chan error, 1)
+	go func() {
+		errc <- a.copyControl(ctx, &pb.CopyRequest{
+			Direction: pb.CopyRequest_COPY_OUT,
+			Path:      path,
+			VsockPort: port,
+		}, func(meta copyMetadata) {
+			select {
+			case metac <- meta:
+			default:
+			}
+		})
+	}()
+
+	var meta copyMetadata
+	select {
+	case meta = <-metac:
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+
+	conn, err := acceptCopyConn(ctx, listener)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	info := CopyOutInfo{
+		TotalSize: meta.TotalSize,
+		Archive:   meta.Archive,
+		Name:      filepath.Base(path),
+	}
+
+	var r io.Reader = conn
+	if meta.Archive {
+		gz, err := gzip.NewReader(r)
+		if err != nil {
+			return fmt.Errorf("gzip reader: %w", err)
+		}
+		defer gz.Close()
+		r = gz
+	}
+	if err := fn(info, r); err != nil {
+		return err
+	}
+	return <-errc
 }
 
 type copyOutReader struct {

@@ -24,6 +24,11 @@ service SandboxContext {
   rpc SetupEmulator(SetupEmulatorRequest) returns (SetupEmulatorResponse);
   // Write data to an existing or new file.
   rpc WriteFile(WriteFileRequest) returns (WriteFileResponse);
+  // Copy a file or directory between the host and guest.
+  //
+  // Data transfer happens over a dedicated vsock connection; the gRPC stream is
+  // used only for control and metadata.
+  rpc Copy(CopyRequest) returns (stream CopyResponse);
   // Copy a file from the host into the guest.
   rpc CopyIn(stream CopyInChunk) returns (CopyInResponse);
   // Copy a file from the guest to the host.
@@ -179,6 +184,44 @@ message WriteFileRequest {
 message WriteFileResponse {}
 
 // Streaming file copy messages.
+
+message CopyRequest {
+  enum Direction {
+    // Copy from host into guest.
+    COPY_IN = 0;
+    // Copy from guest to host.
+    COPY_OUT = 1;
+  }
+  // Direction of the copy operation.
+  Direction direction = 1;
+  // Path in the guest (destination for COPY_IN, source for COPY_OUT).
+  string path = 2;
+  // File mode for single-file COPY_IN (defaults to 0644 if not set).
+  uint32 mode = 3;
+  // Create parent directories if they don't exist.
+  bool create_parents = 4;
+  // Vsock port the host is listening on for data transfer.
+  uint32 vsock_port = 5;
+  // For COPY_IN: indicates the data arriving on vsock is a tar+gzip archive.
+  bool is_archive = 6;
+}
+
+message CopyResponse {
+  enum Status {
+    // Transfer metadata (first message for COPY_OUT: is_archive, total_size).
+    METADATA = 0;
+    // Data transfer completed successfully.
+    COMPLETE = 1;
+  }
+  // What this response represents.
+  Status status = 1;
+  // For COPY_OUT METADATA: indicates the data on vsock will be a tar+gzip archive.
+  bool is_archive = 2;
+  // For COPY_OUT METADATA: total size in bytes (0 if unknown, e.g. for archives).
+  uint64 total_size = 3;
+  // Non-empty if an error occurred.
+  string error = 4;
+}
 
 message CopyInChunk {
   oneof content {

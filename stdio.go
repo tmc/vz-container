@@ -25,6 +25,11 @@ type StdioPorts struct {
 // Starts at 0x10000001 to avoid collision with GRPC port (1024).
 var nextStdioPort uint32 = 0x10000001
 
+// AllocateVsockPort allocates one host vsock port.
+func AllocateVsockPort() uint32 {
+	return atomic.AddUint32(&nextStdioPort, 1) - 1
+}
+
 // AllocateStdioPorts allocates three consecutive ports for stdin/stdout/stderr.
 func AllocateStdioPorts() StdioPorts {
 	base := atomic.AddUint32(&nextStdioPort, 3) - 3

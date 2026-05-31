@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -16,11 +17,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mdlayher/vsock"
 	"github.com/tmc/vz-container/internal/cgroup"
 	"github.com/tmc/vz-container/internal/tarcopy"
 	pb "github.com/tmc/vz-container/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+var dialHostVsock = func(port uint32) (net.Conn, error) {
+	return vsock.Dial(vsock.Host, port, nil)
+}
 
 // SandboxServer implements the SandboxContext GRPC service.
 type SandboxServer struct {
@@ -489,6 +495,126 @@ func (s *SandboxServer) GetNetworkInterfaces(ctx context.Context, req *pb.GetNet
 	return &pb.GetNetworkInterfacesResponse{Interfaces: result}, nil
 }
 
+// Copy transfers a file or directory over a host vsock port.
+func (s *SandboxServer) Copy(req *pb.CopyRequest, stream pb.SandboxContext_CopyServer) error {
+	log.Printf("Copy: direction=%v path=%s port=%d archive=%v", req.Direction, req.Path, req.VsockPort, req.IsArchive)
+	if req.VsockPort == 0 {
+		return sendCopyError(stream, errors.New("missing vsock port"))
+	}
+
+	switch req.Direction {
+	case pb.CopyRequest_COPY_IN:
+		if err := s.copyInVsock(req); err != nil {
+			return sendCopyError(stream, err)
+		}
+		return sendCopyComplete(stream)
+	case pb.CopyRequest_COPY_OUT:
+		if err := s.copyOutVsock(req, stream); err != nil {
+			return sendCopyError(stream, err)
+		}
+		return sendCopyComplete(stream)
+	default:
+		return sendCopyError(stream, fmt.Errorf("unsupported copy direction %v", req.Direction))
+	}
+}
+
+func (s *SandboxServer) copyInVsock(req *pb.CopyRequest) error {
+	target := copyContainerPath(req.Path)
+	conn, err := dialHostVsock(req.VsockPort)
+	if err != nil {
+		return fmt.Errorf("dial host copy port %d: %w", req.VsockPort, err)
+	}
+	defer conn.Close()
+
+	var src io.Reader = conn
+	if req.IsArchive {
+		gz, err := gzip.NewReader(src)
+		if err != nil {
+			return fmt.Errorf("gzip reader: %w", err)
+		}
+		defer gz.Close()
+		src = gz
+	}
+	return copyInToPath(target, req.Mode, req.CreateParents, req.IsArchive, src)
+}
+
+func (s *SandboxServer) copyOutVsock(req *pb.CopyRequest, stream pb.SandboxContext_CopyServer) error {
+	source := copyContainerPath(req.Path)
+	fi, err := os.Stat(source)
+	if err != nil {
+		return fmt.Errorf("stat %s: %w", source, err)
+	}
+
+	if fi.IsDir() {
+		if err := stream.Send(&pb.CopyResponse{Status: pb.CopyResponse_METADATA, IsArchive: true}); err != nil {
+			return fmt.Errorf("send metadata: %w", err)
+		}
+		conn, err := dialHostVsock(req.VsockPort)
+		if err != nil {
+			return fmt.Errorf("dial host copy port %d: %w", req.VsockPort, err)
+		}
+		gz := gzip.NewWriter(conn)
+		copyErr := tarcopy.WriteDir(gz, source)
+		closeGzipErr := gz.Close()
+		closeConnErr := conn.Close()
+		if copyErr != nil {
+			return fmt.Errorf("write archive: %w", copyErr)
+		}
+		if closeGzipErr != nil {
+			return fmt.Errorf("flush gzip: %w", closeGzipErr)
+		}
+		if closeConnErr != nil {
+			return fmt.Errorf("close copy connection: %w", closeConnErr)
+		}
+		return nil
+	}
+
+	if err := stream.Send(&pb.CopyResponse{
+		Status:    pb.CopyResponse_METADATA,
+		TotalSize: uint64(fi.Size()),
+	}); err != nil {
+		return fmt.Errorf("send metadata: %w", err)
+	}
+
+	conn, err := dialHostVsock(req.VsockPort)
+	if err != nil {
+		return fmt.Errorf("dial host copy port %d: %w", req.VsockPort, err)
+	}
+
+	f, err := os.Open(source)
+	if err != nil {
+		conn.Close()
+		return fmt.Errorf("open %s: %w", source, err)
+	}
+	_, copyErr := io.Copy(conn, f)
+	closeFileErr := f.Close()
+	closeConnErr := conn.Close()
+	if copyErr != nil {
+		return fmt.Errorf("send data: %w", copyErr)
+	}
+	if closeFileErr != nil {
+		return fmt.Errorf("close %s: %w", source, closeFileErr)
+	}
+	if closeConnErr != nil {
+		return fmt.Errorf("close copy connection: %w", closeConnErr)
+	}
+	return nil
+}
+
+func sendCopyComplete(stream pb.SandboxContext_CopyServer) error {
+	return stream.Send(&pb.CopyResponse{Status: pb.CopyResponse_COMPLETE})
+}
+
+func sendCopyError(stream pb.SandboxContext_CopyServer, err error) error {
+	if err == nil {
+		return nil
+	}
+	if sendErr := stream.Send(&pb.CopyResponse{Error: err.Error()}); sendErr != nil {
+		return fmt.Errorf("send copy error: %w", sendErr)
+	}
+	return nil
+}
+
 // CopyIn receives a file from the host via client streaming.
 func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 	// First message must be init.
@@ -516,20 +642,27 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 		src = gz
 	}
 
-	if init.Archive {
+	if err := copyInToPath(target, init.Mode, init.CreateParents, init.Archive, src); err != nil {
+		return err
+	}
+	return stream.SendAndClose(&pb.CopyInResponse{})
+}
+
+func copyInToPath(target string, modeBits uint32, createParents, archive bool, src io.Reader) error {
+	if archive {
 		if err := tarcopy.ExtractDir(target, src); err != nil {
 			return fmt.Errorf("extract archive: %w", err)
 		}
-		return stream.SendAndClose(&pb.CopyInResponse{})
+		return nil
 	}
 
-	if init.CreateParents {
+	if createParents {
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return fmt.Errorf("mkdir parent: %w", err)
 		}
 	}
 
-	mode := os.FileMode(init.Mode)
+	mode := os.FileMode(modeBits)
 	if mode == 0 {
 		mode = 0644
 	}
@@ -538,13 +671,15 @@ func (s *SandboxServer) CopyIn(stream pb.SandboxContext_CopyInServer) error {
 	if err != nil {
 		return fmt.Errorf("create %s: %w", target, err)
 	}
-	defer f.Close()
-
-	if _, err := io.Copy(f, src); err != nil {
-		return fmt.Errorf("write: %w", err)
+	_, copyErr := io.Copy(f, src)
+	closeErr := f.Close()
+	if copyErr != nil {
+		return fmt.Errorf("write: %w", copyErr)
 	}
-
-	return stream.SendAndClose(&pb.CopyInResponse{})
+	if closeErr != nil {
+		return fmt.Errorf("close %s: %w", target, closeErr)
+	}
+	return nil
 }
 
 // CopyOut streams a file from the guest to the host.

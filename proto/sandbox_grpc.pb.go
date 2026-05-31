@@ -28,6 +28,7 @@ const (
 	SandboxContext_SetTime_FullMethodName              = "/sandbox.v3.SandboxContext/SetTime"
 	SandboxContext_SetupEmulator_FullMethodName        = "/sandbox.v3.SandboxContext/SetupEmulator"
 	SandboxContext_WriteFile_FullMethodName            = "/sandbox.v3.SandboxContext/WriteFile"
+	SandboxContext_Copy_FullMethodName                 = "/sandbox.v3.SandboxContext/Copy"
 	SandboxContext_CopyIn_FullMethodName               = "/sandbox.v3.SandboxContext/CopyIn"
 	SandboxContext_CopyOut_FullMethodName              = "/sandbox.v3.SandboxContext/CopyOut"
 	SandboxContext_Stat_FullMethodName                 = "/sandbox.v3.SandboxContext/Stat"
@@ -76,6 +77,11 @@ type SandboxContextClient interface {
 	SetupEmulator(ctx context.Context, in *SetupEmulatorRequest, opts ...grpc.CallOption) (*SetupEmulatorResponse, error)
 	// Write data to an existing or new file.
 	WriteFile(ctx context.Context, in *WriteFileRequest, opts ...grpc.CallOption) (*WriteFileResponse, error)
+	// Copy a file or directory between the host and guest.
+	//
+	// Data transfer happens over a dedicated vsock connection; the gRPC stream is
+	// used only for control and metadata.
+	Copy(ctx context.Context, in *CopyRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyResponse], error)
 	// Copy a file from the host into the guest.
 	CopyIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[CopyInChunk, CopyInResponse], error)
 	// Copy a file from the guest to the host.
@@ -220,9 +226,28 @@ func (c *sandboxContextClient) WriteFile(ctx context.Context, in *WriteFileReque
 	return out, nil
 }
 
+func (c *sandboxContextClient) Copy(ctx context.Context, in *CopyRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[0], SandboxContext_Copy_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[CopyRequest, CopyResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SandboxContext_CopyClient = grpc.ServerStreamingClient[CopyResponse]
+
 func (c *sandboxContextClient) CopyIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[CopyInChunk, CopyInResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[0], SandboxContext_CopyIn_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[1], SandboxContext_CopyIn_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +260,7 @@ type SandboxContext_CopyInClient = grpc.ClientStreamingClient[CopyInChunk, CopyI
 
 func (c *sandboxContextClient) CopyOut(ctx context.Context, in *CopyOutRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CopyOutChunk], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[1], SandboxContext_CopyOut_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &SandboxContext_ServiceDesc.Streams[2], SandboxContext_CopyOut_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -476,6 +501,11 @@ type SandboxContextServer interface {
 	SetupEmulator(context.Context, *SetupEmulatorRequest) (*SetupEmulatorResponse, error)
 	// Write data to an existing or new file.
 	WriteFile(context.Context, *WriteFileRequest) (*WriteFileResponse, error)
+	// Copy a file or directory between the host and guest.
+	//
+	// Data transfer happens over a dedicated vsock connection; the gRPC stream is
+	// used only for control and metadata.
+	Copy(*CopyRequest, grpc.ServerStreamingServer[CopyResponse]) error
 	// Copy a file from the host into the guest.
 	CopyIn(grpc.ClientStreamingServer[CopyInChunk, CopyInResponse]) error
 	// Copy a file from the guest to the host.
@@ -556,6 +586,9 @@ func (UnimplementedSandboxContextServer) SetupEmulator(context.Context, *SetupEm
 }
 func (UnimplementedSandboxContextServer) WriteFile(context.Context, *WriteFileRequest) (*WriteFileResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WriteFile not implemented")
+}
+func (UnimplementedSandboxContextServer) Copy(*CopyRequest, grpc.ServerStreamingServer[CopyResponse]) error {
+	return status.Error(codes.Unimplemented, "method Copy not implemented")
 }
 func (UnimplementedSandboxContextServer) CopyIn(grpc.ClientStreamingServer[CopyInChunk, CopyInResponse]) error {
 	return status.Error(codes.Unimplemented, "method CopyIn not implemented")
@@ -805,6 +838,17 @@ func _SandboxContext_WriteFile_Handler(srv interface{}, ctx context.Context, dec
 	}
 	return interceptor(ctx, in, info, handler)
 }
+
+func _SandboxContext_Copy_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(CopyRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(SandboxContextServer).Copy(m, &grpc.GenericServerStream[CopyRequest, CopyResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SandboxContext_CopyServer = grpc.ServerStreamingServer[CopyResponse]
 
 func _SandboxContext_CopyIn_Handler(srv interface{}, stream grpc.ServerStream) error {
 	return srv.(SandboxContextServer).CopyIn(&grpc.GenericServerStream[CopyInChunk, CopyInResponse]{ServerStream: stream})
@@ -1309,6 +1353,11 @@ var SandboxContext_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "Copy",
+			Handler:       _SandboxContext_Copy_Handler,
+			ServerStreams: true,
+		},
 		{
 			StreamName:    "CopyIn",
 			Handler:       _SandboxContext_CopyIn_Handler,
