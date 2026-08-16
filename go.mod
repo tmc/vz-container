@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/creack/pty v1.1.21
-	github.com/insomniacslk/dhcp v0.0.0-20251020182700-175e84fbb167
+	github.com/insomniacslk/dhcp v0.0.0-20260719225207-c76316d4aa82
 	github.com/jsimonetti/rtnetlink v1.4.2
 	github.com/mdlayher/vsock v1.2.1
 	github.com/tmc/apple v0.1.0
